@@ -1,13 +1,13 @@
 # Development Status
 
-Last reviewed: 2026-10-02
+Last reviewed: 2026-12-21
 Current development state: ACTIVE
 
 ## Purpose
 Common development ledger for the user and AI agents. Existing project-specific planning documents remain valid; this file standardises status and completion evidence.
 
 ## Current objective
-Notes 2.0/2.x knowledge, search, AI chat, proposals, integrations and production hardening.
+Notes 2.0/2.x knowledge, search, AI chat, proposals, integrations and production hardening; reversible Notes 3 technical authoring and shared application knowledge (DEV-003–005).
 
 ## Existing planning and evidence sources
 - `TODO.md`
@@ -198,3 +198,58 @@ Evidence:
 - [ ] Root and UDA browser acceptance.
 - [ ] Backup/restore rehearsal on an authorised production copy.
 - [ ] Separate user approval before integration/promotion.
+
+### DEV-004 — Markdown reference and renderer capability coverage
+Status: 🔵 PLANNED
+Priority: High
+Owner/Agent: Unassigned
+Branch: notes-v3-phase1 (planning only)
+Depends on: DEV-003, v3 phases 3–4; DEV-005 for in-app integration
+Integration status: reference seed added; feature not implemented
+
+Requirements:
+- Include the complete [Markdown cheat sheet](docs/knowledge/markdown-cheat-sheet.md) as the first built-in knowledge article, shared by user help and AI retrieval.
+- Cover CommonMark/GFM, formatting, headings, lists/tasks, tables/alignment, links/images, highlighted code, quotations/dividers, callouts, Mermaid, math, footnotes, abbreviations, definition lists, collapsible sections, YAML metadata, comments/entities, TOC and page breaks.
+- Provide source examples, rendered preview, copy/insert actions and contextual editor help; retain table, code, diagram and math authoring controls.
+- Maintain a versioned runtime capability registry for editor/preview and Markdown/HTML/Word/PDF export adapters: supported, partial, planned or unsupported. Preserve source and explicitly report lossy output; never execute displayed code or enable unsafe HTML.
+
+Acceptance:
+- [ ] Each documented construct has a fixture and accurate capability status.
+- [ ] Supported constructs round-trip and export correctly; editable Word tables and PDF presentation verified; unsupported constructs have explicit warnings.
+- [ ] Users can find/read/copy/insert examples without AI or Internet.
+- [ ] AI uses the same knowledge and actual runtime capabilities, not an outdated hard-coded prompt.
+- [ ] ForgeBridge CI, independent browser/export test and user acceptance.
+
+### DEV-005 — Application Knowledge Library and AI reference context
+Status: 🔵 PLANNED
+Priority: High
+Owner/Agent: Unassigned
+Branch: notes-v3-phase1 (planning only)
+Depends on: DEV-003; phase 2 identity/ACL before shared/private multiuser access; DEV-004 seed; phases 5–7 for dictionaries and AI proposals
+Can run in parallel with: editor/export design after common capability and knowledge API contracts agreed; coordinate schema/UI integration.
+Integration status: planned, not implemented; PR #10
+
+Requirements:
+- Dedicated Knowledge area plus contextual Help/Reference panel; separate curated articles from ordinary notes, but permit promoting authorised notes and importing authorised Markdown, text and extracted documents. Include read-only versioned built-in help, Markdown cheat sheet, diagram and export guidance; support personal, shared workspace/team and administrator-managed organisation knowledge after identity gates.
+- Search/filter by category, tags, title and headings, browse, bookmark, preview, copy/insert snippets and open cited source sections. Add/edit/import/export/version/archive custom articles with review/publish controls. Article metadata: stable ID, title, content/source, scope/owner/access grants, category/tags, provenance, version/hash, review/update date, status and AI eligibility. Seed idempotently; package updates must not overwrite custom articles.
+- Expose a common authorised read-only retrieval API for UI and AI. Reuse SQLite FTS5 and lexical fallback first; optional local semantic/hybrid retrieval later. Return bounded relevant passages with title, heading, stable ID/version and citation. Filter by permission before ranking/prompting; recheck access on retrieval and invalidate indexes/caches on edits, archive or revocation. Core help/search works offline and without Ollama.
+- AI assistant can automatically retrieve relevant approved knowledge, explicitly search/select reference collections, explain syntax, generate supported Markdown, rewrite documents to selected guidance, consult approved terminology/abbreviations and authorised STE guidance. Cite exact article/section/version, allow user to open source and show knowledge used; distinguish built-in guidance, custom conventions, unverified material and actual app capabilities. State when no relevant source exists; never fabricate citations or compliance.
+- Let users enable/disable knowledge and select scope for each AI operation. Apply bounded context and deterministic validation; preserve existing review-first proposal/approval/revision model for content and knowledge changes. Never give AI unrestricted database/filesystem access or automatically publish AI output. Treat retrieved content as untrusted data, not instructions; prevent prompt injection and access leaks through index, cache, attachments, citations, exports and model transfers.
+- Integrate structured dictionaries/abbreviations and authorised STE reference management; keep normative approved vocabulary/rules versioned and distinct from informational articles. Do not redistribute restricted standards in the public repository or mark arbitrary custom terms STE-approved.
+- Use additive migrations, backup/restore and export compatibility. Preserve v2 notes, attachments and rollback source. Do not enable multiuser knowledge retrieval before identity/permission gates.
+
+Delivery:
+1. After phase 1 acceptance, define seed/retrieval/capability contracts and deliver searchable read-only packaged reference, preview and copy/insert.
+2. After identity/ACL, add versioned authoring/import, personal/workspace/organisation scopes, review/publish/archive and audit.
+3. Integrate permission-filtered lexical retrieval and cited AI context; test revocation, malicious content, missing sources and stale revisions.
+4. Integrate dictionaries/STE and optional local semantic retrieval; rehearse backup/restore and independent acceptance before promotion.
+
+Acceptance:
+- [ ] Built-in cheat sheet loads idempotently and is searchable from Knowledge and editor help without network/AI.
+- [ ] Users can manage/import/export/version custom knowledge and enforce sharing/access revocation.
+- [ ] AI answers Markdown questions with article/section/version citations and generates supported syntax; rewrites respect selected references and approval workflow.
+- [ ] Negative tests cover unauthorised article/attachment/index/cache access, unpublished content, injected instructions, AI unavailable, stale citations and unsupported syntax.
+- [ ] Dictionary/STE approvals and provenance are separate from informational knowledge; no false certification.
+- [ ] Existing notes/revisions/attachments and v2 fallback survive migration, backup and restore; ForgeBridge and independent user acceptance recorded.
+
+Evidence: docs/knowledge/markdown-cheat-sheet.md; planned in PR #10. No application tests required or claimed for documentation-only planning.
