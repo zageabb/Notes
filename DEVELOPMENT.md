@@ -272,7 +272,7 @@ Owner/Agent: ChatGPT
 Branch: notes-v3-phase1-1
 Depends on: DEV-003 deployed preview
 Can run in parallel with: planning only for identity and later rich editor; no overlapping frontend changes until integration
-Integration status: isolated; PR pending ForgeBridge and browser acceptance; no production deployment
+Integration status: PR #11 merged after explicit user approval and successful ForgeBridge CI; browser acceptance and production deployment remain unverified.
 
 Requirement: user approved expandable notebooks with child documents, fixed header/ribbon/status, independent navigation/source/preview/AI scrolling, adjustable panel widths and source/preview divider, optional synced scroll and saved layout preferences. Preserve the Phase 1 preview renderer, v2 fallback and note data.
 
@@ -287,6 +287,34 @@ Evidence:
 - Files: frontend/src/main.tsx, style.css, workspace.ts, workspace.test.ts, frontend/tests/browser-smoke.mjs, notes_app/routes.py, tests/test_v3_workspace.py.
 - Local: 16 backend tests passed (including 252 active fixture notes across two cursor pages, archived/deleted excluded, metadata-only response); 5 frontend tests passed; TypeScript and Vite build passed at 256 MB JavaScript heap. Existing Mermaid asset unchanged. Existing bundle warning remains.
 - Browser smoke expanded for tree, long document independent scrolling, sync, resizing, reload, search, mobile drawers, mocked assistant, Markdown rendering and v2 fallback. Attempt blocked locally because Chromium executable is absent; browser acceptance still required in Desktop's isolated fixture.
-- [ ] ForgeBridge exact-head CI with existing approved Notes CI 1.1 image.
+- [x] ForgeBridge exact-head CI passed for d50e1e5a4adb181c66709b5b91fe3495a71d49a4 with existing approved Notes CI 1.1 image.
 - [ ] Independent browser regression and visual acceptance (wide/narrow, dark/light).
-- [ ] Merge and separate production deployment after acceptance; retain Phase 1 revision and v2 fallback.
+- [x] Merge PR #11 after explicit approval: 002317e9007de4fa9c7d7da320f13e10953d93cc.
+- [ ] Separate production deployment after browser acceptance; retain Phase 1 revision and v2 fallback.
+
+
+### DEV-007 — Notes 3 Phase 1.2: import Markdown files into document library
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High (before remaining phases)
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase1-2
+Depends on: DEV-006 merged; deployment and browser acceptance remain separate
+Can run in parallel with: UDA build configuration and future identity planning; avoid overlapping frontend changes
+Integration status: isolated; awaiting ForgeBridge and browser acceptance
+
+Requirement: import one or more Markdown files into a selected notebook as regular editable Notes documents, not attachments or curated Knowledge Library articles.
+
+Implementation:
+- Home > Import Markdown opens native modal with notebook destination (selected notebook or Inbox), multiple file picker, filenames, size, validation and explicit import/cancel.
+- POST /api/v3/import/markdown validates 1–25 .md/.markdown files; maximum 2 MiB/file and 10 MiB combined, valid UTF-8 (optional BOM removed), no NUL binary data, existing destination required. All files validated before a single transaction; failures return no partial writes. No filesystem extraction, remote URL retrieval, AI request or code execution.
+- Filename stem becomes title, Markdown source is preserved including headings, front matter, whitespace, links, tables and fenced code. Matching names create separate documents, never overwrite. Linked images/files remain references; asset bundles/folder/ZIP import and curated knowledge are later phases.
+- Reuses existing note storage, search indexing, navigation, editor, preview and revisions; refresh and reveal destination without replacing the current unsaved draft. No database schema, dependency or container changes. On ambiguous network interruption warn to check notebook before retry.
+- No user documents, filenames or potential secrets in test diagnostics; synthetic fixtures only.
+
+Evidence:
+- Files: notes_app/routes.py, tests/test_v3_workspace.py, frontend/src/main.tsx, workspace.ts, workspace.test.ts, style.css, frontend/tests/browser-smoke.mjs.
+- Local 19 Python tests passed including exact Unicode/CRLF/YAML/table/Mermaid source, duplicate safety, FTS/search/navigation, edit/revision, export and fallback, atomic validation of invalid type/encoding/notebook/count and size, and transaction rollback after a simulated commit failure. Six frontend tests passed; TypeScript and Vite build passed at a 256 MB JS heap. Existing warnings are non-blocking.
+- Browser regression extends Phase 1.1 fixture with file selection/cancel, rejected extension, multiple-file import, notebook destination, rendering and unsaved-draft preservation. Current local Chromium executable unavailable; Desktop isolated browser acceptance pending.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent browser acceptance for Phase 1.1 and 1.2 before deployment.
+- [ ] Merge after approval and deploy using existing rollback procedure.
