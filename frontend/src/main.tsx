@@ -7,6 +7,27 @@ import 'highlight.js/styles/github.css';
 const empty: Draft={title:'',content:'',tags:'',notebook_id:null};
 type Skill={id:string;label:string;mode:string};
 let diagramSequence=0;
+// Ship the pinned package's prebuilt browser bundle as a local Vite asset.
+// Avoid re-parsing the entire Mermaid dependency graph in memory-limited CI.
+type Mermaid = typeof import('mermaid').default;
+let mermaidPromise: Promise<Mermaid>|undefined;
+function loadMermaid(): Promise<Mermaid> {
+  if(!mermaidPromise){
+    mermaidPromise=new Promise<Mermaid>((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src=new URL('../node_modules/mermaid/dist/mermaid.min.js',import.meta.url).href;
+      const fail=()=>{script.remove();reject(new Error('Local Mermaid renderer failed to load'));};
+      script.onerror=fail;
+      script.onload=()=>{
+        const renderer=(window as Window & {mermaid?:Mermaid}).mermaid;
+        if(!renderer||typeof renderer.render!=='function'){fail();return;}
+        resolve(renderer);
+      };
+      document.head.appendChild(script);
+    }).catch(error=>{mermaidPromise=undefined;throw error;});
+  }
+  return mermaidPromise;
+}
 function Preview({content}:{content:string}) {
   const host=useRef<HTMLDivElement>(null);
   const [error,setError]=useState('');
@@ -26,7 +47,7 @@ function Preview({content}:{content:string}) {
         for(const code of codes){
           if(code.classList.contains('language-mermaid')){
             try{
-              const [{default:mermaid},{default:purify}]=await Promise.all([import('mermaid'),import('dompurify')]);
+              const [mermaid,{default:purify}]=await Promise.all([loadMermaid(),import('dompurify')]);
               if(cancelled||!code.isConnected)return;
               mermaid.initialize({startOnLoad:false,securityLevel:'strict',htmlLabels:false,flowchart:{htmlLabels:false},maxTextSize:50000});
               const result=await mermaid.render('diagram-'+String(++diagramSequence),code.textContent||'');
