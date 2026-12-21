@@ -1,0 +1,25 @@
+{
+  "name": "notes-v3-workspace",
+  "version": "3.0.0-alpha.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "test": "node --experimental-strip-types --test src/workspace.test.ts"
+  },
+  "dependencies": {
+    "dompurify": "3.3.1",
+    "highlight.js": "11.11.1",
+    "mermaid": "11.12.0",
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.18.0",
+    "@types/react": "19.1.16",
+    "@types/react-dom": "19.1.9",
+    "playwright-core": "1.66.1",
+    "typescript": "5.9.2",
+    "vite": "6.4.1"
+  }
+}

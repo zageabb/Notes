@@ -52,3 +52,15 @@
 - [ ] malware scanning option for uploads
 - [ ] managed migration ledger and rollback tooling
 - [ ] automated retained SQLite + attachment backups
+
+## v3 — technical authoring and collaboration
+- [ ] Phase 1 opt-in React workspace — implementation and validation tracked in DEVELOPMENT.md.
+- [ ] Additive identity and workspace permissions.
+- [ ] Structured rich editor, table/diagram/code/math and format adapters.
+- [ ] DEV-004: complete Markdown reference and capability registry with preview/export parity.
+- [ ] DEV-005: searchable built-in and custom Knowledge Library, scoped versioned articles, contextual help and citation-backed AI retrieval.
+- [ ] STE checker with custom dictionaries and abbreviation management.
+- [ ] AI document operations and approval-bound revisions.
+- [ ] Isolated Python Script Studio / SDK.
+- [ ] Sharing and comments; optional real-time co-authoring.
+- [ ] Independent compatibility, migration and rollback acceptance before promotion.

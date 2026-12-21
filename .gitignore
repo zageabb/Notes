@@ -6,3 +6,7 @@ instance/
 notes.db
 *.pyc
 .DS_Store
+
+# Notes v3 build output; generated from the pinned frontend lockfile.
+frontend/node_modules/
+static/v3/
