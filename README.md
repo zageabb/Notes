@@ -111,7 +111,7 @@ v2 removes the hard-coded Flask secret, validates attachment extensions, bounds 
 
 ## Experimental Notes 3 workspace
 
-The existing v2 interface remains the default. On the feature branch, build the React frontend using Node 22+:
+The existing v2 interface remains the default. To build the React frontend using Node 22+:
 ```sh
 cd frontend
 npm ci --no-audit --no-fund
@@ -120,3 +120,5 @@ npm run build
 cd ..
 ```
 Open `/v3` (or `/apps/notes/v3` via UDA). Return to the existing root using **Notes v2**. No database schema migration is introduced in this phase. This is a single-user Markdown preview, not a production multiuser or STE release. For isolated installation and rollback see [docs/V2_ROLLBACK.md](docs/V2_ROLLBACK.md). The v3 roadmap is [docs/NOTES_V3_DESIGN.md](docs/NOTES_V3_DESIGN.md).
+
+Phase 1.1 adds a paginated notebook document explorer, recent/filtered views, independently scrolling workspace panels, resizable keyboard-accessible dividers, optional proportional split scrolling and browser-local layout preferences. No schema changes; the v2 root remains available.
