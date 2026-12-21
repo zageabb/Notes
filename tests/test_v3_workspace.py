@@ -63,3 +63,89 @@ def test_navigation_metadata_pagination_and_visibility(tmp_path):
     assert all(n['title'].startswith('Fixture ') for n in items)
     assert c.get('/api/v3/navigation?after=-1').status_code==400
     assert c.get('/api/v3/navigation?after=9999999999999999999').status_code==400
+
+
+def test_markdown_import_creates_editable_searchable_documents_without_overwriting(tmp_path):
+    from io import BytesIO
+    from notes_app.models import db, Note, Attachment
+    app=create_app({"TESTING":True,"SQLALCHEMY_DATABASE_URI":f"sqlite:///{tmp_path/'notes.db'}","UPLOAD_FOLDER":str(tmp_path/'uploads')})
+    c=app.test_client()
+    inbox=c.get('/api/notebooks').json[0]
+    notebook=c.post('/api/notebooks',json={'name':'Imported Markdown'}).json
+    original=c.post('/api/notes',json={'title':'Technical Guide','content':'Existing untouched','notebook_id':notebook['id']}).json
+    source='---\r\ntitle: Z\r\n---\r\n# Heading\r\n\r\nuniqueimportneedle café\r\n\r\n| A | B |\r\n| --- | --- |\r\n| 1 | 2 |\r\n\r\n```mermaid\r\nflowchart LR\r\n A-->B\r\n```\r\n'
+    response=c.post('/api/v3/import/markdown',data={
+        'notebook_id':str(notebook['id']),
+        'files':[(BytesIO(b'\xef\xbb\xbf'+source.encode()),'Technical Guide.MD'),
+                 (BytesIO(b'# Second\n\n[relative](image.png)\n'),'../somewhere/Second.markdown')]
+    },content_type='multipart/form-data')
+    assert response.status_code==201
+    result=response.json
+    assert result['notebook']==notebook
+    assert [n['title'] for n in result['imported']]==['Technical Guide','Second']
+    imported=result['imported'][0]['id']
+    assert imported!=original['id']
+    stored=c.get(f'/api/notes/{imported}').json
+    assert stored['content']==source
+    assert stored['notebook_id']==notebook['id']
+    assert c.get(f"/api/notes/{original['id']}").json['content']=='Existing untouched'
+    assert any(n['id']==imported for n in c.get('/api/search?q=uniqueimportneedle').json)
+    assert any(n['id']==imported for n in c.get('/api/v3/navigation').json['items'])
+    render=c.post('/api/markdown/render',json={'content':stored['content']}).json['html']
+    assert '<table>' in render and 'language-mermaid' in render
+    assert c.get('/').status_code==200
+    assert c.get(f'/export/note/{imported}.md').status_code==200
+    edited=c.patch(f'/api/notes/{imported}',json={'content':source+'Extra','expected_updated_at':stored['updated_at']})
+    assert edited.status_code==200
+    assert any(r['content']==source for r in c.get(f'/api/notes/{imported}/versions').json)
+    empty=c.post('/api/v3/import/markdown',data={'files':(BytesIO(b''),'Empty.md')},content_type='multipart/form-data')
+    assert empty.status_code==201
+    assert empty.json['notebook']==inbox
+    assert c.get(f"/api/notes/{empty.json['imported'][0]['id']}").json['content']==''
+    with app.app_context():
+        assert Note.query.count()==4 and Attachment.query.count()==0
+    uploads=tmp_path/'uploads'
+    assert not any(uploads.iterdir())
+
+
+def test_markdown_import_rejects_invalid_batches_atomically(tmp_path, monkeypatch):
+    from io import BytesIO
+    from notes_app.models import Note
+    import notes_app.routes as routes
+    app=create_app({"TESTING":True,"SQLALCHEMY_DATABASE_URI":f"sqlite:///{tmp_path/'notes.db'}","UPLOAD_FOLDER":str(tmp_path/'uploads')})
+    c=app.test_client()
+    def upload(files, notebook=''):
+        return c.post('/api/v3/import/markdown',data={'notebook_id':notebook,'files':[(BytesIO(data),name) for name,data in files]},content_type='multipart/form-data')
+    good=('Good.md',b'# Good')
+    assert upload([]).status_code==400
+    assert upload([good,('bad.pdf',b'bad')]).status_code==400
+    assert upload([good,('bad.md',b'\xff')]).status_code==400
+    assert upload([good,('bad.md',b'ab\x00cd')]).status_code==400
+    assert upload([good],notebook='99999999').status_code==400
+    assert upload([good],notebook='-1').status_code==400
+    assert upload([good],notebook='9999999999999999999').status_code==400
+    assert upload([good]*26).status_code==400
+    monkeypatch.setattr(routes,'MAX_MARKDOWN_IMPORT_FILE_BYTES',10)
+    monkeypatch.setattr(routes,'MAX_MARKDOWN_IMPORT_BATCH_BYTES',12)
+    assert upload([good,('Large.md',b'x'*11)]).status_code==413
+    assert upload([good,('Batch.markdown',b'x'*7)]).status_code==413
+    with app.app_context():
+        assert Note.query.count()==0
+
+
+def test_markdown_import_rolls_back_failed_commit(tmp_path, monkeypatch):
+    from io import BytesIO
+    from sqlalchemy.exc import SQLAlchemyError
+    from notes_app.models import db, Note
+    app=create_app({"TESTING":True,"SQLALCHEMY_DATABASE_URI":f"sqlite:///{tmp_path/'notes.db'}","UPLOAD_FOLDER":str(tmp_path/'uploads')})
+    c=app.test_client()
+    def fail_commit():
+        raise SQLAlchemyError("synthetic commit failure")
+    monkeypatch.setattr(db.session,"commit",fail_commit)
+    response=c.post('/api/v3/import/markdown',data={
+        'files':[(BytesIO(b'# First'),'First.md'),(BytesIO(b'# Second'),'Second.md')]
+    },content_type='multipart/form-data')
+    assert response.status_code==500
+    assert 'No files were imported' in response.json['error']
+    with app.app_context():
+        assert Note.query.count()==0
