@@ -46,3 +46,14 @@ test('synchronised scroll uses bounded relative document position',()=>{
   assert.equal(syncedScroll(20,0,300),0);
   assert.equal(syncedScroll(5,10,0),0);
 });
+
+import {validateMarkdownSelection,markdownImportLimits} from './workspace.ts';
+test('Markdown selection enforces extension, count and byte limits',()=>{
+  assert.equal(validateMarkdownSelection([{name:'A.MD',size:10},{name:'B.markdown',size:0}]),null);
+  assert.ok(validateMarkdownSelection([]));
+  assert.ok(validateMarkdownSelection([{name:'A.md.exe',size:1}]));
+  assert.ok(validateMarkdownSelection([{name:'A.md',size:markdownImportLimits.fileBytes+1}]));
+  assert.ok(validateMarkdownSelection(Array.from({length:26},()=>({name:'A.md',size:1}))));
+  assert.ok(validateMarkdownSelection(Array.from({length:6},()=>({name:'A.md',size:markdownImportLimits.fileBytes}))));
+  assert.equal(validateMarkdownSelection(Array.from({length:5},()=>({name:'A.md',size:markdownImportLimits.fileBytes}))),null);
+});
