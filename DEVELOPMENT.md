@@ -253,3 +253,12 @@ Acceptance:
 - [ ] Existing notes/revisions/attachments and v2 fallback survive migration, backup and restore; ForgeBridge and independent user acceptance recorded.
 
 Evidence: docs/knowledge/markdown-cheat-sheet.md; planned in PR #10. No application tests required or claimed for documentation-only planning.
+
+
+### DEV-003 — ForgeBridge memory compatibility follow-up (2026-12-21)
+Status: 🟠 AWAITING ACCEPTANCE
+
+- Independent host container `localhost/notes-ci:1.0` built; digest `sha256:5fc5cf5ff68439103a06969e385954b8e019be6466d1b897f927e4cc69ad265e`. Under the 512 MB offline/read-only limits, 15 backend and 2 frontend tests and TypeScript passed; Vite hit the default ~256 MB V8 heap limit.
+- Implementation: use the exact pinned Mermaid package's prebuilt browser bundle as a lazy, same-origin Vite asset; retain strict rendering and DOMPurify SVG sanitisation. No dependency, image or resource-limit changes. Browser smoke now also asserts the local script origin.
+- Local verification: 15 Python tests, 2 frontend tests, TypeScript, Vite build with a 256 MB JS heap (226 modules, ~6 seconds), symlinked dependency build and byte-identical served Mermaid asset passed. Browser smoke rerun blocked by unavailable Chromium executable in the current environment; prior browser test applied to the previous implementation.
+- CI: rerun independent ForgeBridge preflight on the new commit within unchanged 512 MB limit; then register the digest and approval plan, run PR CI, repeat browser acceptance, and retain the separate deployment gate.
