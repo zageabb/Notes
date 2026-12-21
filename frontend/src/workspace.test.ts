@@ -15,3 +15,34 @@ test('AI proposal is bound to note identity, revision and exact draft',()=>{
   assert.ok(!proposalMatches(proposal,{...note,updated_at:'2'},draft));
   assert.ok(!proposalMatches(proposal,note,{...draft,content:'New edit'}));
 });
+
+import {normaliseLayout,groupedNotes,syncedScroll} from './workspace.ts';
+test('layout settings are clamped, typed, deduplicated and never store document text',()=>{
+  const p=normaliseLayout({navigationWidth:10000,assistantWidth:-1,split:95,mode:'bad',expanded:[1,1,2,-1,'3'],lastNote:7,sync:true,content:'private'});
+  assert.equal(p.navigationWidth,460);
+  assert.equal(p.assistantWidth,220);
+  assert.equal(p.split,80);
+  assert.equal(p.mode,'split');
+  assert.deepEqual(p.expanded,[1,2]);
+  assert.equal(p.lastNote,7);
+  assert.equal(p.sync,true);
+  assert.ok(!('content' in p));
+  assert.equal(normaliseLayout(null).split,50);
+});
+test('documents group by stable notebook ID and retain unassigned or unknown notes',()=>{
+  const groups=groupedNotes([{id:1,name:'A'},{id:2,name:'B'},{id:3,name:'Empty'}],[
+    {id:4,title:'Z',notebook_id:1,updated_at:''},{id:2,title:'A',notebook_id:1,updated_at:''},
+    {id:3,title:'Same',notebook_id:2,updated_at:''},{id:5,title:'Same',notebook_id:99,updated_at:''},
+    {id:6,title:'Unassigned',notebook_id:null,updated_at:''}
+  ]);
+  assert.deepEqual(groups.get(1)?.map(n=>n.id),[2,4]);
+  assert.deepEqual(groups.get(2)?.map(n=>n.id),[3]);
+  assert.equal(groups.get(3)?.length,0);
+  assert.equal(groups.get(null)?.length,2);
+});
+test('synchronised scroll uses bounded relative document position',()=>{
+  assert.equal(syncedScroll(100,400,1000),250);
+  assert.equal(syncedScroll(900,400,1000),1000);
+  assert.equal(syncedScroll(20,0,300),0);
+  assert.equal(syncedScroll(5,10,0),0);
+});

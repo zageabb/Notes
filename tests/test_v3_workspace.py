@@ -34,3 +34,32 @@ def test_existing_note_api_and_v3_version_guard(tmp_path):
     # A normal v2 request remains valid, with existing Markdown storage.
     assert client.patch(path,json={'content':'V2 edit'}).status_code==200
     assert client.get(path).json['content']=='V2 edit'
+
+
+def test_navigation_metadata_pagination_and_visibility(tmp_path):
+    from datetime import datetime
+    from notes_app.models import db, Note, Notebook
+    app=create_app({"TESTING":True,"SQLALCHEMY_DATABASE_URI":f"sqlite:///{tmp_path/'notes.db'}","UPLOAD_FOLDER":str(tmp_path/'uploads')})
+    with app.app_context():
+        inbox=Notebook.query.filter_by(name="Inbox").one()
+        other=Notebook(name="Fixture notebook")
+        db.session.add(other)
+        db.session.flush()
+        for i in range(252):
+            db.session.add(Note(title=f"Fixture {i}", content="Synthetic private body", notebook_id=inbox.id if i%2==0 else other.id))
+        db.session.add(Note(title="Archived fixture", content="Synthetic", notebook_id=inbox.id, archived=True))
+        db.session.add(Note(title="Deleted fixture", content="Synthetic", notebook_id=inbox.id, deleted_at=datetime.utcnow()))
+        db.session.commit()
+    c=app.test_client()
+    first=c.get('/api/v3/navigation').json
+    assert len(first['items'])==250
+    assert first['next_after']==first['items'][-1]['id']
+    second=c.get('/api/v3/navigation',query_string={'after':first['next_after']}).json
+    assert len(second['items'])==2 and second['next_after'] is None
+    items=first['items']+second['items']
+    assert len({n['id'] for n in items})==252
+    assert len({n['notebook_id'] for n in items})==2
+    assert all(set(n)=={'id','title','notebook_id','updated_at'} for n in items)
+    assert all(n['title'].startswith('Fixture ') for n in items)
+    assert c.get('/api/v3/navigation?after=-1').status_code==400
+    assert c.get('/api/v3/navigation?after=9999999999999999999').status_code==400

@@ -65,6 +65,34 @@ def workspace_v3():
     return render_template("workspace_v3.html", script=script, styles=styles)
 
 
+@bp.get("/api/v3/navigation")
+def navigation_v3():
+    """Paginated active document metadata only (no document/attachment text)."""
+    after = request.args.get("after", "0", type=str)
+    if not after.isascii() or not after.isdecimal() or len(after) > 19:
+        return jsonify({"error": "Invalid navigation cursor."}), 400
+    after_id = int(after)
+    if after_id > 2**63 - 1:
+        return jsonify({"error": "Invalid navigation cursor."}), 400
+    page_size = 250
+    rows = (
+        db.session.query(Note.id, Note.title, Note.notebook_id, Note.updated_at)
+        .filter(Note.id > after_id, Note.deleted_at.is_(None), Note.archived.is_(False))
+        .order_by(Note.id.asc())
+        .limit(page_size + 1)
+        .all()
+    )
+    page = rows[:page_size]
+    return jsonify({
+        "items": [
+            {"id": n.id, "title": n.title, "notebook_id": n.notebook_id,
+             "updated_at": n.updated_at.isoformat()}
+            for n in page
+        ],
+        "next_after": page[-1].id if len(rows) > page_size else None,
+    })
+
+
 @bp.get("/api/notebooks")
 def list_notebooks():
     return jsonify([{"id": n.id, "name": n.name} for n in Notebook.query.order_by(Notebook.name).all()])

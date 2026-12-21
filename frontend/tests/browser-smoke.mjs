@@ -10,10 +10,29 @@ try {
  const page=await browser.newPage({viewport:{width:1440,height:900}});
  const errors=[];
  page.on('pageerror',error=>errors.push(error.message));
+ // Seed synthetic documents only; never read or print existing note contents.
+ const fixtures=await page.request.get(origin+'/api/notebooks');
+ const inbox=(await fixtures.json()).find(n=>n.name==='Inbox');
+ assert.ok(inbox);
+ const second=await page.request.post(origin+'/api/notebooks',{data:{name:'Fixture second notebook'}});
+ assert.ok(second.ok());
+ const secondNotebook=await second.json();
+ for(let i=0;i<35;i++){
+   const created=await page.request.post(origin+'/api/notes',{data:{title:'Fixture title '+i,content:'Synthetic fixture',notebook_id:inbox.id}});
+   assert.ok(created.ok());
+ }
+ assert.ok((await page.request.post(origin+'/api/notes',{data:{title:'Second notebook fixture',content:'Synthetic fixture',notebook_id:secondNotebook.id}})).ok());
  await page.goto(origin+'/v3');
+ await page.getByRole('button',{name:/^Inbox/}).click();
+ await page.getByRole('button',{name:'Fixture title 0',exact:true}).waitFor();
+ await page.getByRole('button',{name:/^Fixture second notebook/}).click();
+ await page.getByRole('button',{name:'Second notebook fixture',exact:true}).waitFor();
+ assert.equal(await page.getByRole('button',{name:/^Inbox/}).getAttribute('aria-expanded'),'true');
+ await page.getByRole('button',{name:/^Inbox/}).click();
+ await page.getByRole('button',{name:'Fixture title 0',exact:true}).waitFor({state:'hidden'});
  await page.getByRole('button',{name:'New document',exact:true}).click();
  await page.getByRole('textbox',{name:'Document title'}).fill('Browser smoke');
- await page.getByRole('textbox',{name:'Markdown source'}).fill('# Inspection\n\n| Part | Qty |\n| --- | --- |\n| Relay | 2 |\n\n```python\nprint("ok")\n```\n\n```mermaid\nflowchart LR\n A[Start] --> B[Finish]\n```\n');
+ await page.getByRole('textbox',{name:'Markdown source'}).fill('# Inspection\n\n| Part | Qty |\n| --- | --- |\n| Relay | 2 |\n\n```python\nprint("ok")\n```\n\n```mermaid\nflowchart LR\n A[Start] --> B[Finish]\n```\n'+Array.from({length:100},(_,i)=>'## Section '+i+'\n\nSynthetic long document paragraph.\n\n').join(''));
  await page.getByRole('button',{name:'Save',exact:true}).click();
  await page.getByRole('status').getByText('Saved',{exact:true}).waitFor({timeout:10000});
  await page.locator('.preview table').waitFor({timeout:15000});
@@ -26,13 +45,71 @@ try {
  const labels=await svg.textContent();
  assert.match(labels,/Start/);
  assert.match(labels,/Finish/);
+ const positions=()=>page.evaluate(()=>({
+   header:document.querySelector('.top').getBoundingClientRect().top,
+   footer:document.querySelector('.workspace footer').getBoundingClientRect().bottom,
+   documentHeight:document.documentElement.scrollHeight,
+   viewport:window.innerHeight,
+   windowY:window.scrollY,
+   assistantForm:document.querySelector('.assistant form').getBoundingClientRect().bottom,
+ }));
+ const before=await positions();
+ const source=page.getByRole('textbox',{name:'Markdown source'});
+ const preview=page.getByRole('region',{name:'Document preview'});
+ await page.waitForFunction(()=>document.querySelector('.source').scrollHeight>document.querySelector('.source').clientHeight&&document.querySelector('.preview').scrollHeight>document.querySelector('.preview').clientHeight);
+ await preview.evaluate(el=>{el.scrollTop=0});
+ await source.evaluate(el=>{el.scrollTop=(el.scrollHeight-el.clientHeight)*.5});
+ assert.ok(await source.evaluate(el=>el.scrollTop)>0);
+ assert.equal(await preview.evaluate(el=>el.scrollTop),0);
+ assert.deepEqual(await positions(),before);
+ assert.ok(before.documentHeight<=before.viewport+1);
+ await page.getByRole('button',{name:'Sync scroll'}).click();
+ await source.evaluate(el=>{el.scrollTop=(el.scrollHeight-el.clientHeight)*.75});
+ await page.waitForFunction(()=>{const e=document.querySelector('.preview');return e.scrollTop/(e.scrollHeight-e.clientHeight)>.70});
+ await page.getByRole('button',{name:'Sync scroll'}).click();
+ const nav=page.getByRole('complementary',{name:'Document navigation'});
+ await nav.evaluate(el=>{el.scrollTop=el.scrollHeight});
+ assert.ok(await nav.evaluate(el=>el.scrollTop)>0);
+ assert.deepEqual(await positions(),before);
+ const grip=page.getByRole('separator',{name:'Resize navigation'});
+ const navWidth=await nav.evaluate(el=>el.getBoundingClientRect().width);
+ await grip.press('ArrowRight');
+ assert.ok(await nav.evaluate(el=>el.getBoundingClientRect().width)>navWidth);
+ const splitGrip=page.getByRole('separator',{name:'Resize source and preview'});
+ await splitGrip.press('ArrowRight');
+ assert.equal(await splitGrip.getAttribute('aria-valuenow'),'55');
+ // Exercise the assistant with a synthetic response, not an actual model.
+ await page.route('**/api/ai/chat',route=>route.fulfill({json:{answer:'Synthetic response\n'.repeat(200)}}));
+ await page.getByRole('textbox',{name:'Ask AI'}).fill('Synthetic question');
+ await page.getByRole('button',{name:'Send',exact:true}).click();
+ await page.getByText('Synthetic response',{exact:false}).waitFor();
+ const assistantScroll=page.locator('.assistant-scroll');
+ await assistantScroll.evaluate(el=>{el.scrollTop=el.scrollHeight});
+ assert.ok(await assistantScroll.evaluate(el=>el.scrollTop)>0);
+ assert.equal((await positions()).assistantForm,before.assistantForm);
+ await page.reload();
+ await page.getByRole('textbox',{name:'Document title'}).waitFor();
+ assert.equal(await page.getByRole('textbox',{name:'Document title'}).inputValue(),'Browser smoke');
+ assert.equal(await page.getByRole('separator',{name:'Resize source and preview'}).getAttribute('aria-valuenow'),'55');
+ const search=page.getByRole('textbox',{name:'Search workspace'});
+ await search.fill('Second notebook fixture');
+ const filtered=page.getByRole('region',{name:'Filtered documents'});
+ await filtered.getByRole('button',{name:/Second notebook fixture/}).waitFor();
+ await search.fill('');
+ await page.setViewportSize({width:620,height:820});
+ await page.getByRole('button',{name:'Toggle navigation'}).click();
+ await page.getByRole('complementary',{name:'Document navigation'}).waitFor();
+ await page.getByRole('button',{name:'Browser smoke',exact:true}).click();
+ await page.getByRole('complementary',{name:'Document navigation'}).waitFor({state:'hidden'});
+ await page.setViewportSize({width:1440,height:900});
+
  if(process.env.NOTES_TEST_SCREENSHOT)await page.screenshot({path:process.env.NOTES_TEST_SCREENSHOT,fullPage:true});
  await page.getByRole('link',{name:'Notes v2'}).click();
  await page.locator('#appShell').waitFor();
  await page.goto(origin+'/v3');
- await page.getByRole('button',{name:/Browser smoke/}).click();
+ await page.getByRole('button',{name:'Browser smoke',exact:true}).click();
  await page.getByRole('textbox',{name:'Document title'}).waitFor();
  assert.equal(await page.getByRole('textbox',{name:'Document title'}).inputValue(),'Browser smoke');
  assert.deepEqual(errors,[]);
- console.log('PASS browser create/save/reopen, table, highlighted code, labelled Mermaid SVG, v2 fallback');
+ console.log('PASS browser notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, create/save/reopen, Markdown render, v2 fallback');
 } finally {await browser.close()}
