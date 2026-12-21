@@ -7,7 +7,8 @@ from pathlib import Path
 from flask import Blueprint, abort, current_app, g, jsonify, render_template, request, send_file, send_from_directory
 from sqlalchemy.exc import SQLAlchemyError
 
-from .models import Attachment, Note, NoteRevision, Notebook, Tag, db
+from .models import Attachment, Note, NoteRevision, Notebook, Section, Tag, db
+from .sections import (SectionError, append_position, begin_structure_write, descendants, destination, identifier, invalid, move_section, reorder_section, section_dict, section_name)
 from .services import (
     SKILLS,
     build_backup_zip,
@@ -85,7 +86,7 @@ def navigation_v3():
         return jsonify({"error": "Invalid navigation cursor."}), 400
     page_size = 250
     rows = (
-        db.session.query(Note.id, Note.title, Note.notebook_id, Note.updated_at)
+        db.session.query(Note.id, Note.title, Note.notebook_id, Note.section_id, Note.updated_at)
         .filter(Note.id > after_id, Note.deleted_at.is_(None), Note.archived.is_(False))
         .order_by(Note.id.asc())
         .limit(page_size + 1)
@@ -94,7 +95,7 @@ def navigation_v3():
     page = rows[:page_size]
     return jsonify({
         "items": [
-            {"id": n.id, "title": n.title, "notebook_id": n.notebook_id,
+            {"id": n.id, "title": n.title, "notebook_id": n.notebook_id, "section_id": n.section_id,
              "updated_at": n.updated_at.isoformat()}
             for n in page
         ],
@@ -105,6 +106,59 @@ def navigation_v3():
 @bp.get("/api/notebooks")
 def list_notebooks():
     return jsonify([{"id": n.id, "name": n.name} for n in Notebook.query.order_by(Notebook.name).all()])
+
+
+@bp.get("/api/v3/sections")
+def list_sections():
+    return jsonify([section_dict(s) for s in Section.query.order_by(Section.position, Section.id).all()])
+
+
+@bp.post("/api/v3/sections")
+def create_section():
+    begin_structure_write()
+    data = request.get_json(silent=True) or {}
+    try:
+        notebook_id, parent_id = destination(data.get("notebook_id"), data.get("parent_id"))
+        section = Section(notebook_id=notebook_id, parent_id=parent_id, name=section_name(data.get("name")),
+                          position=append_position(notebook_id, parent_id))
+        db.session.add(section)
+        db.session.commit()
+        return jsonify(section_dict(section)), 201
+    except SectionError as exc:
+        return invalid(exc)
+
+
+@bp.patch("/api/v3/sections/<int:section_id>")
+def change_section(section_id):
+    begin_structure_write()
+    section = db.session.get(Section, section_id)
+    if not section:
+        abort(404)
+    data = request.get_json(silent=True) or {}
+    try:
+        if "name" in data:
+            section.name = section_name(data["name"])
+        if "notebook_id" in data or "parent_id" in data:
+            move_section(section, data.get("notebook_id", section.notebook_id), data.get("parent_id", section.parent_id))
+        if "delta" in data:
+            reorder_section(section, data["delta"])
+        db.session.commit()
+        return jsonify(section_dict(section))
+    except SectionError as exc:
+        return invalid(exc)
+
+
+@bp.delete("/api/v3/sections/<int:section_id>")
+def delete_section(section_id):
+    begin_structure_write()
+    section = db.session.get(Section, section_id)
+    if not section:
+        abort(404)
+    if Section.query.filter_by(parent_id=section_id).first() or Note.query.filter_by(section_id=section_id).first():
+        return jsonify(error="Section is not empty. Move its documents (including Archive/Trash) and subsections first."), 409
+    db.session.delete(section)
+    db.session.commit()
+    return jsonify(ok=True)
 
 
 @bp.get("/sw.js")
@@ -136,16 +190,19 @@ def get_note(note_id: int):
 
 @bp.post("/api/notes")
 def create_note():
+    begin_structure_write()
     data = request.get_json(silent=True) or {}
-    notebook = (
-        db.session.get(Notebook, data.get("notebook_id"))
-        if data.get("notebook_id")
-        else Notebook.query.filter_by(name="Inbox").first()
-    )
+    try:
+        notebook_id = data.get("notebook_id")
+        if notebook_id is None:
+            notebook_id = Notebook.query.filter_by(name="Inbox").first().id
+        notebook_id, section_id = destination(notebook_id, data.get("section_id"))
+    except SectionError as exc:
+        return invalid(exc)
     note = Note(
         title=str(data.get("title") or "Untitled")[:200],
         content=str(data.get("content") or ""),
-        notebook_id=notebook.id if notebook else None,
+        notebook_id=notebook_id, section_id=section_id,
     )
     note.tags = get_or_create_tags(data.get("tags") or [])
     db.session.add(note)
@@ -164,19 +221,6 @@ def import_markdown_v3():
     files = request.files.getlist("files")
     if not files or len(files) > MAX_MARKDOWN_IMPORT_FILES:
         return jsonify({"error": "Select 1–25 Markdown files."}), 400
-
-    raw_notebook = request.form.get("notebook_id", "")
-    if raw_notebook:
-        if not raw_notebook.isascii() or not raw_notebook.isdecimal() or len(raw_notebook) > 19:
-            return jsonify({"error": "Invalid destination notebook."}), 400
-        notebook_id = int(raw_notebook)
-        if notebook_id > 2**63 - 1:
-            return jsonify({"error": "Invalid destination notebook."}), 400
-        notebook = db.session.get(Notebook, notebook_id)
-    else:
-        notebook = Notebook.query.filter(db.func.lower(Notebook.name) == "inbox").first()
-    if notebook is None:
-        return jsonify({"error": "Destination notebook is unavailable. Select an existing notebook."}), 400
 
     # Validate every file before making any database changes. Names are
     # labels only: no filesystem writes, path resolution or archive extraction.
@@ -202,28 +246,48 @@ def import_markdown_v3():
         title = "".join(c if c.isprintable() else " " for c in filename[:-len(extension)]).strip()[:200] or "Untitled"
         pending.append((title, content))
 
+    begin_structure_write()
+    try:
+        raw_notebook, raw_section = request.form.get("notebook_id", ""), request.form.get("section_id", "")
+        for value in (raw_notebook, raw_section):
+            if value and (not value.isascii() or not value.isdecimal() or len(value) > 19):
+                raise SectionError("Invalid import destination.")
+        notebook_id = int(raw_notebook) if raw_notebook else Notebook.query.filter_by(name="Inbox").first().id
+        notebook_id, section_id = destination(notebook_id, int(raw_section) if raw_section else None)
+        notebook = db.session.get(Notebook, notebook_id)
+    except SectionError as exc:
+        return invalid(exc)
+
     # Existing titles are not matched or updated; each upload creates a new note.
     try:
-        imported = [Note(title=title, content=content, notebook_id=notebook.id) for title, content in pending]
+        imported = [Note(title=title, content=content, notebook_id=notebook.id, section_id=section_id) for title, content in pending]
         db.session.add_all(imported)
         db.session.flush()
-        result = [{"id": note.id, "title": note.title, "notebook_id": note.notebook_id} for note in imported]
-        destination = {"id": notebook.id, "name": notebook.name}
+        result = [{"id": note.id, "title": note.title, "notebook_id": note.notebook_id, "section_id": note.section_id} for note in imported]
+        target_notebook = {"id": notebook.id, "name": notebook.name}
         db.session.commit()
     except SQLAlchemyError:
         db.session.rollback()
         return jsonify({"error": "Import could not be saved. No files were imported."}), 500
-    return jsonify({"imported": result, "notebook": destination}), 201
+    return jsonify({"imported": result, "notebook": target_notebook, "section_id": section_id}), 201
 
 
 @bp.patch("/api/notes/<int:note_id>")
 def update_note(note_id: int):
+    begin_structure_write()
     note = _note_or_404(note_id)
     data = request.get_json(silent=True) or {}
     expected = data.get("expected_updated_at")
     if expected is not None and expected != (note.updated_at.isoformat() if note.updated_at else None):
         return jsonify({"error": "Document changed since it was opened. Reload before saving."}), 409
-    changed = False
+    new_notebook = data.get("notebook_id", note.notebook_id)
+    new_section = data.get("section_id", note.section_id if new_notebook == note.notebook_id else None)
+    if "notebook_id" in data or "section_id" in data:
+        try:
+            new_notebook, new_section = destination(new_notebook, new_section)
+        except SectionError as exc:
+            return invalid(exc)
+    changed = (new_notebook, new_section) != (note.notebook_id, note.section_id)
     for field in ("title", "content", "source_url"):
         if field in data:
             value = str(data[field] or "")
@@ -239,10 +303,7 @@ def update_note(note_id: int):
         note.content = str(data.get("content") or "")
     if "source_url" in data:
         note.source_url = str(data.get("source_url") or "").strip() or None
-    if "notebook_id" in data:
-        notebook = db.session.get(Notebook, data.get("notebook_id"))
-        if notebook:
-            note.notebook_id = notebook.id
+    note.notebook_id, note.section_id = new_notebook, new_section
     if "tags" in data:
         note.tags = get_or_create_tags(data.get("tags") or [])
     for field in ("pinned", "favourite"):
@@ -299,12 +360,20 @@ def search():
     query = request.args.get("q", "")
     view = request.args.get("view", "all")
     notebook_id = request.args.get("notebook", type=int)
-    notes = search_notes(query=query, notebook_id=notebook_id, view=view, limit=200)
+    section_ids = None
+    if "section" in request.args:
+        section_id = request.args.get("section", type=int)
+        section = db.session.get(Section, section_id) if section_id else None
+        if not section or (notebook_id and section.notebook_id != notebook_id):
+            return jsonify(error="Search section is unavailable."), 400
+        notebook_id, section_ids = section.notebook_id, list(descendants(section.id))
+    notes = search_notes(query=query, notebook_id=notebook_id, view=view, limit=200, section_ids=section_ids)
     return jsonify([note_to_dict(note, include_content=False) for note in notes])
 
 
 @bp.delete("/api/notebooks/<int:notebook_id>")
 def delete_notebook(notebook_id: int):
+    begin_structure_write()
     notebook = db.session.get(Notebook, notebook_id)
     if not notebook:
         abort(404)
@@ -317,6 +386,10 @@ def delete_notebook(notebook_id: int):
         db.session.add(inbox)
         db.session.flush()
 
+    moved_count = Note.query.filter_by(notebook_id=notebook.id).count()
+    # Preserve section hierarchy when the legacy v2 notebook deletion moves documents.
+    for section in Section.query.filter_by(notebook_id=notebook.id, parent_id=None).all():
+        move_section(section, inbox.id, None)
     moved_notes = Note.query.filter_by(notebook_id=notebook.id).update(
         {"notebook_id": inbox.id, "updated_at": datetime.utcnow()},
         synchronize_session=False,
@@ -325,9 +398,30 @@ def delete_notebook(notebook_id: int):
     db.session.commit()
     return jsonify({
         "ok": True,
-        "moved_notes": moved_notes,
+        "moved_notes": moved_count,
         "inbox": {"id": inbox.id, "name": inbox.name},
     })
+
+
+@bp.patch("/api/notebooks/<int:notebook_id>")
+def rename_notebook(notebook_id):
+    begin_structure_write()
+    notebook = db.session.get(Notebook, notebook_id)
+    if not notebook:
+        abort(404)
+    if notebook.name.lower() == "inbox":
+        return jsonify(error="Inbox cannot be renamed."), 409
+    data = request.get_json(silent=True) or {}
+    try:
+        name = section_name(data.get("name"))
+    except SectionError as exc:
+        return invalid(exc)
+    existing = Notebook.query.filter(db.func.lower(Notebook.name) == name.lower(), Notebook.id != notebook.id).first()
+    if existing:
+        return jsonify(error="A notebook with this name already exists."), 409
+    notebook.name = name
+    db.session.commit()
+    return jsonify(id=notebook.id, name=notebook.name)
 
 
 @bp.post("/api/notebooks")
@@ -418,6 +512,7 @@ def versions(note_id: int):
 
 @bp.post("/api/notes/<int:note_id>/versions/<int:revision_id>/restore")
 def restore_version(note_id: int, revision_id: int):
+    begin_structure_write()
     note = _note_or_404(note_id)
     revision = db.session.get(NoteRevision, revision_id)
     if not revision or revision.note_id != note.id:
@@ -425,7 +520,10 @@ def restore_version(note_id: int, revision_id: int):
     snapshot_note(note, force=True)
     note.title = revision.title
     note.content = revision.content
-    note.notebook_id = revision.notebook_id or note.notebook_id
+    if revision.notebook_id and db.session.get(Notebook, revision.notebook_id):
+        note.notebook_id = revision.notebook_id
+        section = db.session.get(Section, revision.section_id) if revision.section_id else None
+        note.section_id = section.id if section and section.notebook_id == note.notebook_id else None
     note.tags = get_or_create_tags([
         x.strip()
         for x in revision.tags_csv.split(",")
@@ -501,7 +599,20 @@ def ai_chat():
         return jsonify({"error": "Message is required."}), 400
     note = db.session.get(Note, data.get("note_id")) if data.get("note_id") else None
     scope = "all" if data.get("scope") == "all" else "current"
-    context = context_for_ai(note, question, scope)
+    if data.get("scope") == "section":
+        try:
+            section_id = identifier(data.get("section_id"), "section")
+            section = db.session.get(Section, section_id)
+            if not section:
+                raise SectionError("Select an existing section.")
+        except SectionError as exc:
+            return invalid(exc)
+        matches = search_notes(query=question, notebook_id=section.notebook_id, section_ids=list(descendants(section.id)), limit=12)
+        if not matches:
+            matches = search_notes(notebook_id=section.notebook_id, section_ids=list(descendants(section.id)), limit=12)
+        context = "\n\n".join(f"## Note: {n.title}\n{(n.content or '')[:3500]}" for n in matches)[:45000]
+    else:
+        context = context_for_ai(note, question, scope)
     prompt = f"QUESTION:\n{question}\n\nNOTES CONTEXT:\n{context}"
     try:
         answer = ollama_generate(

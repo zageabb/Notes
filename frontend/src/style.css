@@ -107,3 +107,14 @@ html,body,#notes-workspace{height:100%;width:100%;overflow:hidden}
 .import-file-list li span{min-width:0;overflow-wrap:anywhere}
 .import-file-list li small{white-space:nowrap;flex:none}
 .import-dialog .actions{justify-content:flex-end}
+
+/* Recursive notebook sections and accessible action buttons. */
+.tree-row{display:flex;align-items:center;min-width:0;gap:2px}
+.tree-row>.notebook-row,.tree-row>.tree-document{flex:1;min-width:0}
+.tree-action{flex:none;padding:2px 5px;border:0;background:transparent;color:var(--muted);font-size:16px;line-height:1.2}
+.section-row{font-size:12px;font-weight:500}
+.section-actions{display:grid;gap:6px;min-width:220px}
+.search-scope{max-width:155px;font-size:12px;padding:6px}
+.metadata select{max-width:240px}
+.document-header>span:first-child{overflow-wrap:anywhere;min-width:0}
+.section-group .notebook-children{padding-left:8px;margin-left:7px}

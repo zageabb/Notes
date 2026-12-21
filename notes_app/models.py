@@ -20,6 +20,16 @@ class Notebook(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 
+class Section(db.Model):
+    __tablename__ = "section"
+    id = db.Column(db.Integer, primary_key=True)
+    notebook_id = db.Column(db.Integer, db.ForeignKey("notebook.id"), nullable=False, index=True)
+    parent_id = db.Column(db.Integer, db.ForeignKey("section.id"), nullable=True, index=True)
+    name = db.Column(db.String(120), nullable=False)
+    position = db.Column(db.Integer, nullable=False, default=0)
+    __table_args__ = {"sqlite_autoincrement": True}
+
+
 class Tag(db.Model):
     __tablename__ = "tag"
     id = db.Column(db.Integer, primary_key=True)
@@ -33,6 +43,7 @@ class Note(db.Model):
     content = db.Column(db.Text, nullable=False, default="")
     image = db.Column(db.String(200))  # legacy v1 image field retained for compatibility
     notebook_id = db.Column(db.Integer, db.ForeignKey("notebook.id"), nullable=True, index=True)
+    section_id = db.Column(db.Integer, db.ForeignKey("section.id"), nullable=True, index=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
     pinned = db.Column(db.Boolean, nullable=False, default=False)
@@ -66,6 +77,7 @@ class NoteRevision(db.Model):
     title = db.Column(db.String(200), nullable=False)
     content = db.Column(db.Text, nullable=False)
     notebook_id = db.Column(db.Integer, nullable=True)
+    section_id = db.Column(db.Integer, nullable=True)
     tags_csv = db.Column(db.Text, nullable=False, default="")
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
 

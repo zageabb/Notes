@@ -59,7 +59,7 @@ def test_navigation_metadata_pagination_and_visibility(tmp_path):
     items=first['items']+second['items']
     assert len({n['id'] for n in items})==252
     assert len({n['notebook_id'] for n in items})==2
-    assert all(set(n)=={'id','title','notebook_id','updated_at'} for n in items)
+    assert all(set(n)=={'id','title','notebook_id','section_id','updated_at'} for n in items)
     assert all(n['title'].startswith('Fixture ') for n in items)
     assert c.get('/api/v3/navigation?after=-1').status_code==400
     assert c.get('/api/v3/navigation?after=9999999999999999999').status_code==400

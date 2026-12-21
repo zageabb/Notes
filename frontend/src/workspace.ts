@@ -1,19 +1,19 @@
 export type Note = {
   id: number; title: string; content: string; updated_at: string;
-  notebook_id: number | null; notebook: string | null; tags: string[];
+  notebook_id: number | null; section_id?: number | null; notebook: string | null; tags: string[];
   deleted: boolean; archived: boolean; pinned: boolean; favourite: boolean;
   attachments: { id: number; name: string }[];
 };
 export type Summary = Omit<Note, 'content'> & { preview: string };
 export type Notebook = { id: number; name: string };
-export type Draft = {title: string; content: string; tags: string; notebook_id: number | null};
+export type Draft = {title: string; content: string; tags: string; notebook_id: number | null; section_id: number | null};
 export type Proposal = {noteId: number; baseVersion: string; base: Draft; kind: string; value: string | string[]};
 
 export function draftFor(note: Note): Draft {
-  return {title: note.title, content: note.content, tags: note.tags.join(', '), notebook_id: note.notebook_id};
+  return {title: note.title, content: note.content, tags: note.tags.join(', '), notebook_id: note.notebook_id, section_id: note.section_id??null};
 }
 export function sameDraft(a: Draft, b: Draft): boolean {
-  return a.title === b.title && a.content === b.content && a.tags === b.tags && a.notebook_id === b.notebook_id;
+  return a.title === b.title && a.content === b.content && a.tags === b.tags && a.notebook_id === b.notebook_id && a.section_id === b.section_id;
 }
 export function proposalMatches(proposal: Proposal, note: Note, draft: Draft): boolean {
   return proposal.noteId === note.id && proposal.baseVersion === note.updated_at && sameDraft(proposal.base, draft);
@@ -36,15 +36,15 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   return data as T;
 }
 
-export type NavigationNote = Pick<Note,'id'|'title'|'notebook_id'|'updated_at'>;
+export type NavigationNote = Pick<Note,'id'|'title'|'notebook_id'|'section_id'|'updated_at'>;
 export type LayoutPreferences = {
   navigationWidth:number; assistantWidth:number; split:number; sync:boolean;
   left:boolean; right:boolean; dark:boolean; mode:'source'|'split'|'preview';
-  expanded:number[]; lastNote:number|null;
+  expanded:number[]; expandedSections:number[]; lastNote:number|null;
 };
 export const defaultLayout:LayoutPreferences={
   navigationWidth:250,assistantWidth:300,split:50,sync:false,left:true,right:true,
-  dark:false,mode:'split',expanded:[],lastNote:null
+  dark:false,mode:'split',expanded:[],expandedSections:[],lastNote:null
 };
 export function clamp(n:number,min:number,max:number):number{return Math.min(max,Math.max(min,n));}
 export function normaliseLayout(value:unknown):LayoutPreferences{
@@ -58,6 +58,7 @@ export function normaliseLayout(value:unknown):LayoutPreferences{
     right:bool(v.right,true),dark:bool(v.dark,false),
     mode:v.mode==='source'||v.mode==='preview'?v.mode:'split',
     expanded:Array.isArray(v.expanded)?[...new Set(v.expanded.filter(id))]:[],
+    expandedSections:Array.isArray(v.expandedSections)?[...new Set(v.expandedSections.filter(id))]:[],
     lastNote:id(v.lastNote)?v.lastNote:null
   };
 }
@@ -97,4 +98,20 @@ export function validateMarkdownSelection(files:readonly {name:string;size:numbe
   }
   return total>markdownImportLimits.batchBytes?'Combined import must be 10 MiB or smaller.':null;
 }
-export type MarkdownImportResult={imported:{id:number;title:string;notebook_id:number}[];notebook:Notebook};
+export type MarkdownImportResult={imported:{id:number;title:string;notebook_id:number}[];notebook:Notebook;section_id?:number|null};
+
+
+export type Section={id:number;name:string;notebook_id:number;parent_id:number|null;position:number};
+export type Destination={notebook_id:number;section_id:number|null};
+export type MoveTarget={kind:'document'|'section';id:number;name:string;notebook_id:number;section_id:number|null;updated_at?:string};
+export function sectionPath(sections:Section[],id:number|null|undefined):Section[]{
+  const lookup=new Map(sections.map(s=>[s.id,s])),seen=new Set<number>(),path:Section[]=[];
+  while(id!=null&&!seen.has(id)){seen.add(id);const s=lookup.get(id);if(!s)break;path.push(s);id=s.parent_id}
+  return path.reverse();
+}
+export function sectionOptions(sections:Section[],notebook:number|null,exclude?:number){
+  return sections.filter(s=>s.notebook_id===notebook&&(!exclude||!sectionPath(sections,s.id).some(p=>p.id===exclude))).map(s=>({id:s.id,label:sectionPath(sections,s.id).map(p=>p.name).join(' / ')})).sort((a,b)=>a.label.localeCompare(b.label)||a.id-b.id);
+}
+export function sectionChildren(sections:Section[],notebook:number,parent:number|null){
+  return sections.filter(s=>s.notebook_id===notebook&&s.parent_id===parent).sort((a,b)=>a.position-b.position||a.id-b.id);
+}

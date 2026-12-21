@@ -15,6 +15,7 @@ Notes remains fast for personal notes while becoming a technical document worksp
 | 1 | React opt-in workspace, same v2 API | Build, tests, real browser root/UDA prefixed path, create/edit/reopen/search/attachments, v2 still works, rollback rehearsal |
 | 1.1 | Notebook explorer, fixed viewport shell, independent scrolling, adjustable panes, optional sync and layout persistence | Paged metadata, expanded groups, source/preview and navigation scroll independence, browser preference reload and v2 fallback |
 | 1.2 | Multi-file Markdown document import into selected notebook | Valid UTF-8 source preserved, no overwrites, atomic validation, searchable and editable, no migration; relative assets retained as links |
+| 1.3 | Recursive notebook sections and documents, safe movement, rename, scoped import/search/AI | Additive migration, cycle rejection, attachment/history preservation, v2 fallback, backup/rollback |
 | 2A | Opt-in UDA owner-only identity and cross-origin request boundary; no sharing | Proxy assertion, real peer, owner identity, route guards, browser/health/rollback acceptance |
 | 2B | Additive account/workspace membership, private/default ACL, CSRF | Unauthorised API, attachment, search, AI, export and background job tests; owner migration; no anonymous multiuser access |
 | 3 | Structured editor, rich/Markdown modes, tables, code, assets, Mermaid/Graphviz, equations; Markdown capability registry and built-in Knowledge reference | Node-level edits; table rows/cols/merge/split round-trip; preserve unknown blocks; strict local rendering |
@@ -62,3 +63,5 @@ Build a read-only packaged reference after phase 1 acceptance, then add curated 
 ## Phase 2 identity boundary
 
 See [Notes v3 identity and workspace access](NOTES_V3_IDENTITY.md). Phase 2A is opt-in and does not enable multiuser, alter UDA live configuration or change schema. Phase 2B is gated on workspace ACL and migration acceptance.
+
+See [recursive section design and rollback](NOTES_V3_SECTIONS.md) for the prioritised Phase 1.3 increment.

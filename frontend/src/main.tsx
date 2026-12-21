@@ -1,10 +1,10 @@
 import React, {useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {api, buildTable,draftFor,proposalMatches,sameDraft,url,clamp,normaliseLayout,defaultLayout,groupedNotes,syncedScroll,fetchNavigation,validateMarkdownSelection,type MarkdownImportResult,type LayoutPreferences,type NavigationNote,type Note,type Summary,type Notebook,type Draft,type Proposal} from './workspace';
+import {api, buildTable,draftFor,proposalMatches,sameDraft,url,clamp,normaliseLayout,defaultLayout,groupedNotes,syncedScroll,fetchNavigation,validateMarkdownSelection,sectionPath,sectionOptions,sectionChildren,type Section,type Destination,type MoveTarget,type MarkdownImportResult,type LayoutPreferences,type NavigationNote,type Note,type Summary,type Notebook,type Draft,type Proposal} from './workspace';
 import './style.css';
 import 'highlight.js/styles/github.css';
 
-const empty: Draft={title:'',content:'',tags:'',notebook_id:null};
+const empty: Draft={title:'',content:'',tags:'',notebook_id:null,section_id:null};
 type Skill={id:string;label:string;mode:string};
 let diagramSequence=0;
 // Ship the pinned package's prebuilt browser bundle as a local Vite asset.
@@ -88,9 +88,10 @@ function ResizeGrip({label,value,min,max,step=12,orientation='vertical',scale=1,
     onKeyDown={e=>{const forward=orientation==='vertical'?'ArrowRight':'ArrowDown',back=orientation==='vertical'?'ArrowLeft':'ArrowUp';if(e.key===forward||e.key===back){e.preventDefault();set(value+(e.key===forward?1:-1)*Math.sign(scale)*step)}else if(e.key==='Home'||e.key==='End'){e.preventDefault();set(e.key==='Home'?min:max)}}}
   />;
 }
-function MarkdownImportDialog({notebooks,initialNotebook,onClose,onImported}:{notebooks:Notebook[];initialNotebook:number|null;onClose:()=>void;onImported:(result:MarkdownImportResult)=>void}){
+function MarkdownImportDialog({notebooks,sections,initialNotebook,initialSection,onClose,onImported}:{notebooks:Notebook[];sections:Section[];initialNotebook:number|null;initialSection:number|null;onClose:()=>void;onImported:(result:MarkdownImportResult)=>void}){
   const dialog=useRef<HTMLDialogElement>(null),submitting=useRef(false);
   const [files,setFiles]=useState<File[]>([]),[destination,setDestination]=useState(initialNotebook!==null&&notebooks.some(n=>n.id===initialNotebook)?String(initialNotebook):'');
+  const [section,setSection]=useState(initialSection??null);
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const validation=files.length?validateMarkdownSelection(files):null;
   const total=files.reduce((sum,f)=>sum+f.size,0);
@@ -106,7 +107,7 @@ function MarkdownImportDialog({notebooks,initialNotebook,onClose,onImported}:{no
     submitting.current=true;setBusy(true);setError('');
     try{
       const form=new FormData();
-      form.set('notebook_id',destination);
+      form.set('notebook_id',destination);form.set('section_id',section===null?'':String(section));
       files.forEach(f=>form.append('files',f,f.name));
       const result=await api<MarkdownImportResult>('api/v3/import/markdown',{method:'POST',body:form});
       onImported(result);
@@ -118,8 +119,8 @@ function MarkdownImportDialog({notebooks,initialNotebook,onClose,onImported}:{no
     <form onSubmit={submit}>
       <div className="sidebar-head"><h2 id="import-heading">Import Markdown documents</h2><button type="button" disabled={busy} onClick={close} aria-label="Close Markdown import">×</button></div>
       <p>Files become editable documents. Existing documents are never overwritten.</p>
-      <label>Destination notebook<select aria-label="Import destination notebook" value={destination} disabled={busy} onChange={e=>setDestination(e.target.value)}><option value="">Inbox (default)</option>{notebooks.map(n=><option key={n.id} value={n.id}>{n.name}</option>)}</select></label>
-      <label className="import-picker">Markdown files<input aria-label="Markdown files" type="file" multiple accept=".md,.markdown" disabled={busy} onChange={e=>{setFiles(Array.from(e.target.files||[]));setError('')}}/></label>
+      <label>Destination notebook<select aria-label="Import destination notebook" value={destination} disabled={busy} onChange={e=>{setDestination(e.target.value);setSection(null)}}><option value="">Inbox (default)</option>{notebooks.map(n=><option key={n.id} value={n.id}>{n.name}</option>)}</select></label>
+      <label>Destination section<select aria-label="Import destination section" value={section??''} disabled={busy} onChange={e=>setSection(e.target.value?Number(e.target.value):null)}><option value="">Notebook root</option>{sectionOptions(sections,Number(destination)||notebooks.find(n=>n.name.toLowerCase()==='inbox')?.id||null).map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label><label className="import-picker">Markdown files<input aria-label="Markdown files" type="file" multiple accept=".md,.markdown" disabled={busy} onChange={e=>{setFiles(Array.from(e.target.files||[]));setError('')}}/></label>
       <small>UTF-8 · Up to 25 files · 2 MiB each · 10 MiB total</small>
       {!!files.length&&<><p className="import-summary">{files.length} selected · {Math.ceil(total/1024)} KiB</p><ul className="import-file-list">{files.map((f,i)=><li key={i}><span>{f.name}</span><small>{Math.ceil(f.size/1024)} KiB</small></li>)}</ul></>}
       {(validation||error)&&<p role="alert" className="notice">{validation||error}</p>}
@@ -127,6 +128,18 @@ function MarkdownImportDialog({notebooks,initialNotebook,onClose,onImported}:{no
       <div className="actions"><button className="primary" type="submit" disabled={busy||!files.length||!!validation}>{busy?'Importing…':files.length?'Import '+files.length+' document'+(files.length===1?'':'s'):'Import documents'}</button><button type="button" disabled={busy} onClick={close}>Cancel</button></div>
     </form>
   </dialog>;
+}
+function MoveDialog({target,initial,notebooks,sections,onClose,onMove}:{target:MoveTarget;initial:Destination;notebooks:Notebook[];sections:Section[];onClose:()=>void;onMove:(dest:Destination)=>Promise<void>}){
+  const dialog=useRef<HTMLDialogElement>(null),[dest,setDest]=useState(initial),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  useEffect(()=>{dialog.current?.showModal()},[]);
+  const options=sectionOptions(sections,dest.notebook_id,target.kind==='section'?target.id:undefined);
+  const valid=dest.section_id===null||options.some(s=>s.id===dest.section_id);
+  return <dialog ref={dialog} className="import-dialog" aria-label="Move to" onCancel={e=>{e.preventDefault();if(!busy)onClose()}}><form onSubmit={async e=>{e.preventDefault();if(!valid||busy)return;setBusy(true);try{await onMove(dest);onClose()}catch(e){setError(String(e));setBusy(false)}}}>
+    <h2>Move {target.kind}</h2><p>{target.name}</p><label>Destination notebook<select value={dest.notebook_id} onChange={e=>setDest({notebook_id:Number(e.target.value),section_id:null})} disabled={busy}>{notebooks.map(n=><option key={n.id} value={n.id}>{n.name}</option>)}</select></label>
+    <label>Destination section<select value={dest.section_id??''} onChange={e=>setDest(d=>({...d,section_id:e.target.value?Number(e.target.value):null}))} disabled={busy}><option value="">Notebook root</option>{options.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
+    {target.kind==='section'&&<p className="import-hint">All documents and subsections will move together.</p>}{!valid&&<p role="alert">Choose a valid destination outside this section.</p>}{error&&<p role="alert" className="notice">{error}</p>}
+    <div className="actions"><button type="submit" className="primary" disabled={!valid||busy}>Move</button><button type="button" onClick={onClose} disabled={busy}>Cancel</button></div>
+  </form></dialog>
 }
 function Workspace(){
   const [notes,setNotes]=useState<Summary[]>([]),[notebooks,setNotebooks]=useState<Notebook[]>([]),[note,setNote]=useState<Note|null>(null);
@@ -136,6 +149,10 @@ function Workspace(){
   const patchLayout=(patch:Partial<LayoutPreferences>)=>setLayout(l=>({...l,...patch}));
   const setMode=(m:LayoutPreferences['mode'])=>patchLayout({mode:m});
   const [importOpen,setImportOpen]=useState(false);
+  const [sections,setSections]=useState<Section[]>([]),[selectedSection,setSelectedSection]=useState<number|null>(null),[searchScope,setSearchScope]=useState('all');
+  useEffect(()=>{if(folder===null&&searchScope!=='all')setSearchScope('all');else if(selectedSection===null&&searchScope==='section')setSearchScope('all')},[folder,selectedSection,searchScope]);
+  const [move,setMove]=useState<{target:MoveTarget;dest:Destination}|null>(null),[sectionMenu,setSectionMenu]=useState<Section|null>(null),[notebookMenu,setNotebookMenu]=useState<Notebook|null>(null),[documentMenu,setDocumentMenu]=useState<NavigationNote|null>(null);
+  const dragTarget=useRef<MoveTarget|null>(null);
   const [ribbon,setRibbon]=useState('Home'),[mobilePanel,setMobilePanel]=useState<'navigation'|'assistant'|null>(null);
   const mobile=useMedia('(max-width: 760px)'),stacked=useMedia('(max-width: 1100px)');
   const left=mobile?mobilePanel==='navigation':layout.left,right=mobile?mobilePanel==='assistant':layout.right;
@@ -160,7 +177,7 @@ function Workspace(){
   useEffect(()=>{
     const controller=new AbortController();
     setNavState('loading');
-    fetchNavigation(controller.signal).then(data=>{if(!controller.signal.aborted){setNavigation(data);setNavState('ready')}}).catch(e=>{if(!controller.signal.aborted){setNavState('error');error(e)}});
+    Promise.all([fetchNavigation(controller.signal),api<Section[]>('api/v3/sections',{signal:controller.signal})]).then(([data,tree])=>{if(!controller.signal.aborted){setNavigation(data);setSections(tree);setNavState('ready')}}).catch(e=>{if(!controller.signal.aborted){setNavState('error');error(e)}});
     return()=>controller.abort();
   },[listRevision]);
   const hasSearch=query.trim().length>0;
@@ -170,9 +187,11 @@ function Workspace(){
     const controller=new AbortController();
     setSearchState('loading');setNotes([]);
     const params=new URLSearchParams({q:query,view:view==='recent'?'all':view});
+    if(hasSearch&&searchScope!=='all'&&folder!==null)params.set('notebook',String(folder));
+    if(hasSearch&&searchScope==='section'&&selectedSection!==null)params.set('section',String(selectedSection));
     const timer=setTimeout(()=>api<Summary[]>('api/search?'+params,{signal:controller.signal}).then(data=>{if(!controller.signal.aborted){setNotes(data);setSearchState('ready')}}).catch(e=>{if(!controller.signal.aborted){setSearchState('error');error(e)}}),150);
     return()=>{controller.abort();clearTimeout(timer)};
-  },[query,view,listRevision,hasSearch]);
+  },[query,view,listRevision,hasSearch,searchScope,folder,selectedSection]);
   const results=useMemo(()=>{
     if(view!=='recent')return notes;
     const list=hasSearch?notes:navigation;
@@ -198,7 +217,7 @@ function Workspace(){
   useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light'},[dark]);
   useEffect(()=>{const guard=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard)},[dirty]);
   const allowLeave=()=>!dirty||window.confirm('Discard unsaved changes to this document?');
-  function populate(n:Note,reveal=true){setNote(n);setDraft(draftFor(n));setProposal(null);setForceRevision(false);setStatus('Opened '+n.title);setFolder(n.notebook_id);setLayout(l=>({...l,lastNote:n.id,expanded:reveal&&n.notebook_id!==null?[...new Set([...l.expanded,n.notebook_id])]:l.expanded}));if(reveal&&n.notebook_id===null)setUnassignedOpen(true)}
+  function populate(n:Note,reveal=true){setNote(n);setDraft(draftFor(n));setProposal(null);setForceRevision(false);setStatus('Opened '+n.title);setFolder(n.notebook_id);setSelectedSection(n.section_id??null);setLayout(l=>({...l,lastNote:n.id,expandedSections:reveal?[...new Set([...l.expandedSections,...sectionPath(sections,n.section_id).map(p=>p.id)])]:l.expandedSections,expanded:reveal&&n.notebook_id!==null?[...new Set([...l.expanded,n.notebook_id])]:l.expanded}));if(reveal&&n.notebook_id===null)setUnassignedOpen(true)}
   useEffect(()=>{
     const id=layout.lastNote;
     if(id===null)return;
@@ -213,7 +232,7 @@ function Workspace(){
   }
   async function create(){
     if(busy||!allowLeave())return;setBusy(true);
-    try{populate(await api<Note>('api/notes',{method:'POST',body:JSON.stringify({title:'Untitled',content:'',notebook_id:folder})}));setView('all');setQuery('');if(mobile)setMobilePanel(null);refresh()}catch(e){error(e)}finally{setBusy(false)}
+    try{populate(await api<Note>('api/notes',{method:'POST',body:JSON.stringify({title:'Untitled',content:'',notebook_id:folder,section_id:selectedSection})}));setView('all');setQuery('');if(mobile)setMobilePanel(null);refresh()}catch(e){error(e)}finally{setBusy(false)}
   }
   async function save(){
     if(!note||!dirty||busy||note.deleted)return;setBusy(true);setStatus('Saving…');
@@ -221,9 +240,9 @@ function Workspace(){
       populate(n);setStatus('Saved');await refresh();
     }catch(e){error(e)}finally{setBusy(false)}
   }
-  async function newFolder(){const name=window.prompt('Notebook name');if(!name?.trim())return;try{const created=await api<Notebook>('api/notebooks',{method:'POST',body:JSON.stringify({name})});setNotebooks(await api('api/notebooks'));setFolder(created.id);setView('all');setQuery('');setLayout(l=>({...l,expanded:[...new Set([...l.expanded,created.id])]}));setStatus('Notebook ready')}catch(e){error(e)}}
+  async function newFolder(){const name=window.prompt('Notebook name');if(!name?.trim())return;try{const created=await api<Notebook>('api/notebooks',{method:'POST',body:JSON.stringify({name})});setNotebooks(await api('api/notebooks'));setFolder(created.id);setSelectedSection(null);setView('all');setQuery('');setLayout(l=>({...l,expanded:[...new Set([...l.expanded,created.id])]}));setStatus('Notebook ready')}catch(e){error(e)}}
   function insert(text:string,wrap?:string){if(!editable)return;const el=editor.current;const a=el?.selectionStart??draft.content.length,b=el?.selectionEnd??a;const value=wrap?text+draft.content.slice(a,b)+wrap:text;update({content:draft.content.slice(0,a)+value+draft.content.slice(b)});if(mode==='preview')setMode('source');requestAnimationFrame(()=>{editor.current?.focus();editor.current?.setSelectionRange(a+value.length,a+value.length)})}
-  async function ask(){const message=question.trim();if(!message||aiBusy)return;if(dirty){setStatus('Save document changes before sending its context to AI.');return}setQuestion('');setAiBusy(true);setChat(c=>[...c,{role:'You',text:message}]);try{const result=await api<{answer:string}>('api/ai/chat',{method:'POST',body:JSON.stringify({message,note_id:note?.id,scope})});setChat(c=>[...c,{role:'Assistant',text:result.answer}])}catch(e){setChat(c=>[...c,{role:'Error',text:String(e)}])}finally{setAiBusy(false)}}
+  async function ask(){const message=question.trim();if(!message||aiBusy)return;if(dirty){setStatus('Save document changes before sending its context to AI.');return}setQuestion('');setAiBusy(true);setChat(c=>[...c,{role:'You',text:message}]);try{const result=await api<{answer:string}>('api/ai/chat',{method:'POST',body:JSON.stringify({message,note_id:note?.id,scope,section_id:selectedSection})});setChat(c=>[...c,{role:'Assistant',text:result.answer}])}catch(e){setChat(c=>[...c,{role:'Error',text:String(e)}])}finally{setAiBusy(false)}}
   async function skill(id:string){
     if(!note||aiBusy||dirty||note.deleted){setStatus('Select and save a document before running an AI skill.');return}
     const base={...draft};const noteId=note.id,baseVersion=note.updated_at;setAiBusy(true);setProposal(null);
@@ -240,16 +259,62 @@ function Workspace(){
   }
   async function attach(file:File){if(!note||busy||dirty){setStatus('Save the document before attaching a file.');return}setBusy(true);const form=new FormData();form.append('file',file);try{await api('api/notes/'+note.id+'/attachments',{method:'POST',body:form});populate(await api('api/notes/'+note.id));await refresh()}catch(e){error(e)}finally{setBusy(false)}}
   function imported(result:MarkdownImportResult){
-    setImportOpen(false);setFolder(result.notebook.id);setView('all');setQuery('');
-    setLayout(l=>({...l,expanded:[...new Set([...l.expanded,result.notebook.id])]}));
+    setImportOpen(false);setFolder(result.notebook.id);setSelectedSection(result.section_id??null);setView('all');setQuery('');
+    setLayout(l=>({...l,expanded:[...new Set([...l.expanded,result.notebook.id])],expandedSections:[...new Set([...l.expandedSections,...sectionPath(sections,result.section_id).map(s=>s.id)])]}));
     setLeft(true);refresh();setStatus('Imported '+result.imported.length+' document'+(result.imported.length===1?'':'s')+' into '+result.notebook.name);
   }
-  const toggle=(v:string)=>{setView(v);setFolder(null);setQuery('')};
-  const selectNotebook=(id:number)=>{setFolder(id);setView('all');setQuery('');setLayout(l=>({...l,expanded:l.expanded.includes(id)?l.expanded.filter(x=>x!==id):[...l.expanded,id]}))};
-  const docButton=(n:NavigationNote,showNotebook=false)=><button key={n.id} disabled={busy} onClick={()=>open(n.id)} className={'tree-document '+(note?.id===n.id?'selected':'')} aria-current={note?.id===n.id?'page':undefined}><span aria-hidden="true" className="document-icon"/> <span className="tree-title">{n.title||'Untitled'}{showNotebook&&<small>{notebooks.find(b=>b.id===n.notebook_id)?.name||'Unassigned'}</small>}</span></button>;
+  const toggle=(v:string)=>{setView(v);setFolder(null);setSelectedSection(null);setSearchScope('all');setQuery('')};
+  const selectNotebook=(id:number)=>{setFolder(id);setSelectedSection(null);setSearchScope('all');setView('all');setQuery('');setLayout(l=>({...l,expanded:l.expanded.includes(id)?l.expanded.filter(x=>x!==id):[...l.expanded,id]}))};
+  const reveal=(dest:Destination)=>{setFolder(dest.notebook_id);setSelectedSection(dest.section_id);setView('all');setQuery('');setLayout(l=>({...l,expanded:[...new Set([...l.expanded,dest.notebook_id])],expandedSections:[...new Set([...l.expandedSections,...sectionPath(sections,dest.section_id).map(s=>s.id)])]}))};
+  async function newSection(notebookId=folder,parentId=selectedSection){
+    if(notebookId===null){setStatus('Select a notebook first.');return}
+    const name=window.prompt('Section name');if(!name?.trim())return;
+    try{const s=await api<Section>('api/v3/sections',{method:'POST',body:JSON.stringify({name,notebook_id:notebookId,parent_id:parentId})});setSections(old=>[...old,s]);reveal({notebook_id:notebookId,section_id:parentId});setSelectedSection(s.id);setLayout(l=>({...l,expandedSections:[...new Set([...l.expandedSections,s.id])]}));refresh()}catch(e){error(e)}
+  }
+  const sectionTarget=(s:Section):MoveTarget=>({kind:'section',id:s.id,name:s.name,notebook_id:s.notebook_id,section_id:s.parent_id});
+  const documentTarget=(n:NavigationNote):MoveTarget=>({kind:'document',id:n.id,name:n.title,notebook_id:n.notebook_id??notebooks.find(b=>b.name.toLowerCase()==='inbox')?.id??0,section_id:n.section_id??null,updated_at:n.updated_at});
+  function startMove(target:MoveTarget,dest:Destination={notebook_id:target.notebook_id,section_id:target.section_id}){
+    if(dirty||busy){setStatus('Save the open document before moving items.');return}
+    if(target.kind==='section'&&sectionPath(sections,dest.section_id).some(s=>s.id===target.id)){setStatus('Cannot move a section into itself or its descendant.');return}
+    setSectionMenu(null);setDocumentMenu(null);setMove({target,dest});
+  }
+  async function performMove(target:MoveTarget,dest:Destination){
+    if(dirty||busy)throw new Error('Save the open document before moving items.');
+    setBusy(true);
+    try{
+      const payload=target.kind==='section'?{notebook_id:dest.notebook_id,parent_id:dest.section_id}:{...dest,expected_updated_at:target.updated_at};
+      await api(target.kind==='section'?'api/v3/sections/'+target.id:'api/notes/'+target.id,{method:'PATCH',body:JSON.stringify(payload)});
+      if(note&&(target.kind==='document'?note.id===target.id:sectionPath(sections,note.section_id).some(s=>s.id===target.id)))populate(await api<Note>('api/notes/'+note.id),false);
+      reveal(dest);if(target.kind==='section')setLayout(l=>({...l,expandedSections:[...new Set([...l.expandedSections,target.id])]}));
+      refresh();setStatus('Moved '+target.name);
+    }finally{setBusy(false)}
+  }
+  function dragStart(e:React.DragEvent,target:MoveTarget){if(dirty||busy){e.preventDefault();setStatus('Save the open document before moving items.');return}dragTarget.current=target;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','Notes item')}
+  function dropProps(dest:Destination){return {onDragOver:(e:React.DragEvent)=>{if(dragTarget.current){e.preventDefault();e.dataTransfer.dropEffect='move'}},onDrop:(e:React.DragEvent)=>{if(dragTarget.current){e.preventDefault();e.stopPropagation();const target=dragTarget.current;dragTarget.current=null;startMove(target,dest)}}}}
+  async function sectionAction(s:Section,action:'rename'|'delete'|'up'|'down'){
+    setSectionMenu(null);
+    try{if(action==='delete'){if(!window.confirm('Delete empty section '+s.name+'?'))return;await api('api/v3/sections/'+s.id,{method:'DELETE'});if(selectedSection===s.id)setSelectedSection(s.parent_id)}
+    else{const name=action==='rename'?window.prompt('Section name',s.name):null;if(action==='rename'&&!name?.trim())return;await api('api/v3/sections/'+s.id,{method:'PATCH',body:JSON.stringify(action==='rename'?{name}:{delta:action==='up'?-1:1})})}refresh()}catch(e){error(e)}
+  }
+  async function renameNotebook(n:Notebook){
+    const name=window.prompt('Notebook name',n.name);if(!name?.trim())return;
+    try{await api('api/notebooks/'+n.id,{method:'PATCH',body:JSON.stringify({name})});setNotebooks(await api('api/notebooks'));refresh();setStatus('Notebook renamed')}catch(e){error(e)}
+  }
+  async function renameDocument(n:NavigationNote){
+    if(busy||dirty){setStatus('Save the open document before renaming items.');return}
+    const title=window.prompt('Document name',n.title);if(!title?.trim())return;
+    setBusy(true);try{const updated=await api<Note>('api/notes/'+n.id,{method:'PATCH',body:JSON.stringify({title,expected_updated_at:n.updated_at})});if(note?.id===n.id)populate(updated,false);refresh();setStatus('Document renamed')}catch(e){error(e)}finally{setBusy(false)}
+  }
+  const docButton=(n:NavigationNote,showNotebook=false)=><div key={n.id} className="tree-row"><button draggable={!busy&&!dirty} onDragStart={e=>dragStart(e,documentTarget(n))} onDragEnd={()=>{dragTarget.current=null}} disabled={busy} onContextMenu={e=>{e.preventDefault();setDocumentMenu(n)}} onClick={()=>open(n.id)} className={'tree-document '+(note?.id===n.id?'selected':'')} aria-current={note?.id===n.id?'page':undefined}><span aria-hidden="true" className="document-icon"/> <span className="tree-title">{n.title||'Untitled'}{showNotebook&&<small>{[notebooks.find(b=>b.id===n.notebook_id)?.name||'Unassigned',...sectionPath(sections,n.section_id).map(s=>s.name)].join(' / ')}</small>}</span></button><button className="tree-action" aria-label={'Document actions '+n.title} onClick={()=>setDocumentMenu(n)}>⋯</button></div>;
+  function renderSections(notebookId:number,parent:number|null,seen=new Set<number>()):React.ReactNode{
+    return sectionChildren(sections,notebookId,parent).filter(s=>!seen.has(s.id)).map(s=>{
+      const expanded=layout.expandedSections.includes(s.id),children=(groups.get(notebookId)||[]).filter(n=>n.section_id===s.id);
+      return <div key={s.id} className="section-group"><div className="tree-row" {...dropProps({notebook_id:notebookId,section_id:s.id})}><button draggable={!busy&&!dirty} onDragStart={e=>dragStart(e,sectionTarget(s))} onDragEnd={()=>{dragTarget.current=null}} className={'notebook-row section-row '+(selectedSection===s.id?'selected':'')} aria-expanded={expanded} onContextMenu={e=>{e.preventDefault();setSectionMenu(s)}} onClick={()=>{setFolder(notebookId);setSelectedSection(s.id);setView('all');setQuery('');setLayout(l=>({...l,expandedSections:expanded?l.expandedSections.filter(id=>id!==s.id):[...l.expandedSections,s.id]}))}}><span className="chevron" aria-hidden="true">{expanded?'▾':'▸'}</span><span className="folder-icon" aria-hidden="true"/><span className="tree-title">{s.name}</span><span className="tree-count">{children.length}</span></button><button className="tree-action" aria-label={'Section actions '+s.name} onClick={()=>setSectionMenu(s)}>⋯</button></div>{expanded&&<div className="notebook-children">{renderSections(notebookId,s.id,new Set([...seen,s.id]))}{children.map(n=>docButton(n))}</div>}</div>
+    })
+  }
   const layoutStyle={'--navigation-width':layout.navigationWidth+'px','--assistant-width':layout.assistantWidth+'px','--split-first':layout.split+'fr','--split-second':(100-layout.split)+'fr'} as React.CSSProperties;
   return <div className="workspace" style={layoutStyle}>
-    <header className="top"><div className="brand"><span className="logo">N</span><strong>Notes</strong><small>3.0 · Phase 1.2</small></div><input className="search" aria-label="Search workspace" placeholder="Search workspace…" value={query} onChange={e=>setQuery(e.target.value)}/><div className="topActions"><button onClick={()=>setLeft(!left)} aria-label="Toggle navigation" aria-expanded={left}>Navigation</button><button onClick={()=>setRight(!right)} aria-label="Toggle assistant" aria-expanded={right}>Assistant</button><button onClick={()=>patchLayout({dark:!dark})}>{dark?'Light':'Dark'}</button><a href={url('')} className="button" onClick={e=>{if(!allowLeave())e.preventDefault()}}>Notes v2</a></div></header>
+    <header className="top"><div className="brand"><span className="logo">N</span><strong>Notes</strong><small>3.0 · Phase 1.3</small></div><input className="search" aria-label="Search workspace" placeholder="Search workspace…" value={query} onChange={e=>setQuery(e.target.value)}/><select className="search-scope" aria-label="Search scope" value={searchScope} onChange={e=>setSearchScope(e.target.value)}><option value="all">All notebooks</option><option value="notebook" disabled={folder===null}>Selected notebook</option><option value="section" disabled={selectedSection===null}>Selected section</option></select><div className="topActions"><button onClick={()=>setLeft(!left)} aria-label="Toggle navigation" aria-expanded={left}>Navigation</button><button onClick={()=>setRight(!right)} aria-label="Toggle assistant" aria-expanded={right}>Assistant</button><button onClick={()=>patchLayout({dark:!dark})}>{dark?'Light':'Dark'}</button><a href={url('')} className="button" onClick={e=>{if(!allowLeave())e.preventDefault()}}>Notes v2</a></div></header>
     <nav className="tabs" aria-label="Editor tools">{['Home','Insert','Review','Export'].map(x=><button className={ribbon===x?'active':''} onClick={()=>setRibbon(x)} key={x}>{x}</button>)}</nav>
     <div className="ribbon">
       {ribbon==='Home'&&<><button onClick={create} disabled={busy} className="primary">+ New document</button><button onClick={()=>setImportOpen(true)} disabled={busy}>Import Markdown</button><button onClick={save} disabled={!dirty||busy||!!note?.deleted}>Save</button><button onClick={()=>insert('**','**')} disabled={!editable}>Bold</button><button onClick={()=>insert('*','*')} disabled={!editable}>Italic</button><button onClick={()=>insert('\n## ')} disabled={!editable}>Heading</button><button onClick={()=>insert('\n- ')} disabled={!editable}>List</button></>}
@@ -266,25 +331,29 @@ function Workspace(){
         {(view==='recent'&&!hasSearch?navState:searchState)==='loading'?<p className="tree-hint">Loading…</p>:(view==='recent'&&!hasSearch?navState:searchState)==='error'?<button onClick={refresh}>Retry</button>:results.length?results.map(n=>docButton(n,true)):<p className="tree-hint">No matching documents.</p>}
         {hasSearch&&results.length>=200&&<p className="tree-hint">First 200 matches. Refine your search.</p>}
       </section>}
-      <div className="sidebar-head"><h2>Notebooks</h2><button onClick={newFolder} aria-label="Create notebook">+</button></div>
+      <div className="sidebar-head"><h2>Notebooks</h2><button onClick={newFolder} aria-label="Create notebook">+</button><button onClick={()=>newSection()} disabled={folder===null} aria-label="Create section">+ Section</button></div>
       {navState==='loading'&&<p className="tree-hint">Loading documents…</p>}{navState==='error'&&<button onClick={refresh}>Retry notebook list</button>}
-      {notebooks.map(n=>{const children=groups.get(n.id)||[],expanded=layout.expanded.includes(n.id);return <div key={n.id} className="notebook-group"><button className={'notebook-row '+(folder===n.id?'selected':'')} aria-expanded={expanded} aria-controls={'notebook-'+n.id} onClick={()=>selectNotebook(n.id)}><span aria-hidden="true" className="chevron">{expanded?'▾':'▸'}</span><span className="folder-icon" aria-hidden="true"/><span className="tree-title">{n.name}</span><span className="tree-count">{children.length}</span></button><div id={'notebook-'+n.id} hidden={!expanded} className="notebook-children">{expanded&&children.map(n=>docButton(n))}{expanded&&!children.length&&navState==='ready'&&<p className="tree-hint">No documents</p>}</div></div>})}
-      {!!groups.get(null)?.length&&<div className="notebook-group"><button className="notebook-row" aria-expanded={unassignedOpen} onClick={()=>{setUnassignedOpen(x=>!x);setFolder(null);setView('all');setQuery('')}}><span aria-hidden="true" className="chevron">{unassignedOpen?'▾':'▸'}</span><span className="folder-icon" aria-hidden="true"/><span className="tree-title">Unassigned</span><span className="tree-count">{groups.get(null)?.length}</span></button>{unassignedOpen&&<div className="notebook-children">{groups.get(null)?.map(n=>docButton(n))}</div>}</div>}
+      {notebooks.map(n=>{const children=groups.get(n.id)||[],expanded=layout.expanded.includes(n.id);return <div key={n.id} className="notebook-group"><div className="tree-row"><button {...dropProps({notebook_id:n.id,section_id:null})} onContextMenu={e=>{e.preventDefault();setNotebookMenu(n)}} className={'notebook-row '+(folder===n.id&&selectedSection===null?'selected':'')} aria-expanded={expanded} aria-controls={'notebook-'+n.id} onClick={()=>selectNotebook(n.id)}><span aria-hidden="true" className="chevron">{expanded?'▾':'▸'}</span><span className="folder-icon" aria-hidden="true"/><span className="tree-title">{n.name}</span><span className="tree-count">{children.length}</span></button><button className="tree-action" aria-label={'Notebook actions '+n.name} onClick={()=>setNotebookMenu(n)}>⋯</button></div><div id={'notebook-'+n.id} hidden={!expanded} className="notebook-children">{expanded&&renderSections(n.id,null)}{expanded&&children.filter(n=>!n.section_id||!sections.some(s=>s.id===n.section_id&&s.notebook_id===n.notebook_id)).map(n=>docButton(n))}{expanded&&!children.length&&!sections.some(s=>s.notebook_id===n.id)&&navState==='ready'&&<p className="tree-hint">No documents</p>}</div></div>})}
+      {!!groups.get(null)?.length&&<div className="notebook-group"><button className="notebook-row" aria-expanded={unassignedOpen} onClick={()=>{setUnassignedOpen(x=>!x);setFolder(null);setSelectedSection(null);setSearchScope('all');setView('all');setQuery('')}}><span aria-hidden="true" className="chevron">{unassignedOpen?'▾':'▸'}</span><span className="folder-icon" aria-hidden="true"/><span className="tree-title">Unassigned</span><span className="tree-count">{groups.get(null)?.length}</span></button>{unassignedOpen&&<div className="notebook-children">{groups.get(null)?.map(n=>docButton(n))}</div>}</div>}
     </aside>{!mobile&&<ResizeGrip label="Resize navigation" value={layout.navigationWidth} min={160} max={460} change={n=>patchLayout({navigationWidth:n})}/>}</>}
     <main className="document">
-      {note?<><div className="document-header"><span>{note.notebook||'Inbox'} / Document {note.id}</span><span>{note.deleted?'In Trash':dirty?'Unsaved changes':'Saved'}</span></div><input className="title" aria-label="Document title" value={draft.title} disabled={!editable} onChange={e=>update({title:e.target.value})}/><div className="metadata"><label>Notebook <select value={draft.notebook_id??''} disabled={!editable} onChange={e=>update({notebook_id:Number(e.target.value)})}>{draft.notebook_id===null&&<option value="" disabled>Unassigned</option>}{notebooks.map(n=><option key={n.id} value={n.id}>{n.name}</option>)}</select></label><label>Tags <input value={draft.tags} disabled={!editable} onChange={e=>update({tags:e.target.value})} placeholder="Comma-separated"/></label></div>
+      {note?<><div className="document-header"><span>{[notebooks.find(n=>n.id===draft.notebook_id)?.name||'Inbox',...sectionPath(sections,draft.section_id).map(s=>s.name),note.title].join(' / ')}</span><span>{note.deleted?'In Trash':dirty?'Unsaved changes':'Saved'}</span></div><input className="title" aria-label="Document title" value={draft.title} disabled={!editable} onChange={e=>update({title:e.target.value})}/><div className="metadata"><label>Notebook <select value={draft.notebook_id??''} disabled={!editable} onChange={e=>update({notebook_id:Number(e.target.value),section_id:null})}>{draft.notebook_id===null&&<option value="" disabled>Unassigned</option>}{notebooks.map(n=><option key={n.id} value={n.id}>{n.name}</option>)}</select></label><label>Section <select aria-label="Document section" value={draft.section_id??''} disabled={!editable} onChange={e=>update({section_id:e.target.value?Number(e.target.value):null})}><option value="">Notebook root</option>{sectionOptions(sections,draft.notebook_id).map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label><label>Tags <input value={draft.tags} disabled={!editable} onChange={e=>update({tags:e.target.value})} placeholder="Comma-separated"/></label></div>
       <div className={'editor-grid '+mode} ref={editorGrid}>{mode!=='preview'&&<textarea ref={editor} onScroll={e=>syncFrom(e.currentTarget)} aria-label="Markdown source" className="source" disabled={!editable} value={draft.content} onChange={e=>update({content:e.target.value})} spellCheck={false}/>}
       {mode==='split'&&<ResizeGrip label="Resize source and preview" value={layout.split} min={20} max={80} step={5} scale={100/Math.max(splitSize-8,1)} orientation={stacked?'horizontal':'vertical'} change={n=>patchLayout({split:n})}/>}
       {mode!=='source'&&<section ref={preview} onScroll={e=>syncFrom(e.currentTarget)} aria-label="Document preview" className="preview" tabIndex={0}><Preview key={note.id} content={draft.content}/></section>}</div>
       {!!note.attachments?.length&&<div className="attachments">Attachments: {note.attachments.map(a=><a key={a.id} href={url('attachments/'+a.id)} target="_blank" rel="noopener noreferrer">{a.name}</a>)}</div>}</>:<div className="empty"><h1>Your workspace</h1><p>Select a document or create a new one.</p><button className="primary" onClick={create} disabled={busy}>New document</button><p>Use Notes v2 for existing advanced settings and history operations during this preview.</p></div>}
     </main>
-    {right&&<>{!mobile&&<ResizeGrip label="Resize assistant" value={layout.assistantWidth} min={220} max={500} scale={-1} change={n=>patchLayout({assistantWidth:n})}/>}<aside className="assistant" aria-label="AI Assistant"><div className="sidebar-head"><h2>AI Assistant</h2><button onClick={()=>setRight(false)} aria-label="Close assistant">×</button></div><div className="assistant-scroll"><label>Context<select value={scope} onChange={e=>setScope(e.target.value)}><option value="current">Current document</option><option value="all">All notes</option></select></label><h3>Skills</h3><div className="skills">{skills.map(s=><button key={s.id} disabled={!note||dirty||aiBusy||note.deleted} onClick={()=>skill(s.id)}>{s.label}</button>)}</div>
+    {right&&<>{!mobile&&<ResizeGrip label="Resize assistant" value={layout.assistantWidth} min={220} max={500} scale={-1} change={n=>patchLayout({assistantWidth:n})}/>}<aside className="assistant" aria-label="AI Assistant"><div className="sidebar-head"><h2>AI Assistant</h2><button onClick={()=>setRight(false)} aria-label="Close assistant">×</button></div><div className="assistant-scroll"><label>Context<select value={scope} onChange={e=>setScope(e.target.value)}><option value="current">Current document</option><option value="all">All notes</option><option value="section" disabled={selectedSection===null}>Selected section and subsections</option></select></label><h3>Skills</h3><div className="skills">{skills.map(s=><button key={s.id} disabled={!note||dirty||aiBusy||note.deleted} onClick={()=>skill(s.id)}>{s.label}</button>)}</div>
     {proposal&&<section className="proposal"><h3>Proposed {proposal.kind} change</h3><p>Document {proposal.noteId}. Review before applying.</p><pre>{Array.isArray(proposal.value)?proposal.value.join(', '):proposal.value}</pre><div className="actions"><button className="primary" disabled={!note||!proposalMatches(proposal,note,draft)||busy} onClick={apply}>Apply to draft</button><button onClick={()=>setProposal(null)}>Reject</button></div></section>}
-    <div className="chat" aria-live="polite">{chat.map((c,i)=><section key={i}><strong>{c.role}</strong><p>{c.text}</p></section>)}{aiBusy&&<p>Working…</p>}</div></div><form onSubmit={e=>{e.preventDefault();void ask()}}><textarea aria-label="Ask AI" placeholder="Ask about your documents…" value={question} onChange={e=>setQuestion(e.target.value)}/><button className="primary" type="submit" disabled={aiBusy||!question.trim()}>Send</button></form></aside></>}
+    <div className="chat" aria-live="polite">{chat.map((c,i)=><section key={i}><strong>{c.role}</strong><p>{c.text}</p></section>)}{aiBusy&&<p>Working…</p>}</div></div><form onSubmit={e=>{e.preventDefault();void ask()}}><textarea aria-label="Ask AI" placeholder="Ask about your documents…" value={question} onChange={e=>setQuestion(e.target.value)}/><button className="primary" type="submit" disabled={aiBusy||!question.trim()||(scope==='section'&&selectedSection===null)}>Send</button></form></aside></>}
     </div>
     <footer role="status"><span>{status}</span><span>{note?draft.content.trim().split(/\s+/).filter(Boolean).length+' words · '+(dirty?'Unsaved changes':'Saved'):'No document selected'} · Single-user preview</span></footer>
     {tableOpen&&<div className="modal"><section role="dialog" aria-modal="true" aria-label="Insert table"><h2>Insert Markdown table</h2><label>Data rows<input type="number" min="1" max="50" value={rows} onChange={e=>setRows(Number(e.target.value))}/></label><label>Columns<input type="number" min="1" max="20" value={columns} onChange={e=>setColumns(Number(e.target.value))}/></label><div className="actions"><button className="primary" onClick={()=>{try{insert('\n'+buildTable(rows,columns)+'\n');setTableOpen(false)}catch(e){error(e)}}}>Insert</button><button onClick={()=>setTableOpen(false)}>Cancel</button></div></section></div>}
-    {importOpen&&<MarkdownImportDialog notebooks={notebooks} initialNotebook={folder} onClose={()=>setImportOpen(false)} onImported={imported}/>}
+    {notebookMenu&&<div className="modal"><section role="dialog" aria-label="Notebook actions"><h2>{notebookMenu.name}</h2><div className="section-actions"><button onClick={()=>{setNotebookMenu(null);void newSection(notebookMenu.id,null)}}>New section</button><button disabled={notebookMenu.name.toLowerCase()==='inbox'} onClick={()=>{setNotebookMenu(null);void renameNotebook(notebookMenu)}}>Rename</button><button onClick={()=>setNotebookMenu(null)}>Close</button></div></section></div>}
+    {documentMenu&&<div className="modal"><section role="dialog" aria-label="Document actions"><h2>{documentMenu.title}</h2><div className="section-actions"><button onClick={()=>{setDocumentMenu(null);void renameDocument(documentMenu)}}>Rename</button><button onClick={()=>startMove(documentTarget(documentMenu))}>Move to…</button><button onClick={()=>setDocumentMenu(null)}>Close</button></div></section></div>}
+    {sectionMenu&&<div className="modal"><section role="dialog" aria-label="Section actions"><h2>{sectionMenu.name}</h2><div className="section-actions"><button onClick={()=>{setSectionMenu(null);void newSection(sectionMenu.notebook_id,sectionMenu.id)}}>New subsection</button><button onClick={()=>startMove(sectionTarget(sectionMenu))}>Move to…</button><button onClick={()=>sectionAction(sectionMenu,'rename')}>Rename</button><button onClick={()=>sectionAction(sectionMenu,'up')}>Move up</button><button onClick={()=>sectionAction(sectionMenu,'down')}>Move down</button><button onClick={()=>sectionAction(sectionMenu,'delete')}>Delete empty section</button><button onClick={()=>setSectionMenu(null)}>Close</button></div></section></div>}
+    {move&&<MoveDialog target={move.target} initial={move.dest} notebooks={notebooks} sections={sections} onClose={()=>setMove(null)} onMove={dest=>performMove(move.target,dest)}/>}
+    {importOpen&&<MarkdownImportDialog notebooks={notebooks} sections={sections} initialNotebook={folder} initialSection={selectedSection} onClose={()=>setImportOpen(false)} onImported={imported}/>}
   </div>
 }
 createRoot(document.getElementById('notes-workspace')!).render(<Workspace/>);

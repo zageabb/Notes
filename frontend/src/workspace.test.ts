@@ -78,3 +78,19 @@ test('API requests carry the same-origin marker including multipart imports', as
   assert.equal(new Headers(requests[0].init?.headers).get('Content-Type'),'application/json');
   assert.equal(new Headers(requests[1].init?.headers).has('Content-Type'),false);
 });
+
+import {sectionChildren,sectionOptions,sectionPath,type Section} from './workspace.ts';
+test('recursive section paths and destination choices exclude self and descendants',()=>{
+  const sections:Section[]=[
+    {id:1,name:'Root',notebook_id:1,parent_id:null,position:1},
+    {id:2,name:'Child',notebook_id:1,parent_id:1,position:0},
+    {id:3,name:'Grandchild',notebook_id:1,parent_id:2,position:0},
+    {id:4,name:'Sibling',notebook_id:1,parent_id:null,position:0},
+    {id:5,name:'Other notebook',notebook_id:2,parent_id:null,position:0}
+  ];
+  assert.deepEqual(sectionPath(sections,3).map(s=>s.id),[1,2,3]);
+  assert.deepEqual(sectionOptions(sections,1,1).map(s=>s.id),[4]);
+  assert.deepEqual(sectionChildren(sections,1,null).map(s=>s.id),[4,1]);
+  assert.equal(sectionOptions(sections,2,1)[0].id,5);
+  assert.ok(sectionPath([{...sections[0],parent_id:1}],1).length===1);
+});
