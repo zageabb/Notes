@@ -34,3 +34,53 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   if (!response.ok) throw new Error(data?.error || 'Request failed (' + response.status + ')');
   return data as T;
 }
+
+export type NavigationNote = Pick<Note,'id'|'title'|'notebook_id'|'updated_at'>;
+export type LayoutPreferences = {
+  navigationWidth:number; assistantWidth:number; split:number; sync:boolean;
+  left:boolean; right:boolean; dark:boolean; mode:'source'|'split'|'preview';
+  expanded:number[]; lastNote:number|null;
+};
+export const defaultLayout:LayoutPreferences={
+  navigationWidth:250,assistantWidth:300,split:50,sync:false,left:true,right:true,
+  dark:false,mode:'split',expanded:[],lastNote:null
+};
+export function clamp(n:number,min:number,max:number):number{return Math.min(max,Math.max(min,n));}
+export function normaliseLayout(value:unknown):LayoutPreferences{
+  const v=value&&typeof value==='object'?value as Partial<LayoutPreferences>:{};
+  const num=(n:unknown,fallback:number,min:number,max:number)=>typeof n==='number'&&Number.isFinite(n)?clamp(n,min,max):fallback;
+  const bool=(b:unknown,fallback:boolean)=>typeof b==='boolean'?b:fallback;
+  const id=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>0;
+  return {
+    navigationWidth:num(v.navigationWidth,250,160,460),assistantWidth:num(v.assistantWidth,300,220,500),
+    split:num(v.split,50,20,80),sync:bool(v.sync,false),left:bool(v.left,true),
+    right:bool(v.right,true),dark:bool(v.dark,false),
+    mode:v.mode==='source'||v.mode==='preview'?v.mode:'split',
+    expanded:Array.isArray(v.expanded)?[...new Set(v.expanded.filter(id))]:[],
+    lastNote:id(v.lastNote)?v.lastNote:null
+  };
+}
+export function groupedNotes(notebooks:Notebook[],notes:NavigationNote[]){
+  const groups=new Map<number|null,NavigationNote[]>(notebooks.map(n=>[n.id,[]]));
+  groups.set(null,[]);
+  for(const n of notes){
+    const id=groups.has(n.notebook_id)?n.notebook_id:null;
+    groups.get(id)!.push(n);
+  }
+  for(const group of groups.values())group.sort((a,b)=>a.title.localeCompare(b.title,undefined,{numeric:true,sensitivity:'base'})||a.id-b.id);
+  return groups;
+}
+export function syncedScroll(top:number,sourceRange:number,targetRange:number):number{
+  return sourceRange>0?clamp(top/sourceRange,0,1)*Math.max(targetRange,0):0;
+}
+export async function fetchNavigation(signal?:AbortSignal):Promise<NavigationNote[]>{
+  const items:NavigationNote[]=[];
+  let after=0;
+  while(true){
+    const page=await api<{items:NavigationNote[];next_after:number|null}>('api/v3/navigation?after='+after,{signal});
+    items.push(...page.items);
+    if(page.next_after===null)return items;
+    if(!Number.isSafeInteger(page.next_after)||page.next_after<=after)throw new Error('Invalid navigation response');
+    after=page.next_after;
+  }
+}
