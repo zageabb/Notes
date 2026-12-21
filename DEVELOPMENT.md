@@ -180,11 +180,11 @@ Parallel execution does not weaken the completion standard: each DEV item still 
 Update this file during the same development pass that changes implementation. Repository evidence wins when prose disagrees.
 
 ### DEV-003 — Notes 3 phase 1: optional React enterprise workspace
-Status: 🔨 IN PROGRESS
+Status: ✅ COMPLETE (Phase 1 preview deployment)
 Owner/Agent: ChatGPT
-Branch: notes-v3-phase1
+Branch: notes-v3-phase1 (merged)
 Depends on: existing v2 APIs; pinned v2-rollback branch
-Integration status: isolated; no merge or deployment requested
+Integration status: merged and deployed as opt-in preview; v2 remains default
 
 Requirement: approved enterprise layout, React/TypeScript migration, continued v2 access and no data loss.
 Implementation: optional /v3 route, Vite assets, notebook listing; Markdown editing with explicit saving, table/code/Mermaid insertion, bundled local renderers, workspace search and AI proposals bound to note id/revision/draft. Optional sequential stale-save guard and forced snapshot; v2 root and storage unchanged. Fix pre-existing PNG regression assertion that checked literal backslash text instead of PNG bytes (binary assets unchanged).
@@ -194,10 +194,11 @@ Evidence:
 - Local backend: 15 passed after correcting the baseline PNG assertion. Built Vite asset requests passed at root and simulated UDA prefix.
 - CI: pending ForgeBridge Node+Python environment with dependency cache; existing Actions unchanged.
 - Local browser smoke: PASS on Chromium 158 using an isolated temporary SQLite fixture; create/save/reopen, table, highlighted Python, Mermaid SVG labels and v2 fallback. Fixed screenshot-discovered missing SVG labels by disabling Mermaid HTML labels before SVG sanitisation; added repeatable browser regression. Independent UDA/device/user acceptance and production copy rehearsal remain pending. PR #10; no production migration.
-- [ ] Independent ForgeBridge CI.
-- [ ] Root and UDA browser acceptance.
-- [ ] Backup/restore rehearsal on an authorised production copy.
-- [ ] Separate user approval before integration/promotion.
+- [x] Independent ForgeBridge CI (exact PR head 86b2c1df651bddf41660a9ec1aaa7755f81fc6a7).
+- [x] Root and UDA browser acceptance for Phase 1 (operator/Desktop report).
+- [x] Backup/restore rehearsal on an authorised production copy (operator/Desktop report).
+- [x] User approved design, integration and preview deployment; feedback forms Phase 1.1.
+- Merge: 225488316d803a7d29877f60de94f7416498015f; deployed 2026-12-21. Operator reported 67 notes and 2 attachments unchanged, SQLite restore and isolated browser smoke passed. See PR #10 comment 7919783444. No production data included.
 
 ### DEV-004 — Markdown reference and renderer capability coverage
 Status: 🔵 PLANNED
@@ -256,9 +257,36 @@ Evidence: docs/knowledge/markdown-cheat-sheet.md; planned in PR #10. No applicat
 
 
 ### DEV-003 — ForgeBridge memory compatibility follow-up (2026-12-21)
-Status: 🟠 AWAITING ACCEPTANCE
+Status: ✅ COMPLETE
 
 - Independent host container `localhost/notes-ci:1.0` built; digest `sha256:5fc5cf5ff68439103a06969e385954b8e019be6466d1b897f927e4cc69ad265e`. Under the 512 MB offline/read-only limits, 15 backend and 2 frontend tests and TypeScript passed; Vite hit the default ~256 MB V8 heap limit.
 - Implementation: use the exact pinned Mermaid package's prebuilt browser bundle as a lazy, same-origin Vite asset; retain strict rendering and DOMPurify SVG sanitisation. No dependency, image or resource-limit changes. Browser smoke now also asserts the local script origin.
 - Local verification: 15 Python tests, 2 frontend tests, TypeScript, Vite build with a 256 MB JS heap (226 modules, ~6 seconds), symlinked dependency build and byte-identical served Mermaid asset passed. Browser smoke rerun blocked by unavailable Chromium executable in the current environment; prior browser test applied to the previous implementation.
-- CI: rerun independent ForgeBridge preflight on the new commit within unchanged 512 MB limit; then register the digest and approval plan, run PR CI, repeat browser acceptance, and retain the separate deployment gate.
+- CI: corrected Notes CI 1.1 image execution identity to the worker UID/GID, preserving 0700 checkouts; exact protected checkout passed all tests/build at 512 MB. ForgeBridge published success for 86b2c1df651bddf41660a9ec1aaa7755f81fc6a7; Desktop repeated browser acceptance and deployed the merged commit. No sandbox or resource-limit changes.
+
+
+### DEV-006 — Notes 3 Phase 1.1: document explorer and fixed workspace
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase1-1
+Depends on: DEV-003 deployed preview
+Can run in parallel with: planning only for identity and later rich editor; no overlapping frontend changes until integration
+Integration status: isolated; PR pending ForgeBridge and browser acceptance; no production deployment
+
+Requirement: user approved expandable notebooks with child documents, fixed header/ribbon/status, independent navigation/source/preview/AI scrolling, adjustable panel widths and source/preview divider, optional synced scroll and saved layout preferences. Preserve the Phase 1 preview renderer, v2 fallback and note data.
+
+Implementation:
+- Read-only /api/v3/navigation keyset pages return only active document ID, title, notebook ID and updated date. Full explorer does not rely on the 200-result search cap; archived/deleted documents remain in filtered views. Existing search is workspace-wide within the selected view and still limited to 200 results; Recent is updated-date sorted over active metadata. All notes remain in their original notebooks; unknown/unassigned entries remain visible.
+- Expand/collapse multiple notebook groups independently with sorted child titles and counts; create in selected notebook, preserve filtered search/favourites/pinned/archive/trash. No document content or preview snippets in normal explorer metadata.
+- Fixed viewport shell, separate navigation/source/preview/assistant scrolling, keyboard- and pointer-adjustable dividers, fixed assistant input and footer; responsive narrow-screen drawers and stacked split. Optional proportional scroll link, not source-line mapping.
+- Namespaced local browser preferences for widths, panel visibility, view mode, theme, expanded notebook IDs, sync and last opened note ID (no document text). No dependency, persistence schema or v2 UI changes. Later drag/drop/context menus and nested notebooks remain separate.
+- Browser regression uses synthetic notes and mocked assistant replies; never dump production note contents or token-like strings.
+
+Evidence:
+- Files: frontend/src/main.tsx, style.css, workspace.ts, workspace.test.ts, frontend/tests/browser-smoke.mjs, notes_app/routes.py, tests/test_v3_workspace.py.
+- Local: 16 backend tests passed (including 252 active fixture notes across two cursor pages, archived/deleted excluded, metadata-only response); 5 frontend tests passed; TypeScript and Vite build passed at 256 MB JavaScript heap. Existing Mermaid asset unchanged. Existing bundle warning remains.
+- Browser smoke expanded for tree, long document independent scrolling, sync, resizing, reload, search, mobile drawers, mocked assistant, Markdown rendering and v2 fallback. Attempt blocked locally because Chromium executable is absent; browser acceptance still required in Desktop's isolated fixture.
+- [ ] ForgeBridge exact-head CI with existing approved Notes CI 1.1 image.
+- [ ] Independent browser regression and visual acceptance (wide/narrow, dark/light).
+- [ ] Merge and separate production deployment after acceptance; retain Phase 1 revision and v2 fallback.
