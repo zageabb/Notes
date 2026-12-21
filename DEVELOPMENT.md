@@ -300,7 +300,7 @@ Owner/Agent: ChatGPT
 Branch: notes-v3-phase1-2
 Depends on: DEV-006 merged; deployment and browser acceptance remain separate
 Can run in parallel with: UDA build configuration and future identity planning; avoid overlapping frontend changes
-Integration status: isolated; awaiting ForgeBridge and browser acceptance
+Integration status: PR #13 merged with ForgeBridge success; browser/deployment acceptance pending.
 
 Requirement: import one or more Markdown files into a selected notebook as regular editable Notes documents, not attachments or curated Knowledge Library articles.
 
@@ -315,9 +315,9 @@ Evidence:
 - Files: notes_app/routes.py, tests/test_v3_workspace.py, frontend/src/main.tsx, workspace.ts, workspace.test.ts, style.css, frontend/tests/browser-smoke.mjs.
 - Local 19 Python tests passed including exact Unicode/CRLF/YAML/table/Mermaid source, duplicate safety, FTS/search/navigation, edit/revision, export and fallback, atomic validation of invalid type/encoding/notebook/count and size, and transaction rollback after a simulated commit failure. Six frontend tests passed; TypeScript and Vite build passed at a 256 MB JS heap. Existing warnings are non-blocking.
 - Browser regression extends Phase 1.1 fixture with file selection/cancel, rejected extension, multiple-file import, notebook destination, rendering and unsaved-draft preservation. Current local Chromium executable unavailable; Desktop isolated browser acceptance pending.
-- [ ] ForgeBridge exact-head CI.
-- [ ] Independent browser acceptance for Phase 1.1 and 1.2 before deployment.
-- [ ] Merge after approval and deploy using existing rollback procedure.
+- [x] ForgeBridge exact-head CI: 7baa435c2f4594f060ccf3a2fbfcb34d601508c3.
+- [x] User approved merge: PR #13 merged at aa9a17737c5e5df787c7f04fa9d8cefb8c9d499b.
+- [ ] Independent browser acceptance for Phase 1.1 and 1.2 and verify UDA deployment; retain existing rollback procedure.
 
 ### OPS-UDA-002 — Build Notes v3 during automatic updates
 
@@ -328,3 +328,24 @@ Notes keeps its existing Python service and port. UDA builds the React bundle fr
 Files: `uda.v2.yaml`, `scripts/uda-frontend.py`, `.gitignore`, and the Ubuntu deployment section in `README.md`.
 
 Evidence: the installed UDA v2 validator accepted the manifest, and the installed scheduler deployed a candidate in an isolated service. A second candidate with a missing v3 entry failed the health checks. UDA restored the previous revision and its assets, and the rehearsal database and attachment stayed in place. The production registry uses Node.js 22.23.4. Baseline activation verified the API, v2, v3 and all five served assets with 67 note records and two attachments before and after.
+
+
+### DEV-008 — Notes 3 Phase 2A: opt-in UDA owner identity gate
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase2a
+Depends on: DEV-007 merged; independent browser acceptance remains separate
+Can run in parallel with: Phase 3 renderer design and DiagramBridge (separate repository); no overlapping Notes frontend implementation
+Integration status: isolated; do not enable owner mode in production yet.
+
+Requirement: establish an authenticated principal boundary before private workspaces; preserve v2/v3 and existing data. Reuse UDA identity and per-application proxy assertions, not a new password store.
+
+Implementation: opt-in `uda-owner` guard over every app route except minimal health. Actual loopback peer (not forwarded client IP), strong shared assertion and configured owner email; deny other accounts and ambiguous headers. API identity endpoint, explicit browser request marker and origin/fetch metadata checks for writes and model lookup; no CORS. Private responses are no-store/frame-denied/nosniff; attachment/legacy image downloads and local-only v2 Mermaid in owner mode. Legacy mode remains default, all existing data and dependency/container unchanged. This is not workspace ACL/multiuser. See docs/NOTES_V3_IDENTITY.md for data migration and ACL contract plus installation prerequisites. Current UDA health/restart checks must be adapted before activation; sibling apps sharing the same origin must be trusted.
+
+Evidence:
+- Files: notes_app/access.py, __init__.py, routes.py, frontend/src/workspace.ts, workspace.test.ts, static/js/app.js, templates/base.html, tests/test_access.py, .env.example, docs/NOTES_V3_IDENTITY.md.
+- Local: 29 Python tests including fail-closed settings, current route coverage, forged headers, non-local peers, wrong identity, cross-origin writes/import/AI, downloads, UDA prefix and legacy compatibility. Seven frontend tests including JSON and multipart request marker.
+- TypeScript, Vite production build at 256 MB JS heap and UDA manifest validation (five assets) passed. Vite retains its existing large asset warning. ForgeBridge exact-head CI pending.
+- [ ] Independent UDA/browser verification, deployment health integration, owner activation and access/revocation acceptance.
+- [ ] Phase 2B workspace ownership and ACL migration before admitting another user.

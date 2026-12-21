@@ -6,6 +6,7 @@ from pathlib import Path
 from flask import Flask
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+from .access import install_access_control
 from .models import db
 from .services import ensure_runtime_dirs, migrate_database
 
@@ -19,7 +20,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         static_folder=str(root / "static"),
     )
     # Only trust UDA's single controlled proxy hop; isolate backend ingress.
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1, x_prefix=1)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=0, x_proto=1, x_host=1, x_prefix=1)
     Path(app.instance_path).mkdir(parents=True, exist_ok=True)
     database_path = Path(app.instance_path) / "notes.db"
     app.config.update(
@@ -31,6 +32,10 @@ def create_app(test_config: dict | None = None) -> Flask:
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         NOTES_VERSION="2.0.1",
+        NOTES_AUTH_MODE=os.getenv("NOTES_AUTH_MODE", "legacy"),
+        NOTES_UDA_OWNER=os.getenv("NOTES_UDA_OWNER", ""),
+        NOTES_UDA_ASSERTION=os.getenv("NOTES_UDA_ASSERTION", ""),
+        NOTES_PUBLIC_ORIGIN=os.getenv("NOTES_PUBLIC_ORIGIN", ""),
     )
     if test_config:
         app.config.update(test_config)
@@ -39,6 +44,7 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     from .routes import bp
     app.register_blueprint(bp)
+    install_access_control(app)
 
     with app.app_context():
         ensure_runtime_dirs()

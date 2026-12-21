@@ -57,3 +57,24 @@ test('Markdown selection enforces extension, count and byte limits',()=>{
   assert.ok(validateMarkdownSelection(Array.from({length:6},()=>({name:'A.md',size:markdownImportLimits.fileBytes}))));
   assert.equal(validateMarkdownSelection(Array.from({length:5},()=>({name:'A.md',size:markdownImportLimits.fileBytes}))),null);
 });
+
+import {api} from './workspace.ts';
+test('API requests carry the same-origin marker including multipart imports', async (t)=>{
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'document');
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{baseURI:'https://notes.example.invalid/apps/notes/'}});
+  t.after(()=>{
+    if(previous)Object.defineProperty(globalThis,'document',previous);
+    else Reflect.deleteProperty(globalThis,'document');
+  });
+  const requests: {url:string;init?:RequestInit}[]=[];
+  t.mock.method(globalThis,'fetch',async (url:string,init?:RequestInit)=>{
+    requests.push({url,init});return new Response('{}',{status:200});
+  });
+  await api('api/notes',{method:'POST',body:'{}'});
+  const form=new FormData();form.set('notebook_id','');
+  await api('api/v3/import/markdown',{method:'POST',body:form});
+  assert.equal(requests[0].url,'https://notes.example.invalid/apps/notes/api/notes');
+  for(const r of requests)assert.equal(new Headers(r.init?.headers).get('X-Notes-Request'),'1');
+  assert.equal(new Headers(requests[0].init?.headers).get('Content-Type'),'application/json');
+  assert.equal(new Headers(requests[1].init?.headers).has('Content-Type'),false);
+});
