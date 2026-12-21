@@ -20,6 +20,9 @@ try {
  await page.locator('.preview code.hljs').waitFor({timeout:20000});
  const svg=page.locator('.preview .diagram svg');
  await svg.waitFor({timeout:30000});
+ const mermaidScript=await page.locator('script[src*="mermaid.min-"]').getAttribute('src');
+ assert.ok(mermaidScript,'Expected locally bundled Mermaid script');
+ assert.equal(new URL(mermaidScript,origin).origin,origin);
  const labels=await svg.textContent();
  assert.match(labels,/Start/);
  assert.match(labels,/Finish/);
