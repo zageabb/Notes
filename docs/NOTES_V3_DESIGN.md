@@ -17,7 +17,8 @@ Notes remains fast for personal notes while becoming a technical document worksp
 | 1.2 | Multi-file Markdown document import into selected notebook | Valid UTF-8 source preserved, no overwrites, atomic validation, searchable and editable, no migration; relative assets retained as links |
 | 1.3 | Recursive notebook sections and documents, safe movement, rename, scoped import/search/AI | Additive migration, cycle rejection, attachment/history preservation, v2 fallback, backup/rollback |
 | 2A | Opt-in UDA owner-only identity and cross-origin request boundary; no sharing | Proxy assertion, real peer, owner identity, route guards, browser/health/rollback acceptance |
-| 2B | Additive account/workspace membership, private/default ACL, CSRF | Unauthorised API, attachment, search, AI, export and background job tests; owner migration; no anonymous multiuser access |
+| 2B.1 | Explicit owner-only private workspace adoption, stable account and membership | Idempotent transaction, no legacy fallback, note/section/attachment preservation, backup and restart acceptance |
+| 2B.2 | Workspace-scoped queries, membership, private/default ACL, CSRF | Unauthorised API, attachment, search, AI, export and background job tests; owner migration; no anonymous multiuser access |
 | 3 | Structured editor, rich/Markdown modes, tables, code, assets, Mermaid/Graphviz, equations; Markdown capability registry and built-in Knowledge reference | Node-level edits; table rows/cols/merge/split round-trip; preserve unknown blocks; strict local rendering |
 | 4 | Templates and export/import | Word editable tables; PDF page layout; HTML; PPTX editable diagrams where supported; equations/links/captions and source preserved; report unsupported elements |
 | 5 | Dictionary management | Organisation/workspace/document scopes, terminology noun/verb meaning/POS, abbreviation expansion, import/export, review |

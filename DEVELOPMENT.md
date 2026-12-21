@@ -355,9 +355,9 @@ Status: ⏳ AWAITING ACCEPTANCE
 Priority: Urgent (before Phase 2B)
 Owner/Agent: ChatGPT
 Branch: notes-v3-phase1-3
-Depends on: DEV-007 and DEV-008 merged. Phase 2B remains paused.
+Depends on: DEV-007 and DEV-008 merged.
 Can run in parallel with: separate DiagramBridge repository; avoid overlapping Notes UI/backend.
-Integration status: isolated; ForgeBridge, user approval and isolated migration/browser acceptance pending.
+Integration status: PR #15 merged after ForgeBridge pass and verified backup; independent migration/browser/deployment acceptance pending.
 
 Requirement: expandable recursive sections; move documents and entire section trees, including across notebooks; rename notebooks, sections and documents; support section-targeted Markdown import and scoped search/AI.
 
@@ -367,5 +367,26 @@ Evidence:
 - Files: notes_app/models.py, sections.py, services.py, routes.py; frontend/src/main.tsx, workspace.ts, style.css, workspace.test.ts, frontend/tests/browser-smoke.mjs; tests/test_sections.py, test_access.py, test_v3_workspace.py.
 - Local: 34 backend tests passed (including deep subtree move, cycle/mismatched notebook rejection, history/attachment and Archive/Trash preservation, import/search/AI isolation, backup, legacy update/notebook deletion, additive migration and restart, rename/reorder). Eight frontend tests passed.
 - TypeScript, Vite production build at 256 MB JS heap, UDA manifest (five assets) and browser smoke syntax check passed. Existing large bundle warning. Browser smoke expanded for moves/rename; local Chromium launcher lacks /usr/lib/chromium/chromium. Independent acceptance pending. Production not changed.
-- [ ] ForgeBridge exact-head CI and independent browser/migration/rollback acceptance.
-- [ ] Merge/deploy only after explicit approval.
+- [x] ForgeBridge exact-head CI passed at a3f44121282993cb9e24a5bc2e6b6787829ac867.
+- [x] PR #15 merged after user approval: 5f1c3391c2c10ca5e66497f72e2956696bdf4a3f. User reported verified SQLite backup, 85 note records, 2 attachments, UDA configuration and four frontend releases; archive on Ubuntu ~/backups/Notes-daxltz2e/Notes-Ubuntu-backup-2026-12-21T184523Z.tar.gz.
+- [ ] Independent migration, browser, rollback and deployment acceptance; not claimed here.
+
+### DEV-010 — Notes 3 Phase 2B.1: private owner workspace adoption
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase2b1
+Depends on: DEV-008 and DEV-009 merged; UDA owner activation must pass independent acceptance before provisioning.
+Can run in parallel with: separate DiagramBridge repository or renderer design; avoid overlapping Notes persistence/UI.
+Integration status: isolated; no additional members, no owner mode activation.
+
+Requirement: versioned stable local UDA-account mapping, one private owner workspace and explicit backup-backed adoption of the existing library, preserving notes and sections without exposing any other users.
+
+Implementation: additive ownership tables and nullable Notebook.workspace_id, inherited document/section/attachment/revision scope; owner-only explicit idempotent bootstrap with serialized transaction validating hierarchy and location. Existing legacy mode creates only empty tables. New notebooks inherit private workspace after adoption, owner-mode status/provision dialog confirms verified backup. Current and restarted legacy requests are denied for a provisioned library; unapproved owner substitution and unexpected account/workspace membership fail closed on startup. Complete ZIP includes ownership records. No automatic sharing, invitation, account rebinding, or per-member ACL claim. See docs/NOTES_V3_IDENTITY.md. No new dependencies, container or production configuration.
+
+Evidence:
+- Files: notes_app/models.py, services.py, routes.py, access.py, __init__.py, workspaces.py, frontend/src/main.tsx, style.css, tests/test_workspaces.py.
+- Local: 38 backend tests passed (legacy-to-owner synthetic adoption, authenticated/CSRF gating, explicit confirmation and idempotence; preservation of nested sections, note history, attachments, new notebook ownership and backup; invalid location/extra account and wrong owner rejection, no legacy fallback even from previously running process, rollback of failed commit). Eight frontend tests passed. TypeScript, Vite production build at 256 MB JS heap and UDA manifest five-asset verification passed (existing bundle-size warning).
+- [ ] ForgeBridge exact-head CI and explicit merge approval.
+- [ ] Independent proxy/browser and backup-backed migration/rollback acceptance; owner activation remains separate.
+- [ ] Phase 2B.2 workspace-aware ACLs, per-workspace naming, member access, revocation and audit before admitting other accounts.

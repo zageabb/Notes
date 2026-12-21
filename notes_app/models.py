@@ -13,10 +13,35 @@ note_tags = db.Table(
 )
 
 
+class Account(db.Model):
+    """Stable local identifier for a verified UDA identity, never a password store."""
+    __tablename__ = "notes_account"
+    id = db.Column(db.Integer, primary_key=True)
+    principal = db.Column(db.String(254), nullable=False, unique=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class Workspace(db.Model):
+    __tablename__ = "notes_workspace"
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    owner_id = db.Column(db.Integer, db.ForeignKey("notes_account.id"), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class WorkspaceMembership(db.Model):
+    __tablename__ = "notes_workspace_membership"
+    workspace_id = db.Column(db.Integer, db.ForeignKey("notes_workspace.id"), primary_key=True)
+    account_id = db.Column(db.Integer, db.ForeignKey("notes_account.id"), primary_key=True)
+    role = db.Column(db.String(16), nullable=False)
+    __table_args__ = (db.CheckConstraint("role IN ('owner','admin','editor','reviewer','viewer')", name="workspace_membership_role"),)
+
+
 class Notebook(db.Model):
     __tablename__ = "notebook"
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(120), nullable=False, unique=True)
+    workspace_id = db.Column(db.Integer, db.ForeignKey("notes_workspace.id"), nullable=True, index=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 

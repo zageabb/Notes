@@ -141,6 +141,16 @@ function MoveDialog({target,initial,notebooks,sections,onClose,onMove}:{target:M
     <div className="actions"><button type="submit" className="primary" disabled={!valid||busy}>Move</button><button type="button" onClick={onClose} disabled={busy}>Cancel</button></div>
   </form></dialog>
 }
+type PrivateWorkspaceState={available:boolean;provisioned:boolean;multiuser:false;workspace?:{id:number;name:string;role:'owner'}};
+function PrivateWorkspaceDialog({state,onChange,onClose}:{state:PrivateWorkspaceState;onChange:(state:PrivateWorkspaceState)=>void;onClose:()=>void}){
+  const dialog=useRef<HTMLDialogElement>(null),[backup,setBackup]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  useEffect(()=>{dialog.current?.showModal()},[]);
+  async function provision(e:React.FormEvent){e.preventDefault();if(!backup||busy)return;setBusy(true);setError('');try{const result=await api<PrivateWorkspaceState>('api/v3/workspace/bootstrap',{method:'POST',body:JSON.stringify({confirm:true})});onChange(result)}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
+  return <dialog ref={dialog} className="import-dialog" aria-label="Private workspace" onCancel={e=>{e.preventDefault();if(!busy)onClose()}}><form onSubmit={provision}>
+    <h2>Private workspace</h2>{state.provisioned?<><p>{state.workspace?.name} · Owner</p><p>All current notebooks belong to your private workspace. Sharing is not available yet.</p></>:<><p>Assign your existing notebooks, sections, notes, attachments and history to your verified UDA owner account. No other users will be admitted.</p><p>This establishes the ownership boundary. After provisioning, the service cannot return to unauthenticated legacy access. Keep a verified backup and follow the deployment recovery procedure.</p><label className="workspace-confirm"><input type="checkbox" checked={backup} onChange={e=>setBackup(e.target.checked)} disabled={busy}/>I have verified a current backup and want to establish private ownership.</label></>}
+    {error&&<p role="alert" className="notice">{error}</p>}<div className="actions">{!state.provisioned&&<button className="primary" type="submit" disabled={!backup||busy}>{busy?'Provisioning…':'Provision private workspace'}</button>}<button type="button" onClick={onClose} disabled={busy}>Close</button></div>
+  </form></dialog>
+}
 function Workspace(){
   const [notes,setNotes]=useState<Summary[]>([]),[notebooks,setNotebooks]=useState<Notebook[]>([]),[note,setNote]=useState<Note|null>(null);
   const [draft,setDraft]=useState<Draft>(empty),[query,setQuery]=useState(''),[view,setView]=useState('all'),[folder,setFolder]=useState<number|null>(null);
@@ -149,6 +159,7 @@ function Workspace(){
   const patchLayout=(patch:Partial<LayoutPreferences>)=>setLayout(l=>({...l,...patch}));
   const setMode=(m:LayoutPreferences['mode'])=>patchLayout({mode:m});
   const [importOpen,setImportOpen]=useState(false);
+  const [workspaceState,setWorkspaceState]=useState<PrivateWorkspaceState|null>(null),[workspaceOpen,setWorkspaceOpen]=useState(false);
   const [sections,setSections]=useState<Section[]>([]),[selectedSection,setSelectedSection]=useState<number|null>(null),[searchScope,setSearchScope]=useState('all');
   useEffect(()=>{if(folder===null&&searchScope!=='all')setSearchScope('all');else if(selectedSection===null&&searchScope==='section')setSearchScope('all')},[folder,selectedSection,searchScope]);
   const [move,setMove]=useState<{target:MoveTarget;dest:Destination}|null>(null),[sectionMenu,setSectionMenu]=useState<Section|null>(null),[notebookMenu,setNotebookMenu]=useState<Notebook|null>(null),[documentMenu,setDocumentMenu]=useState<NavigationNote|null>(null);
@@ -213,7 +224,7 @@ function Workspace(){
     if(Math.abs(next-target.scrollTop)>1){ignoredScroll.current={element:target,top:next};target.scrollTop=next}
   }
   useEffect(()=>{ignoredScroll.current=null;if(layout.sync&&editor.current)syncFrom(editor.current)},[layout.sync,mode,note?.id]);
-  useEffect(()=>{api<Notebook[]>('api/notebooks').then(setNotebooks).catch(error);api<Skill[]>('api/ai/skills').then(setSkills).catch(error)},[]);
+  useEffect(()=>{api<Notebook[]>('api/notebooks').then(setNotebooks).catch(error);api<Skill[]>('api/ai/skills').then(setSkills).catch(error);api<PrivateWorkspaceState>('api/v3/workspace').then(setWorkspaceState).catch(error)},[]);
   useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light'},[dark]);
   useEffect(()=>{const guard=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard)},[dirty]);
   const allowLeave=()=>!dirty||window.confirm('Discard unsaved changes to this document?');
@@ -314,7 +325,7 @@ function Workspace(){
   }
   const layoutStyle={'--navigation-width':layout.navigationWidth+'px','--assistant-width':layout.assistantWidth+'px','--split-first':layout.split+'fr','--split-second':(100-layout.split)+'fr'} as React.CSSProperties;
   return <div className="workspace" style={layoutStyle}>
-    <header className="top"><div className="brand"><span className="logo">N</span><strong>Notes</strong><small>3.0 · Phase 1.3</small></div><input className="search" aria-label="Search workspace" placeholder="Search workspace…" value={query} onChange={e=>setQuery(e.target.value)}/><select className="search-scope" aria-label="Search scope" value={searchScope} onChange={e=>setSearchScope(e.target.value)}><option value="all">All notebooks</option><option value="notebook" disabled={folder===null}>Selected notebook</option><option value="section" disabled={selectedSection===null}>Selected section</option></select><div className="topActions"><button onClick={()=>setLeft(!left)} aria-label="Toggle navigation" aria-expanded={left}>Navigation</button><button onClick={()=>setRight(!right)} aria-label="Toggle assistant" aria-expanded={right}>Assistant</button><button onClick={()=>patchLayout({dark:!dark})}>{dark?'Light':'Dark'}</button><a href={url('')} className="button" onClick={e=>{if(!allowLeave())e.preventDefault()}}>Notes v2</a></div></header>
+    <header className="top"><div className="brand"><span className="logo">N</span><strong>Notes</strong><small>3.0 · Phase 2B.1</small></div><input className="search" aria-label="Search workspace" placeholder="Search workspace…" value={query} onChange={e=>setQuery(e.target.value)}/><select className="search-scope" aria-label="Search scope" value={searchScope} onChange={e=>setSearchScope(e.target.value)}><option value="all">All notebooks</option><option value="notebook" disabled={folder===null}>Selected notebook</option><option value="section" disabled={selectedSection===null}>Selected section</option></select><div className="topActions">{workspaceState?.available&&<button onClick={()=>setWorkspaceOpen(true)} disabled={busy||dirty}>{workspaceState.provisioned?'Private workspace':'Set up workspace'}</button>}<button onClick={()=>setLeft(!left)} aria-label="Toggle navigation" aria-expanded={left}>Navigation</button><button onClick={()=>setRight(!right)} aria-label="Toggle assistant" aria-expanded={right}>Assistant</button><button onClick={()=>patchLayout({dark:!dark})}>{dark?'Light':'Dark'}</button><a href={url('')} className="button" onClick={e=>{if(!allowLeave())e.preventDefault()}}>Notes v2</a></div></header>
     <nav className="tabs" aria-label="Editor tools">{['Home','Insert','Review','Export'].map(x=><button className={ribbon===x?'active':''} onClick={()=>setRibbon(x)} key={x}>{x}</button>)}</nav>
     <div className="ribbon">
       {ribbon==='Home'&&<><button onClick={create} disabled={busy} className="primary">+ New document</button><button onClick={()=>setImportOpen(true)} disabled={busy}>Import Markdown</button><button onClick={save} disabled={!dirty||busy||!!note?.deleted}>Save</button><button onClick={()=>insert('**','**')} disabled={!editable}>Bold</button><button onClick={()=>insert('*','*')} disabled={!editable}>Italic</button><button onClick={()=>insert('\n## ')} disabled={!editable}>Heading</button><button onClick={()=>insert('\n- ')} disabled={!editable}>List</button></>}
@@ -353,6 +364,7 @@ function Workspace(){
     {documentMenu&&<div className="modal"><section role="dialog" aria-label="Document actions"><h2>{documentMenu.title}</h2><div className="section-actions"><button onClick={()=>{setDocumentMenu(null);void renameDocument(documentMenu)}}>Rename</button><button onClick={()=>startMove(documentTarget(documentMenu))}>Move to…</button><button onClick={()=>setDocumentMenu(null)}>Close</button></div></section></div>}
     {sectionMenu&&<div className="modal"><section role="dialog" aria-label="Section actions"><h2>{sectionMenu.name}</h2><div className="section-actions"><button onClick={()=>{setSectionMenu(null);void newSection(sectionMenu.notebook_id,sectionMenu.id)}}>New subsection</button><button onClick={()=>startMove(sectionTarget(sectionMenu))}>Move to…</button><button onClick={()=>sectionAction(sectionMenu,'rename')}>Rename</button><button onClick={()=>sectionAction(sectionMenu,'up')}>Move up</button><button onClick={()=>sectionAction(sectionMenu,'down')}>Move down</button><button onClick={()=>sectionAction(sectionMenu,'delete')}>Delete empty section</button><button onClick={()=>setSectionMenu(null)}>Close</button></div></section></div>}
     {move&&<MoveDialog target={move.target} initial={move.dest} notebooks={notebooks} sections={sections} onClose={()=>setMove(null)} onMove={dest=>performMove(move.target,dest)}/>}
+    {workspaceOpen&&workspaceState&&<PrivateWorkspaceDialog state={workspaceState} onChange={setWorkspaceState} onClose={()=>setWorkspaceOpen(false)}/>}
     {importOpen&&<MarkdownImportDialog notebooks={notebooks} sections={sections} initialNotebook={folder} initialSection={selectedSection} onClose={()=>setImportOpen(false)} onImported={imported}/>}
   </div>
 }

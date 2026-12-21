@@ -17,7 +17,7 @@ from flask import current_app
 from sqlalchemy import text
 from werkzeug.utils import secure_filename
 
-from .models import Attachment, Note, NoteRevision, Notebook, Section, Tag, db
+from .models import Account, Attachment, Note, NoteRevision, Notebook, Section, Tag, Workspace, WorkspaceMembership, db
 
 
 ALLOWED_EXTENSIONS = {
@@ -75,6 +75,10 @@ def migrate_database() -> None:
     db.create_all()
     engine = db.engine
     with engine.begin() as conn:
+        notebook_columns = {row[1] for row in conn.execute(text("PRAGMA table_info(notebook)"))}
+        if "workspace_id" not in notebook_columns:
+            conn.execute(text("ALTER TABLE notebook ADD COLUMN workspace_id INTEGER"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_notebook_workspace_id ON notebook(workspace_id)"))
         columns = {row[1] for row in conn.execute(text("PRAGMA table_info(note)"))}
         additions = {
             "notebook_id": "INTEGER",
@@ -121,6 +125,9 @@ def migrate_database() -> None:
         except Exception:
             current_app.config["FTS5_AVAILABLE"] = False
 
+    if Workspace.query.first() is not None or Account.query.first() is not None or WorkspaceMembership.query.first() is not None:
+        # A provisioned instance must already be consistent; never silently assign orphan data.
+        return
     inbox = Notebook.query.filter_by(name="Inbox").first()
     if inbox is None:
         inbox = Notebook(name="Inbox")
@@ -557,7 +564,10 @@ def build_backup_zip() -> io.BytesIO:
     payload = {
         "format": "notes-v2-backup",
         "created_at": datetime.utcnow().isoformat() + "Z",
-        "notebooks": [{"id": n.id, "name": n.name} for n in Notebook.query.order_by(Notebook.id).all()],
+        "notebooks": [{"id": n.id, "name": n.name, "workspace_id": n.workspace_id} for n in Notebook.query.order_by(Notebook.id).all()],
+        "workspaces": [{"id": w.id, "name": w.name, "owner_id": w.owner_id} for w in Workspace.query.order_by(Workspace.id).all()],
+        "accounts": [{"id": a.id, "principal": a.principal} for a in Account.query.order_by(Account.id).all()],
+        "memberships": [{"workspace_id": m.workspace_id, "account_id": m.account_id, "role": m.role} for m in WorkspaceMembership.query.order_by(WorkspaceMembership.workspace_id, WorkspaceMembership.account_id).all()],
         "sections": [{"id": s.id, "notebook_id": s.notebook_id, "parent_id": s.parent_id, "name": s.name, "position": s.position} for s in Section.query.order_by(Section.id).all()],
         "notes": [note_to_dict(n, include_content=True) for n in notes],
         "revisions": [
