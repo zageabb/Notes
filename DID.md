@@ -75,3 +75,8 @@ Autosave can occur frequently, so Notes does not create a revision for every key
 ## Deployment compatibility
 
 `app.py` remains the entry point. The default port is aligned with the verified Ubuntu deployment at 5063. Runtime state remains under Flask `instance/` and is excluded from Git.
+
+## Notes 3.0 (planned/under development)
+
+See [Notes 3 design](docs/NOTES_V3_DESIGN.md) and [V2 rollback and acceptance](docs/V2_ROLLBACK.md).
+Phase 1 replaces no existing UI: the React workspace is optional at `/v3`; the v2 root and schema remain in place.

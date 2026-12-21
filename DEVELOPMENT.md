@@ -178,3 +178,23 @@ Parallel execution does not weaken the completion standard: each DEV item still 
 
 ## Maintenance rule
 Update this file during the same development pass that changes implementation. Repository evidence wins when prose disagrees.
+
+### DEV-003 — Notes 3 phase 1: optional React enterprise workspace
+Status: 🔨 IN PROGRESS
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase1
+Depends on: existing v2 APIs; pinned v2-rollback branch
+Integration status: isolated; no merge or deployment requested
+
+Requirement: approved enterprise layout, React/TypeScript migration, continued v2 access and no data loss.
+Implementation: optional /v3 route, Vite assets, notebook listing; Markdown editing with explicit saving, table/code/Mermaid insertion, bundled local renderers, workspace search and AI proposals bound to note id/revision/draft. Optional sequential stale-save guard and forced snapshot; v2 root and storage unchanged. Fix pre-existing PNG regression assertion that checked literal backslash text instead of PNG bytes (binary assets unchanged).
+Evidence:
+- Files: frontend/, templates/workspace_v3*.html, notes_app/routes.py, tests/test_v3_workspace.py, tests/test_app.py, docs/NOTES_V3_DESIGN.md, docs/V2_ROLLBACK.md, scripts/test-v3.sh.
+- Local frontend Node tests: 2 passed; TypeScript and Vite build passed (chunk-size warning for lazy renderer).
+- Local backend: 15 passed after correcting the baseline PNG assertion. Built Vite asset requests passed at root and simulated UDA prefix.
+- CI: pending ForgeBridge Node+Python environment with dependency cache; existing Actions unchanged.
+- Browser/user acceptance: pending, no production migration. See rollback checklist.
+- [ ] Independent ForgeBridge CI.
+- [ ] Root and UDA browser acceptance.
+- [ ] Backup/restore rehearsal on an authorised production copy.
+- [ ] Separate user approval before integration/promotion.

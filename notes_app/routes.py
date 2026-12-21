@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+import json
 from pathlib import Path
 
 from flask import Blueprint, abort, current_app, jsonify, render_template, request, send_file, send_from_directory
@@ -51,6 +52,24 @@ def index():
     )
 
 
+@bp.get("/v3")
+def workspace_v3():
+    """Opt-in React workspace; v2 remains the default and rollback path."""
+    manifest_path = Path(current_app.static_folder) / "v3" / "manifest.json"
+    try:
+        entry = json.loads(manifest_path.read_text(encoding="utf-8"))["src/main.tsx"]
+        script = entry["file"]
+        styles = entry.get("css", [])
+    except (OSError, ValueError, KeyError, TypeError):
+        return render_template("workspace_v3_unbuilt.html"), 503
+    return render_template("workspace_v3.html", script=script, styles=styles)
+
+
+@bp.get("/api/notebooks")
+def list_notebooks():
+    return jsonify([{"id": n.id, "name": n.name} for n in Notebook.query.order_by(Notebook.name).all()])
+
+
 @bp.get("/sw.js")
 def service_worker():
     """Same-origin scoped worker; intentionally does not cache private notes."""
@@ -92,6 +111,9 @@ def create_note():
 def update_note(note_id: int):
     note = _note_or_404(note_id)
     data = request.get_json(silent=True) or {}
+    expected = data.get("expected_updated_at")
+    if expected is not None and expected != (note.updated_at.isoformat() if note.updated_at else None):
+        return jsonify({"error": "Document changed since it was opened. Reload before saving."}), 409
     changed = False
     for field in ("title", "content", "source_url"):
         if field in data:
@@ -100,8 +122,8 @@ def update_note(note_id: int):
                 value = value.strip()[:200] or "Untitled"
             if getattr(note, field) != value:
                 changed = True
-    if changed:
-        snapshot_note(note)
+    if changed or data.get("force_revision") is True:
+        snapshot_note(note, force=data.get("force_revision") is True)
     if "title" in data:
         note.title = str(data.get("title") or "Untitled").strip()[:200] or "Untitled"
     if "content" in data:
