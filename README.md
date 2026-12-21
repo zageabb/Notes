@@ -21,6 +21,10 @@ systemctl --user cat migrated-flask@Notes.service
 
 The application entry point remains `app.py`. The default runtime port is now 5063 so a direct launch matches the registered server port unless `PORT` or `NOTES_PORT` overrides it.
 
+UDA auto-updates the registered `main` checkout. Its update hook builds the locked frontend in an isolated checkout with Node.js 22 or later and validates the Vite manifest. Its restart hook selects the assets built for the current Git revision, restarts the existing service, and checks the API, both UI routes, and the served assets. UDA's rollback calls the same restart hook after restoring the prior revision, so it selects that revision's cached assets. Keep the current and previous asset directories in the deployment agent's `notes-frontend` state directory. The hooks leave the live `instance/` directory in place.
+
+`uda.v2.yaml` declares the build and runtime for UDA onboarding. For the existing registry entry, install `scripts/uda-frontend.py` outside the checkout (including for rollback), append its `build --node-bin <node-bin-directory>` invocation to `update_commands`, and use its `restart` invocation as `restart_command`. Set `health_url` to `http://127.0.0.1:5063/v3`. Before switching the registry, build the running revision and move any manually installed `static/v3` directory into the deployment backup. Initialize the managed symlink with the restart hook. ForgeBridge continues to run regression tests.
+
 ## v2 features
 
 - responsive three-pane workspace with resizable Notes and AI panes
