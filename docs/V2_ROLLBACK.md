@@ -1,6 +1,6 @@
 # Rehearsal and recovery: Notes v2 to v3
 
-**Do not deploy the alpha directly to production.** The production service remains on v2 until a separately authorised acceptance/deployment. The exact v2 source is retained as branch `v2-rollback` at `39006f3715f5bbfe68b2058383c0c052bcec2b9f`. Main is not changed by the migration PR. Verify the running production revision before any deployment; the branch preserves repository main, not an observed server checkout.
+**Do not deploy development branches directly to production.** Phase 1 opt-in preview was separately approved and deployed at merge 225488316d803a7d29877f60de94f7416498015f; keep v2 root available and separately verify Phase 1.1 before deployment. The exact v2 source is retained as branch `v2-rollback` at `39006f3715f5bbfe68b2058383c0c052bcec2b9f`. Phase 1 is merged into main; v2 rollback is preserved. Verify the running production revision before any deployment; the branch preserves repository main, not an observed server checkout.
 
 Phase 1 has no schema changes. A v3 note is still the v2 Markdown note, and the same metadata/attachments API is used. To return to v2 during the preview, save or discard edits and click **Notes v2**, or open the existing app root `/` (UDA: `/apps/notes/`). No restart or database restore is required. V3 is optional at `/v3` (UDA: `/apps/notes/v3`).
 
