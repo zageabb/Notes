@@ -28,7 +28,7 @@ function Preview({content}:{content:string}) {
             try{
               const [{default:mermaid},{default:purify}]=await Promise.all([import('mermaid'),import('dompurify')]);
               if(cancelled||!code.isConnected)return;
-              mermaid.initialize({startOnLoad:false,securityLevel:'strict',flowchart:{htmlLabels:false},maxTextSize:50000});
+              mermaid.initialize({startOnLoad:false,securityLevel:'strict',htmlLabels:false,flowchart:{htmlLabels:false},maxTextSize:50000});
               const result=await mermaid.render('diagram-'+String(++diagramSequence),code.textContent||'');
               if(cancelled||!code.isConnected)return;
               const block=document.createElement('div'); block.className='diagram';

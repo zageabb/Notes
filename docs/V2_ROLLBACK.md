@@ -51,3 +51,10 @@ Open http://127.0.0.1:15063/v3. This starts with a separate test database, not p
 - Record ForgeBridge test receipt separately; do not claim production acceptance from build success.
 
 ForgeBridge: configure the existing approved Node+Python CI image with Python requirements installed and the exact frontend lockfile npm tarballs cached. Run `bash scripts/test-v3.sh` in the clean checkout; its npm installation is explicitly offline. If the worker lacks the prepared cache or Node, do not permit arbitrary Internet access or claim a pass; prepare a pinned image separately and rerun.
+
+Repeatable local browser smoke (after the frontend build, with an installed Chromium or Chrome):
+```sh
+# With the Python venv activated and npm dependencies installed:
+PLAYWRIGHT_CHROMIUM_EXECUTABLE=/path/to/chrome bash scripts/test-v3-browser.sh
+```
+The wrapper creates an isolated temporary database and upload folder, allocates a free loopback port, verifies create/save/reopen, tables, highlighted code, Mermaid **node labels**, and v2 fallback, then removes only its own temporary fixture directory. It never targets the production server. `NOTES_TEST_SCREENSHOT` optionally saves a screenshot of the synthetic document. `NOTES_TEST_CHROMIUM_NO_SANDBOX=1` is only for disposable trusted test containers where Chromium cannot use its sandbox, never general or production browsing.

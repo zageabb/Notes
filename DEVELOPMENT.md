@@ -193,7 +193,7 @@ Evidence:
 - Local frontend Node tests: 2 passed; TypeScript and Vite build passed (chunk-size warning for lazy renderer).
 - Local backend: 15 passed after correcting the baseline PNG assertion. Built Vite asset requests passed at root and simulated UDA prefix.
 - CI: pending ForgeBridge Node+Python environment with dependency cache; existing Actions unchanged.
-- Browser/user acceptance: pending, no production migration. See rollback checklist.
+- Local browser smoke: PASS on Chromium 158 using an isolated temporary SQLite fixture; create/save/reopen, table, highlighted Python, Mermaid SVG labels and v2 fallback. Fixed screenshot-discovered missing SVG labels by disabling Mermaid HTML labels before SVG sanitisation; added repeatable browser regression. Independent UDA/device/user acceptance and production copy rehearsal remain pending. PR #10; no production migration.
 - [ ] Independent ForgeBridge CI.
 - [ ] Root and UDA browser acceptance.
 - [ ] Backup/restore rehearsal on an authorised production copy.
