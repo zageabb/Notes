@@ -290,3 +290,13 @@ Evidence:
 - [ ] ForgeBridge exact-head CI with existing approved Notes CI 1.1 image.
 - [ ] Independent browser regression and visual acceptance (wide/narrow, dark/light).
 - [ ] Merge and separate production deployment after acceptance; retain Phase 1 revision and v2 fallback.
+
+### OPS-UDA-002 — Build Notes v3 during automatic updates
+
+Status: AWAITING ACCEPTANCE
+
+Notes keeps its existing Python service and port. UDA builds the React bundle from the candidate Git revision with Node.js 22 or later, verifies the Vite manifest, and caches that revision's assets outside the checkout. The restart hook switches the frontend to the selected revision and checks the API, v2, v3 and served assets. A UDA rollback restores the previous tracked revision and invokes the same hook to select the matching frontend. Notes, settings and uploads stay under the existing instance directory.
+
+Files: `uda.v2.yaml`, `scripts/uda-frontend.py`, `.gitignore`, and the Ubuntu deployment section in `README.md`.
+
+Evidence: the installed UDA v2 validator accepted the manifest, and the installed scheduler deployed a candidate in an isolated service. A second candidate with a missing v3 entry failed the health checks. UDA restored the previous revision and its assets, and the rehearsal database and attachment stayed in place. The production registry uses Node.js 22.23.4. Baseline activation verified the API, v2, v3 and all five served assets with 67 note records and two attachments before and after.

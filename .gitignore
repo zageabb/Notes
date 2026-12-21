@@ -9,4 +9,4 @@ notes.db
 
 # Notes v3 build output; generated from the pinned frontend lockfile.
 frontend/node_modules/
-static/v3/
+/static/v3
