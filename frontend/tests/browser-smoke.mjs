@@ -133,6 +133,39 @@ try {
  await page.getByRole('button',{name:'Browser smoke',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('input[aria-label="Document title"]')?.value==='Browser smoke');
 
+ // Nested section operations using synthetic documents, independent of production data.
+ const navRoot=page.getByRole('complementary',{name:'Document navigation'});
+ await navRoot.getByRole('button',{name:'Notebook actions Fixture second notebook'}).click();
+ page.once('dialog',d=>d.accept('Browser parent section'));
+ await page.getByRole('dialog',{name:'Notebook actions'}).getByRole('button',{name:'New section'}).click();
+ await navRoot.getByRole('button',{name:'Section actions Browser parent section'}).waitFor();
+ await navRoot.getByRole('button',{name:'Section actions Browser parent section'}).click();
+ page.once('dialog',d=>d.accept('Browser child section'));
+ await page.getByRole('dialog',{name:'Section actions'}).getByRole('button',{name:'New subsection'}).click();
+ await navRoot.getByRole('button',{name:'Section actions Browser child section'}).waitFor();
+ await navRoot.getByRole('button',{name:'Document actions Browser import B'}).click();
+ await page.getByRole('dialog',{name:'Document actions'}).getByRole('button',{name:'Move to…'}).click();
+ let mover=page.getByRole('dialog',{name:'Move to'});
+ await mover.getByLabel('Destination section').selectOption({label:'Browser parent section / Browser child section'});
+ await mover.getByRole('button',{name:'Move',exact:true}).click();
+ await mover.waitFor({state:'hidden'});
+ await navRoot.getByRole('button',{name:'Section actions Browser parent section'}).click();
+ await page.getByRole('dialog',{name:'Section actions'}).getByRole('button',{name:'Move to…'}).click();
+ mover=page.getByRole('dialog',{name:'Move to'});
+ await mover.getByLabel('Destination notebook').selectOption(String(inbox.id));
+ await mover.getByLabel('Destination section').selectOption('');
+ await mover.getByRole('button',{name:'Move',exact:true}).click();
+ await mover.waitFor({state:'hidden'});
+ await navRoot.getByRole('button',{name:'Section actions Browser parent section'}).waitFor();
+ await navRoot.getByRole('button',{name:'Section actions Browser parent section'}).click();
+ page.once('dialog',d=>d.accept('Renamed browser section'));
+ await page.getByRole('dialog',{name:'Section actions'}).getByRole('button',{name:'Rename'}).click();
+ await navRoot.getByRole('button',{name:'Section actions Renamed browser section'}).waitFor();
+ await navRoot.getByRole('button',{name:'Document actions Browser import B'}).click();
+ page.once('dialog',d=>d.accept('Renamed browser document'));
+ await page.getByRole('dialog',{name:'Document actions'}).getByRole('button',{name:'Rename'}).click();
+ await navRoot.getByRole('button',{name:'Renamed browser document',exact:true}).waitFor();
+
  if(process.env.NOTES_TEST_SCREENSHOT)await page.screenshot({path:process.env.NOTES_TEST_SCREENSHOT,fullPage:true});
  await page.getByRole('link',{name:'Notes v2'}).click();
  await page.locator('#appShell').waitFor();

@@ -132,3 +132,7 @@ Phase 1.2: choose **Home → Import Markdown**, select one or more UTF-8 `.md` o
 ## Phase 2A: optional UDA owner access
 
 The opt-in `NOTES_AUTH_MODE=uda-owner` reuses UDA identity and its proxy assertion, restricting all private routes to one configured account. The default legacy mode and data are unchanged. **Do not enable on production until the UDA health/restart integration and proxy/browser tests are complete.** See [identity and workspace access](docs/NOTES_V3_IDENTITY.md) for prerequisites and later multiuser ACL scope.
+
+## Phase 1.3: recursive notebook sections
+
+Create sections beneath notebooks or other sections in Notes v3. Use ellipsis/right-click actions for renaming, moving and reordering, or drag items into a destination and confirm. Import Markdown into a section; select scoped search/AI context. Inbox is protected and nonempty section deletion is blocked. Additive database migration requires a verified backup before deployment. Read [section operation and rollback guidance](docs/NOTES_V3_SECTIONS.md).

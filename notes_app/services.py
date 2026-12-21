@@ -17,7 +17,7 @@ from flask import current_app
 from sqlalchemy import text
 from werkzeug.utils import secure_filename
 
-from .models import Attachment, Note, NoteRevision, Notebook, Tag, db
+from .models import Attachment, Note, NoteRevision, Notebook, Section, Tag, db
 
 
 ALLOWED_EXTENSIONS = {
@@ -78,6 +78,7 @@ def migrate_database() -> None:
         columns = {row[1] for row in conn.execute(text("PRAGMA table_info(note)"))}
         additions = {
             "notebook_id": "INTEGER",
+            "section_id": "INTEGER",
             "created_at": "DATETIME",
             "updated_at": "DATETIME",
             "pinned": "BOOLEAN NOT NULL DEFAULT 0",
@@ -90,6 +91,10 @@ def migrate_database() -> None:
         for name, ddl in additions.items():
             if name not in columns:
                 conn.execute(text(f"ALTER TABLE note ADD COLUMN {name} {ddl}"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_note_section_id ON note(section_id)"))
+        revision_columns = {row[1] for row in conn.execute(text("PRAGMA table_info(note_revision)"))}
+        if "section_id" not in revision_columns:
+            conn.execute(text("ALTER TABLE note_revision ADD COLUMN section_id INTEGER"))
         conn.execute(text("UPDATE note SET created_at = COALESCE(created_at, CURRENT_TIMESTAMP)"))
         conn.execute(text("UPDATE note SET updated_at = COALESCE(updated_at, created_at, CURRENT_TIMESTAMP)"))
 
@@ -130,6 +135,7 @@ def note_to_dict(note: Note, include_content: bool = True) -> dict:
         "id": note.id,
         "title": note.title,
         "notebook_id": note.notebook_id,
+        "section_id": note.section_id,
         "notebook": note.notebook.name if note.notebook else None,
         "tags": [tag.name for tag in sorted(note.tags, key=lambda t: t.name.lower())],
         "pinned": bool(note.pinned),
@@ -186,11 +192,12 @@ def snapshot_note(note: Note, force: bool = False) -> None:
         title=note.title,
         content=note.content or "",
         notebook_id=note.notebook_id,
+        section_id=note.section_id,
         tags_csv=", ".join(tag.name for tag in note.tags),
     ))
 
 
-def search_notes(query: str = "", notebook_id: int | None = None, view: str = "all", limit: int = 100) -> list[Note]:
+def search_notes(query: str = "", notebook_id: int | None = None, view: str = "all", limit: int = 100, section_ids: list[int] | None = None) -> list[Note]:
     q = (query or "").strip()
     base = Note.query
     if view == "trash":
@@ -208,11 +215,14 @@ def search_notes(query: str = "", notebook_id: int | None = None, view: str = "a
     if notebook_id:
         base = base.filter(Note.notebook_id == notebook_id)
 
+    if section_ids is not None:
+        base = base.filter(Note.section_id.in_(section_ids))
+
     if not q:
         return base.order_by(Note.pinned.desc(), Note.updated_at.desc()).limit(limit).all()
 
     ids: list[int] = []
-    if current_app.config.get("FTS5_AVAILABLE"):
+    if current_app.config.get("FTS5_AVAILABLE") and section_ids is None and not notebook_id:
         tokens = [t for t in re.findall(r"[\w-]+", q) if t]
         if tokens:
             match = " AND ".join(f'"{t.replace(chr(34), "")}"*' for t in tokens)
@@ -235,7 +245,7 @@ def search_notes(query: str = "", notebook_id: int | None = None, view: str = "a
     if len(notes) < limit:
         attachment_note_ids = [
             r[0]
-            for r in db.session.query(Attachment.note_id).filter(Attachment.extracted_text.ilike(like)).limit(limit).all()
+            for r in db.session.query(Attachment.note_id).filter(Attachment.extracted_text.ilike(like), Attachment.note_id.in_(base.with_entities(Note.id))).limit(limit).all()
         ]
         extras = base.filter(Note.id.in_(attachment_note_ids)).order_by(Note.updated_at.desc()).all() if attachment_note_ids else []
         present = {n.id for n in notes}
@@ -548,6 +558,7 @@ def build_backup_zip() -> io.BytesIO:
         "format": "notes-v2-backup",
         "created_at": datetime.utcnow().isoformat() + "Z",
         "notebooks": [{"id": n.id, "name": n.name} for n in Notebook.query.order_by(Notebook.id).all()],
+        "sections": [{"id": s.id, "notebook_id": s.notebook_id, "parent_id": s.parent_id, "name": s.name, "position": s.position} for s in Section.query.order_by(Section.id).all()],
         "notes": [note_to_dict(n, include_content=True) for n in notes],
         "revisions": [
             {
@@ -555,6 +566,7 @@ def build_backup_zip() -> io.BytesIO:
                 "title": r.title,
                 "content": r.content,
                 "notebook_id": r.notebook_id,
+                "section_id": r.section_id,
                 "tags_csv": r.tags_csv,
                 "created_at": r.created_at.isoformat(),
             }

@@ -337,7 +337,7 @@ Owner/Agent: ChatGPT
 Branch: notes-v3-phase2a
 Depends on: DEV-007 merged; independent browser acceptance remains separate
 Can run in parallel with: Phase 3 renderer design and DiagramBridge (separate repository); no overlapping Notes frontend implementation
-Integration status: isolated; do not enable owner mode in production yet.
+Integration status: PR #14 merged (400fdd6f39e9b38374a6d340ef3ec349e91c5853); ForgeBridge exact head 9bb68cb4e4c25c7428bc2a82cea1a026cd2dea72 passed. Do not enable owner mode in production yet.
 
 Requirement: establish an authenticated principal boundary before private workspaces; preserve v2/v3 and existing data. Reuse UDA identity and per-application proxy assertions, not a new password store.
 
@@ -349,3 +349,23 @@ Evidence:
 - TypeScript, Vite production build at 256 MB JS heap and UDA manifest validation (five assets) passed. Vite retains its existing large asset warning. ForgeBridge exact-head CI pending.
 - [ ] Independent UDA/browser verification, deployment health integration, owner activation and access/revocation acceptance.
 - [ ] Phase 2B workspace ownership and ACL migration before admitting another user.
+
+### DEV-009 — Notes 3 Phase 1.3: recursive notebook sections
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: Urgent (before Phase 2B)
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase1-3
+Depends on: DEV-007 and DEV-008 merged. Phase 2B remains paused.
+Can run in parallel with: separate DiagramBridge repository; avoid overlapping Notes UI/backend.
+Integration status: isolated; ForgeBridge, user approval and isolated migration/browser acceptance pending.
+
+Requirement: expandable recursive sections; move documents and entire section trees, including across notebooks; rename notebooks, sections and documents; support section-targeted Markdown import and scoped search/AI.
+
+Implementation: additive section table plus nullable note and revision section IDs; serialized SQLite structural writes; validate notebook and parent, exclude cyclic destinations, move descendant metadata without replacing notes or files, reject nonempty section deletion, preserve legacy v2 notebook management. Explorer actions and drag/drop with confirmation, saved expand state, breadcrumbs and document metadata. Section sibling order, alphabetic document order. Backup includes hierarchy. Section AI context read-only, bounded; mutation approval integration remains Phase 7. No dependencies, CI image or activation settings changed. Rollback after section creation requires backup-aware reconciliation, not old-code writes. See docs/NOTES_V3_SECTIONS.md.
+
+Evidence:
+- Files: notes_app/models.py, sections.py, services.py, routes.py; frontend/src/main.tsx, workspace.ts, style.css, workspace.test.ts, frontend/tests/browser-smoke.mjs; tests/test_sections.py, test_access.py, test_v3_workspace.py.
+- Local: 34 backend tests passed (including deep subtree move, cycle/mismatched notebook rejection, history/attachment and Archive/Trash preservation, import/search/AI isolation, backup, legacy update/notebook deletion, additive migration and restart, rename/reorder). Eight frontend tests passed.
+- TypeScript, Vite production build at 256 MB JS heap, UDA manifest (five assets) and browser smoke syntax check passed. Existing large bundle warning. Browser smoke expanded for moves/rename; local Chromium launcher lacks /usr/lib/chromium/chromium. Independent acceptance pending. Production not changed.
+- [ ] ForgeBridge exact-head CI and independent browser/migration/rollback acceptance.
+- [ ] Merge/deploy only after explicit approval.

@@ -54,7 +54,7 @@ def test_every_application_route_requires_proxy_and_owner(app):
     # Cover every current registered route, including future additions, static legacy
     # images, v2/v3, downloads, export, search, attachment, AI, import and mutations.
     for rule in app.url_map.iter_rules():
-        path = rule.rule.replace("<int:note_id>", "1").replace("<int:revision_id>", "1").replace("<int:attachment_id>", "1").replace("<int:notebook_id>", "1").replace("<path:filename>", "images/test.png")
+        path = rule.rule.replace("<int:note_id>", "1").replace("<int:revision_id>", "1").replace("<int:attachment_id>", "1").replace("<int:notebook_id>", "1").replace("<int:section_id>", "1").replace("<path:filename>", "images/test.png")
         if rule.endpoint == "notes.health":
             assert client.get(path).status_code == 200
             continue
