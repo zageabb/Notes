@@ -54,7 +54,8 @@
 - [ ] automated retained SQLite + attachment backups
 
 ## v3 — technical authoring and collaboration
-- [ ] Phase 1 opt-in React workspace — implementation and validation tracked in DEVELOPMENT.md.
+- [x] Phase 1 opt-in React workspace — deployed and verified; see DEVELOPMENT.md.
+- [ ] Phase 1.1 fixed workspace and notebook tree — DEV-006, implementation pending acceptance.
 - [ ] Additive identity and workspace permissions.
 - [ ] Structured rich editor, table/diagram/code/math and format adapters.
 - [ ] DEV-004: complete Markdown reference and capability registry with preview/export parity.
