@@ -15,7 +15,11 @@
 </head>
 <body>
     {% block content %}{% endblock %}
+    {% if config.NOTES_AUTH_MODE == 'legacy' %}
     <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+    {% elif local_mermaid %}
+    <script src="{{ url_for('static', filename='v3/' + local_mermaid) }}"></script>
+    {% endif %}
     <script>
       if (window.mermaid) window.mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' });
     </script>

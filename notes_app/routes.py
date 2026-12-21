@@ -4,7 +4,7 @@ from datetime import datetime
 import json
 from pathlib import Path
 
-from flask import Blueprint, abort, current_app, jsonify, render_template, request, send_file, send_from_directory
+from flask import Blueprint, abort, current_app, g, jsonify, render_template, request, send_file, send_from_directory
 from sqlalchemy.exc import SQLAlchemyError
 
 from .models import Attachment, Note, NoteRevision, Notebook, Tag, db
@@ -42,6 +42,13 @@ def index():
     notebooks = Notebook.query.order_by(Notebook.name.asc()).all()
     tags = Tag.query.order_by(Tag.name.asc()).all()
     selected = notes[0] if notes else None
+    local_mermaid = None
+    if current_app.config["NOTES_AUTH_MODE"] == "uda-owner":
+        try:
+            manifest = Path(current_app.static_folder) / "v3" / "manifest.json"
+            local_mermaid = json.loads(manifest.read_text(encoding="utf-8"))["node_modules/mermaid/dist/mermaid.min.js"]["file"]
+        except (OSError, ValueError, TypeError, KeyError):
+            pass
     return render_template(
         "index.html",
         notes=notes,
@@ -50,6 +57,7 @@ def index():
         selected=selected,
         version=current_app.config["NOTES_VERSION"],
         skills=SKILLS,
+        local_mermaid=local_mermaid,
     )
 
 
@@ -110,6 +118,15 @@ def service_worker():
 @bp.get("/api/health")
 def health():
     return jsonify({"status": "ok", "version": current_app.config["NOTES_VERSION"]})
+
+
+@bp.get("/api/v3/identity")
+def identity_v3():
+    return jsonify({
+        "mode": current_app.config["NOTES_AUTH_MODE"],
+        "principal": getattr(g, "notes_principal", None),
+        "multiuser": False,
+    })
 
 
 @bp.get("/api/notes/<int:note_id>")
@@ -357,7 +374,7 @@ def attachment_file(attachment_id: int):
         path,
         download_name=attachment.original_name,
         mimetype=attachment.mime_type,
-        as_attachment=False,
+        as_attachment=current_app.config["NOTES_AUTH_MODE"] == "uda-owner",
     )
 
 

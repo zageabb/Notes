@@ -28,6 +28,7 @@ export function url(path: string): string {
 }
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
+  headers.set('X-Notes-Request','1');
   if (!(options.body instanceof FormData)) headers.set('Content-Type','application/json');
   const response = await fetch(url(path), {...options, headers});
   const data = await response.json().catch(()=>null);

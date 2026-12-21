@@ -1,6 +1,6 @@
 # Notes 3.0 design and phased migration
 
-Status: Phase 1 opt-in preview deployed 2026-12-21; Phase 1.1 merged, browser/deployment acceptance pending; Phase 1.2 Markdown import prioritised.
+Status: Phase 1 opt-in preview deployed 2026-12-21; Phase 1.1 merged, browser/deployment acceptance pending; Phase 1.2 merged with CI success; Phase 2A owner identity foundation in development.
 Baseline: v2 commit `39006f3715f5bbfe68b2058383c0c052bcec2b9f`, preserved as `v2-rollback`.
 
 ## Product and architecture
@@ -15,7 +15,8 @@ Notes remains fast for personal notes while becoming a technical document worksp
 | 1 | React opt-in workspace, same v2 API | Build, tests, real browser root/UDA prefixed path, create/edit/reopen/search/attachments, v2 still works, rollback rehearsal |
 | 1.1 | Notebook explorer, fixed viewport shell, independent scrolling, adjustable panes, optional sync and layout persistence | Paged metadata, expanded groups, source/preview and navigation scroll independence, browser preference reload and v2 fallback |
 | 1.2 | Multi-file Markdown document import into selected notebook | Valid UTF-8 source preserved, no overwrites, atomic validation, searchable and editable, no migration; relative assets retained as links |
-| 2 | Identity, account/group and workspace membership, private/default ACL, CSRF | Unauthorised API, attachment, search, AI, export and background job tests; owner migration; no anonymous multiuser access |
+| 2A | Opt-in UDA owner-only identity and cross-origin request boundary; no sharing | Proxy assertion, real peer, owner identity, route guards, browser/health/rollback acceptance |
+| 2B | Additive account/workspace membership, private/default ACL, CSRF | Unauthorised API, attachment, search, AI, export and background job tests; owner migration; no anonymous multiuser access |
 | 3 | Structured editor, rich/Markdown modes, tables, code, assets, Mermaid/Graphviz, equations; Markdown capability registry and built-in Knowledge reference | Node-level edits; table rows/cols/merge/split round-trip; preserve unknown blocks; strict local rendering |
 | 4 | Templates and export/import | Word editable tables; PDF page layout; HTML; PPTX editable diagrams where supported; equations/links/captions and source preserved; report unsupported elements |
 | 5 | Dictionary management | Organisation/workspace/document scopes, terminology noun/verb meaning/POS, abbreviation expansion, import/export, review |
@@ -57,3 +58,7 @@ A non-destructive route `/v3` is served only if a local Vite build exists; v2 `/
 The [Markdown cheat sheet](knowledge/markdown-cheat-sheet.md) is the first versioned built-in knowledge seed. It serves both contextual user help and assistant retrieval; it is not a claim of current feature availability. A versioned runtime capability registry governs authoring/preview/export guidance. See [development ledger](../DEVELOPMENT.md) for scope, requirements and acceptance gates.
 
 Build a read-only packaged reference after phase 1 acceptance, then add curated personal/workspace/organisation articles after phase 2 permissions. Use one authorised read-only retrieval API for UI and AI, lexical/FTS5 first and optional local semantic retrieval later. Persist article versions, provenance, ownership, publication state, AI eligibility and relevant scope. Return exact section/version citations. Integrate approved dictionaries and locally authorised STE references but separate normative rules from informational articles. Treat retrieved text as untrusted reference data; preserve review-first AI proposals, offline non-AI use, permission isolation and tested v2 rollback. No new schema or runtime changes are included in this planning increment.
+
+## Phase 2 identity boundary
+
+See [Notes v3 identity and workspace access](NOTES_V3_IDENTITY.md). Phase 2A is opt-in and does not enable multiuser, alter UDA live configuration or change schema. Phase 2B is gated on workspace ACL and migration acceptance.

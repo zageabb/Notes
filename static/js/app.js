@@ -40,7 +40,7 @@
   const appUrl = (path) => new URL(path.replace(/^\/+/, ''), document.baseURI).toString();
   const api = async (url, options = {}) => {
     const headers = options.body instanceof FormData ? {} : {'Content-Type': 'application/json'};
-    const response = await fetch(appUrl(url), {...options, headers: {...headers, ...(options.headers || {})}});
+    const response = await fetch(appUrl(url), {...options, headers: {...headers, ...(options.headers || {}), 'X-Notes-Request': '1'}});
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || `${response.status} ${response.statusText}`);
     return data;

@@ -128,3 +128,7 @@ Open `/v3` (or `/apps/notes/v3` via UDA). Return to the existing root using **No
 Phase 1.1 adds a paginated notebook document explorer, recent/filtered views, independently scrolling workspace panels, resizable keyboard-accessible dividers, optional proportional split scrolling and browser-local layout preferences. No schema changes; the v2 root remains available.
 
 Phase 1.2: choose **Home → Import Markdown**, select one or more UTF-8 `.md` or `.markdown` files and a destination notebook, then confirm. The filename becomes the title; Markdown source (including front matter and line endings, except a UTF-8 BOM) is retained as an editable note. Existing documents are never overwritten. Limits: 25 files, 2 MiB per file, 10 MiB total. Referenced assets remain links; folder/ZIP import and curated Knowledge Library management are later phases.
+
+## Phase 2A: optional UDA owner access
+
+The opt-in `NOTES_AUTH_MODE=uda-owner` reuses UDA identity and its proxy assertion, restricting all private routes to one configured account. The default legacy mode and data are unchanged. **Do not enable on production until the UDA health/restart integration and proxy/browser tests are complete.** See [identity and workspace access](docs/NOTES_V3_IDENTITY.md) for prerequisites and later multiuser ACL scope.
