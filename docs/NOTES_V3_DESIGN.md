@@ -14,11 +14,11 @@ Notes remains fast for personal notes while becoming a technical document worksp
 | 0 | Source audit; shared capability registry; rollback baseline | Provenance and licensing; versioned packages; no data mutation |
 | 1 | React opt-in workspace, same v2 API | Build, tests, real browser root/UDA prefixed path, create/edit/reopen/search/attachments, v2 still works, rollback rehearsal |
 | 2 | Identity, account/group and workspace membership, private/default ACL, CSRF | Unauthorised API, attachment, search, AI, export and background job tests; owner migration; no anonymous multiuser access |
-| 3 | Structured editor, rich/Markdown modes, tables, code, assets, Mermaid/Graphviz, equations | Node-level edits; table rows/cols/merge/split round-trip; preserve unknown blocks; strict local rendering |
+| 3 | Structured editor, rich/Markdown modes, tables, code, assets, Mermaid/Graphviz, equations; Markdown capability registry and built-in Knowledge reference | Node-level edits; table rows/cols/merge/split round-trip; preserve unknown blocks; strict local rendering |
 | 4 | Templates and export/import | Word editable tables; PDF page layout; HTML; PPTX editable diagrams where supported; equations/links/captions and source preserved; report unsupported elements |
 | 5 | Dictionary management | Organisation/workspace/document scopes, terminology noun/verb meaning/POS, abbreviation expansion, import/export, review |
 | 6 | STE Issue 9 assessment | Local authorised standard import; vocabulary word-by-word offsets, forms, POS and meanings, writing rules; procedural/descriptive profiles; manual review and no false certification |
-| 7 | AI operations and proposals | Selected or complete docs, sections, attachments, tables, moves/merge/split/creation/deletion, dictionary operations, chunked context; approval-bound exact target/revision; no silent mutations or raw DB/filesystem writes |
+| 7 | AI operations and proposals; permission-filtered Knowledge retrieval and source citations | Selected or complete docs, sections, attachments, tables, moves/merge/split/creation/deletion, dictionary operations, chunked context; approval-bound exact target/revision; no silent mutations or raw DB/filesystem writes |
 | 8 | Script Studio and SDK | Isolated local Podman, staged copies, no default network, secrets/host paths blocked, quotas and logs; dry run and explicit approval before promotion |
 | 9 | Sharing and controlled collaboration | Personal/shared workspaces, owner/editor/reviewer/viewer, groups and optional scoped/expires links, comments, revision review, locks/conflict prevention |
 | 10 | Optional real-time collaboration | Self-hosted Yjs/Hocuspocus spike, authorised sync and persistence, recovery/conflict/ACL tests, AI proposals revalidated against revision |
@@ -49,3 +49,9 @@ Use a single document AST with stable identifiers and format-specific adapters. 
 ## Phase 1 decision
 
 A non-destructive route `/v3` is served only if a local Vite build exists; v2 `/` remains unchanged by default. Users explicitly save, can insert Markdown tables, code and Mermaid, preview locally bundled highlighting/diagrams, query AI skills, review proposals bound to the original document and its exact draft. Saving an applied content/title proposal requests a forced revision. Existing v2 operations such as settings/history/restore remain available through the v2 link. No schema change, no migration on opening v3 and no new auth guarantee.
+
+## Application Knowledge Library (DEV-004 / DEV-005)
+
+The [Markdown cheat sheet](knowledge/markdown-cheat-sheet.md) is the first versioned built-in knowledge seed. It serves both contextual user help and assistant retrieval; it is not a claim of current feature availability. A versioned runtime capability registry governs authoring/preview/export guidance. See [development ledger](../DEVELOPMENT.md) for scope, requirements and acceptance gates.
+
+Build a read-only packaged reference after phase 1 acceptance, then add curated personal/workspace/organisation articles after phase 2 permissions. Use one authorised read-only retrieval API for UI and AI, lexical/FTS5 first and optional local semantic retrieval later. Persist article versions, provenance, ownership, publication state, AI eligibility and relevant scope. Return exact section/version citations. Integrate approved dictionaries and locally authorised STE references but separate normative rules from informational articles. Treat retrieved text as untrusted reference data; preserve review-first AI proposals, offline non-AI use, permission isolation and tested v2 rollback. No new schema or runtime changes are included in this planning increment.
