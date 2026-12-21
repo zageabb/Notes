@@ -103,6 +103,36 @@ try {
  await page.getByRole('complementary',{name:'Document navigation'}).waitFor({state:'hidden'});
  await page.setViewportSize({width:1440,height:900});
 
+ // Import Markdown as editable documents while retaining an unsaved draft.
+ const sourceBeforeImport=await page.getByRole('textbox',{name:'Markdown source'}).inputValue();
+ await page.getByRole('textbox',{name:'Markdown source'}).fill(sourceBeforeImport+'\nUnsaved fixture edit');
+ await page.getByRole('button',{name:'Import Markdown',exact:true}).click();
+ const importer=page.getByRole('dialog',{name:'Import Markdown documents'});
+ await importer.getByLabel('Markdown files').setInputFiles({name:'Rejected.txt',mimeType:'text/plain',buffer:Buffer.from('Rejected fixture')});
+ assert.equal(await importer.getByRole('button',{name:'Import 1 document',exact:true}).isDisabled(),true);
+ await importer.getByRole('button',{name:'Cancel',exact:true}).click();
+ await importer.waitFor({state:'hidden'});
+ await page.getByRole('button',{name:'Import Markdown',exact:true}).click();
+ await importer.getByLabel('Import destination notebook').selectOption(String(secondNotebook.id));
+ const importedSource='# Imported document\n\n| Part | Qty |\n| --- | --- |\n| Relay | 3 |\n';
+ await importer.getByLabel('Markdown files').setInputFiles([
+   {name:'Browser import A.md',mimeType:'text/markdown',buffer:Buffer.from(importedSource)},
+   {name:'Browser import B.markdown',mimeType:'text/markdown',buffer:Buffer.from('# Another imported fixture\n')}
+ ]);
+ await importer.getByRole('button',{name:'Import 2 documents',exact:true}).click();
+ await importer.waitFor({state:'hidden'});
+ await page.getByRole('status').getByText('Imported 2 documents into Fixture second notebook',{exact:true}).waitFor();
+ assert.equal(await page.getByRole('textbox',{name:'Markdown source'}).inputValue(),sourceBeforeImport+'\nUnsaved fixture edit');
+ await page.getByRole('textbox',{name:'Markdown source'}).fill(sourceBeforeImport);
+ await page.getByRole('button',{name:'Browser import A',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('input[aria-label="Document title"]')?.value==='Browser import A');
+ assert.equal(await page.getByRole('textbox',{name:'Document title'}).inputValue(),'Browser import A');
+ assert.equal(await page.getByRole('textbox',{name:'Markdown source'}).inputValue(),importedSource);
+ await page.getByRole('region',{name:'Document preview'}).locator('table').waitFor();
+ await page.getByRole('button',{name:'Browser import B',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Browser smoke',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('input[aria-label="Document title"]')?.value==='Browser smoke');
+
  if(process.env.NOTES_TEST_SCREENSHOT)await page.screenshot({path:process.env.NOTES_TEST_SCREENSHOT,fullPage:true});
  await page.getByRole('link',{name:'Notes v2'}).click();
  await page.locator('#appShell').waitFor();
@@ -111,5 +141,5 @@ try {
  await page.getByRole('textbox',{name:'Document title'}).waitFor();
  assert.equal(await page.getByRole('textbox',{name:'Document title'}).inputValue(),'Browser smoke');
  assert.deepEqual(errors,[]);
- console.log('PASS browser notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, create/save/reopen, Markdown render, v2 fallback');
+ console.log('PASS browser notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
 } finally {await browser.close()}

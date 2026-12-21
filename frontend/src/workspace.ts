@@ -84,3 +84,16 @@ export async function fetchNavigation(signal?:AbortSignal):Promise<NavigationNot
     after=page.next_after;
   }
 }
+
+export const markdownImportLimits={files:25,fileBytes:2*1024*1024,batchBytes:10*1024*1024};
+export function validateMarkdownSelection(files:readonly {name:string;size:number}[]):string|null{
+  if(!files.length||files.length>markdownImportLimits.files)return 'Select 1–25 Markdown files.';
+  let total=0;
+  for(const file of files){
+    if(!/\.(md|markdown)$/i.test(file.name))return 'Only .md or .markdown files are accepted.';
+    if(file.size>markdownImportLimits.fileBytes)return 'Each Markdown file must be 2 MiB or smaller.';
+    total+=file.size;
+  }
+  return total>markdownImportLimits.batchBytes?'Combined import must be 10 MiB or smaller.':null;
+}
+export type MarkdownImportResult={imported:{id:number;title:string;notebook_id:number}[];notebook:Notebook};

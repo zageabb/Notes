@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from flask import Blueprint, abort, current_app, jsonify, render_template, request, send_file, send_from_directory
+from sqlalchemy.exc import SQLAlchemyError
 
 from .models import Attachment, Note, NoteRevision, Notebook, Tag, db
 from .services import (
@@ -133,6 +134,69 @@ def create_note():
     db.session.add(note)
     db.session.commit()
     return jsonify(note_to_dict(note)), 201
+
+
+MAX_MARKDOWN_IMPORT_FILES = 25
+MAX_MARKDOWN_IMPORT_FILE_BYTES = 2 * 1024 * 1024
+MAX_MARKDOWN_IMPORT_BATCH_BYTES = 10 * 1024 * 1024
+
+
+@bp.post("/api/v3/import/markdown")
+def import_markdown_v3():
+    """Create editable documents from UTF-8 Markdown, atomically and without overwrites."""
+    files = request.files.getlist("files")
+    if not files or len(files) > MAX_MARKDOWN_IMPORT_FILES:
+        return jsonify({"error": "Select 1–25 Markdown files."}), 400
+
+    raw_notebook = request.form.get("notebook_id", "")
+    if raw_notebook:
+        if not raw_notebook.isascii() or not raw_notebook.isdecimal() or len(raw_notebook) > 19:
+            return jsonify({"error": "Invalid destination notebook."}), 400
+        notebook_id = int(raw_notebook)
+        if notebook_id > 2**63 - 1:
+            return jsonify({"error": "Invalid destination notebook."}), 400
+        notebook = db.session.get(Notebook, notebook_id)
+    else:
+        notebook = Notebook.query.filter(db.func.lower(Notebook.name) == "inbox").first()
+    if notebook is None:
+        return jsonify({"error": "Destination notebook is unavailable. Select an existing notebook."}), 400
+
+    # Validate every file before making any database changes. Names are
+    # labels only: no filesystem writes, path resolution or archive extraction.
+    pending = []
+    total_bytes = 0
+    for number, upload in enumerate(files, start=1):
+        filename = (upload.filename or "").replace(chr(92), "/").rsplit("/", 1)[-1]
+        extension = Path(filename).suffix.lower()
+        if extension not in {".md", ".markdown"}:
+            return jsonify({"error": f"File {number}: only .md or .markdown files are accepted."}), 400
+        data = upload.stream.read(MAX_MARKDOWN_IMPORT_FILE_BYTES + 1)
+        if len(data) > MAX_MARKDOWN_IMPORT_FILE_BYTES:
+            return jsonify({"error": f"File {number}: exceeds the 2 MiB limit."}), 413
+        total_bytes += len(data)
+        if total_bytes > MAX_MARKDOWN_IMPORT_BATCH_BYTES:
+            return jsonify({"error": "Combined import exceeds the 10 MiB limit."}), 413
+        try:
+            content = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            return jsonify({"error": f"File {number}: save it as UTF-8 Markdown before importing."}), 400
+        if chr(0) in content:
+            return jsonify({"error": f"File {number}: binary data is not Markdown."}), 400
+        title = "".join(c if c.isprintable() else " " for c in filename[:-len(extension)]).strip()[:200] or "Untitled"
+        pending.append((title, content))
+
+    # Existing titles are not matched or updated; each upload creates a new note.
+    try:
+        imported = [Note(title=title, content=content, notebook_id=notebook.id) for title, content in pending]
+        db.session.add_all(imported)
+        db.session.flush()
+        result = [{"id": note.id, "title": note.title, "notebook_id": note.notebook_id} for note in imported]
+        destination = {"id": notebook.id, "name": notebook.name}
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        return jsonify({"error": "Import could not be saved. No files were imported."}), 500
+    return jsonify({"imported": result, "notebook": destination}), 201
 
 
 @bp.patch("/api/notes/<int:note_id>")

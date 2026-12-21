@@ -1,6 +1,6 @@
 import React, {useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {api, buildTable,draftFor,proposalMatches,sameDraft,url,clamp,normaliseLayout,defaultLayout,groupedNotes,syncedScroll,fetchNavigation,type LayoutPreferences,type NavigationNote,type Note,type Summary,type Notebook,type Draft,type Proposal} from './workspace';
+import {api, buildTable,draftFor,proposalMatches,sameDraft,url,clamp,normaliseLayout,defaultLayout,groupedNotes,syncedScroll,fetchNavigation,validateMarkdownSelection,type MarkdownImportResult,type LayoutPreferences,type NavigationNote,type Note,type Summary,type Notebook,type Draft,type Proposal} from './workspace';
 import './style.css';
 import 'highlight.js/styles/github.css';
 
@@ -88,6 +88,46 @@ function ResizeGrip({label,value,min,max,step=12,orientation='vertical',scale=1,
     onKeyDown={e=>{const forward=orientation==='vertical'?'ArrowRight':'ArrowDown',back=orientation==='vertical'?'ArrowLeft':'ArrowUp';if(e.key===forward||e.key===back){e.preventDefault();set(value+(e.key===forward?1:-1)*Math.sign(scale)*step)}else if(e.key==='Home'||e.key==='End'){e.preventDefault();set(e.key==='Home'?min:max)}}}
   />;
 }
+function MarkdownImportDialog({notebooks,initialNotebook,onClose,onImported}:{notebooks:Notebook[];initialNotebook:number|null;onClose:()=>void;onImported:(result:MarkdownImportResult)=>void}){
+  const dialog=useRef<HTMLDialogElement>(null),submitting=useRef(false);
+  const [files,setFiles]=useState<File[]>([]),[destination,setDestination]=useState(initialNotebook!==null&&notebooks.some(n=>n.id===initialNotebook)?String(initialNotebook):'');
+  const [busy,setBusy]=useState(false),[error,setError]=useState('');
+  const validation=files.length?validateMarkdownSelection(files):null;
+  const total=files.reduce((sum,f)=>sum+f.size,0);
+  useEffect(()=>{
+    const el=dialog.current;if(!el)return;
+    el.showModal();
+    return()=>{if(el.open)el.close()};
+  },[]);
+  const close=()=>{if(!submitting.current)onClose()};
+  async function submit(e:React.FormEvent){
+    e.preventDefault();
+    if(submitting.current||validateMarkdownSelection(files))return;
+    submitting.current=true;setBusy(true);setError('');
+    try{
+      const form=new FormData();
+      form.set('notebook_id',destination);
+      files.forEach(f=>form.append('files',f,f.name));
+      const result=await api<MarkdownImportResult>('api/v3/import/markdown',{method:'POST',body:form});
+      onImported(result);
+    }catch(e){
+      setError((e instanceof Error?e.message:String(e))+' If the connection was interrupted, check the notebook before retrying.');
+    }finally{submitting.current=false;setBusy(false)}
+  }
+  return <dialog className="import-dialog" ref={dialog} aria-labelledby="import-heading" onCancel={e=>{e.preventDefault();close()}}>
+    <form onSubmit={submit}>
+      <div className="sidebar-head"><h2 id="import-heading">Import Markdown documents</h2><button type="button" disabled={busy} onClick={close} aria-label="Close Markdown import">×</button></div>
+      <p>Files become editable documents. Existing documents are never overwritten.</p>
+      <label>Destination notebook<select aria-label="Import destination notebook" value={destination} disabled={busy} onChange={e=>setDestination(e.target.value)}><option value="">Inbox (default)</option>{notebooks.map(n=><option key={n.id} value={n.id}>{n.name}</option>)}</select></label>
+      <label className="import-picker">Markdown files<input aria-label="Markdown files" type="file" multiple accept=".md,.markdown" disabled={busy} onChange={e=>{setFiles(Array.from(e.target.files||[]));setError('')}}/></label>
+      <small>UTF-8 · Up to 25 files · 2 MiB each · 10 MiB total</small>
+      {!!files.length&&<><p className="import-summary">{files.length} selected · {Math.ceil(total/1024)} KiB</p><ul className="import-file-list">{files.map((f,i)=><li key={i}><span>{f.name}</span><small>{Math.ceil(f.size/1024)} KiB</small></li>)}</ul></>}
+      {(validation||error)&&<p role="alert" className="notice">{validation||error}</p>}
+      <p className="import-hint">Titles come from filenames. Markdown, including links and front matter, remains in the document source. Referenced assets are not imported.</p>
+      <div className="actions"><button className="primary" type="submit" disabled={busy||!files.length||!!validation}>{busy?'Importing…':files.length?'Import '+files.length+' document'+(files.length===1?'':'s'):'Import documents'}</button><button type="button" disabled={busy} onClick={close}>Cancel</button></div>
+    </form>
+  </dialog>;
+}
 function Workspace(){
   const [notes,setNotes]=useState<Summary[]>([]),[notebooks,setNotebooks]=useState<Notebook[]>([]),[note,setNote]=useState<Note|null>(null);
   const [draft,setDraft]=useState<Draft>(empty),[query,setQuery]=useState(''),[view,setView]=useState('all'),[folder,setFolder]=useState<number|null>(null);
@@ -95,6 +135,7 @@ function Workspace(){
   const {mode,dark}=layout;
   const patchLayout=(patch:Partial<LayoutPreferences>)=>setLayout(l=>({...l,...patch}));
   const setMode=(m:LayoutPreferences['mode'])=>patchLayout({mode:m});
+  const [importOpen,setImportOpen]=useState(false);
   const [ribbon,setRibbon]=useState('Home'),[mobilePanel,setMobilePanel]=useState<'navigation'|'assistant'|null>(null);
   const mobile=useMedia('(max-width: 760px)'),stacked=useMedia('(max-width: 1100px)');
   const left=mobile?mobilePanel==='navigation':layout.left,right=mobile?mobilePanel==='assistant':layout.right;
@@ -198,15 +239,20 @@ function Workspace(){
     setForceRevision(true);setProposal(null);setStatus('Proposal applied to draft. Save to commit the revision.');
   }
   async function attach(file:File){if(!note||busy||dirty){setStatus('Save the document before attaching a file.');return}setBusy(true);const form=new FormData();form.append('file',file);try{await api('api/notes/'+note.id+'/attachments',{method:'POST',body:form});populate(await api('api/notes/'+note.id));await refresh()}catch(e){error(e)}finally{setBusy(false)}}
+  function imported(result:MarkdownImportResult){
+    setImportOpen(false);setFolder(result.notebook.id);setView('all');setQuery('');
+    setLayout(l=>({...l,expanded:[...new Set([...l.expanded,result.notebook.id])]}));
+    setLeft(true);refresh();setStatus('Imported '+result.imported.length+' document'+(result.imported.length===1?'':'s')+' into '+result.notebook.name);
+  }
   const toggle=(v:string)=>{setView(v);setFolder(null);setQuery('')};
   const selectNotebook=(id:number)=>{setFolder(id);setView('all');setQuery('');setLayout(l=>({...l,expanded:l.expanded.includes(id)?l.expanded.filter(x=>x!==id):[...l.expanded,id]}))};
   const docButton=(n:NavigationNote,showNotebook=false)=><button key={n.id} disabled={busy} onClick={()=>open(n.id)} className={'tree-document '+(note?.id===n.id?'selected':'')} aria-current={note?.id===n.id?'page':undefined}><span aria-hidden="true" className="document-icon"/> <span className="tree-title">{n.title||'Untitled'}{showNotebook&&<small>{notebooks.find(b=>b.id===n.notebook_id)?.name||'Unassigned'}</small>}</span></button>;
   const layoutStyle={'--navigation-width':layout.navigationWidth+'px','--assistant-width':layout.assistantWidth+'px','--split-first':layout.split+'fr','--split-second':(100-layout.split)+'fr'} as React.CSSProperties;
   return <div className="workspace" style={layoutStyle}>
-    <header className="top"><div className="brand"><span className="logo">N</span><strong>Notes</strong><small>3.0 · Phase 1.1</small></div><input className="search" aria-label="Search workspace" placeholder="Search workspace…" value={query} onChange={e=>setQuery(e.target.value)}/><div className="topActions"><button onClick={()=>setLeft(!left)} aria-label="Toggle navigation" aria-expanded={left}>Navigation</button><button onClick={()=>setRight(!right)} aria-label="Toggle assistant" aria-expanded={right}>Assistant</button><button onClick={()=>patchLayout({dark:!dark})}>{dark?'Light':'Dark'}</button><a href={url('')} className="button" onClick={e=>{if(!allowLeave())e.preventDefault()}}>Notes v2</a></div></header>
+    <header className="top"><div className="brand"><span className="logo">N</span><strong>Notes</strong><small>3.0 · Phase 1.2</small></div><input className="search" aria-label="Search workspace" placeholder="Search workspace…" value={query} onChange={e=>setQuery(e.target.value)}/><div className="topActions"><button onClick={()=>setLeft(!left)} aria-label="Toggle navigation" aria-expanded={left}>Navigation</button><button onClick={()=>setRight(!right)} aria-label="Toggle assistant" aria-expanded={right}>Assistant</button><button onClick={()=>patchLayout({dark:!dark})}>{dark?'Light':'Dark'}</button><a href={url('')} className="button" onClick={e=>{if(!allowLeave())e.preventDefault()}}>Notes v2</a></div></header>
     <nav className="tabs" aria-label="Editor tools">{['Home','Insert','Review','Export'].map(x=><button className={ribbon===x?'active':''} onClick={()=>setRibbon(x)} key={x}>{x}</button>)}</nav>
     <div className="ribbon">
-      {ribbon==='Home'&&<><button onClick={create} disabled={busy} className="primary">+ New document</button><button onClick={save} disabled={!dirty||busy||!!note?.deleted}>Save</button><button onClick={()=>insert('**','**')} disabled={!editable}>Bold</button><button onClick={()=>insert('*','*')} disabled={!editable}>Italic</button><button onClick={()=>insert('\n## ')} disabled={!editable}>Heading</button><button onClick={()=>insert('\n- ')} disabled={!editable}>List</button></>}
+      {ribbon==='Home'&&<><button onClick={create} disabled={busy} className="primary">+ New document</button><button onClick={()=>setImportOpen(true)} disabled={busy}>Import Markdown</button><button onClick={save} disabled={!dirty||busy||!!note?.deleted}>Save</button><button onClick={()=>insert('**','**')} disabled={!editable}>Bold</button><button onClick={()=>insert('*','*')} disabled={!editable}>Italic</button><button onClick={()=>insert('\n## ')} disabled={!editable}>Heading</button><button onClick={()=>insert('\n- ')} disabled={!editable}>List</button></>}
       {ribbon==='Insert'&&<><button disabled={!editable} onClick={()=>setTableOpen(true)}>Table</button><button disabled={!editable} onClick={()=>insert('\n```python\n# Code\n```\n')}>Code block</button><button disabled={!editable} onClick={()=>insert('\n```mermaid\nflowchart LR\n A[Start] --> B[Finish]\n```\n')}>Mermaid</button><label className={'button '+(!editable?'disabled':'')}>Attach file<input type="file" disabled={!editable} hidden onChange={e=>{const f=e.target.files?.[0];if(f)void attach(f);e.target.value=''}}/></label></>}
       {ribbon==='Review'&&<><button onClick={()=>setRight(true)}>AI review</button><span>STE checks and shared review will be added in later phases.</span></>}
       {ribbon==='Export'&&<><a className={'button '+(!note||dirty?'disabled':'')} href={note&&!dirty?url('export/note/'+note.id+'.md'):undefined}>Export Markdown</a><a className="button" href={url('export/backup.zip')}>Backup ZIP</a><span>Word/PDF export is planned.</span></>}
@@ -238,6 +284,7 @@ function Workspace(){
     </div>
     <footer role="status"><span>{status}</span><span>{note?draft.content.trim().split(/\s+/).filter(Boolean).length+' words · '+(dirty?'Unsaved changes':'Saved'):'No document selected'} · Single-user preview</span></footer>
     {tableOpen&&<div className="modal"><section role="dialog" aria-modal="true" aria-label="Insert table"><h2>Insert Markdown table</h2><label>Data rows<input type="number" min="1" max="50" value={rows} onChange={e=>setRows(Number(e.target.value))}/></label><label>Columns<input type="number" min="1" max="20" value={columns} onChange={e=>setColumns(Number(e.target.value))}/></label><div className="actions"><button className="primary" onClick={()=>{try{insert('\n'+buildTable(rows,columns)+'\n');setTableOpen(false)}catch(e){error(e)}}}>Insert</button><button onClick={()=>setTableOpen(false)}>Cancel</button></div></section></div>}
+    {importOpen&&<MarkdownImportDialog notebooks={notebooks} initialNotebook={folder} onClose={()=>setImportOpen(false)} onImported={imported}/>}
   </div>
 }
 createRoot(document.getElementById('notes-workspace')!).render(<Workspace/>);

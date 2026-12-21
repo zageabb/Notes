@@ -90,3 +90,20 @@ html,body,#notes-workspace{height:100%;width:100%;overflow:hidden}
   .workspace footer span:last-child{white-space:nowrap;max-width:56%;overflow:hidden;text-overflow:ellipsis}
 }
 @media(max-height:570px){.top{padding-block:4px}.tabs button{padding-block:5px}.ribbon{padding-block:4px}.title{font-size:18px;padding:4px 0}.metadata{margin-bottom:4px}.document{padding:6px}.assistant form textarea{min-height:45px}}
+
+/* Phase 1.2: native modal keeps the underlying editor inert during import. */
+.import-dialog{width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);padding:20px;box-shadow:0 16px 48px #0004}
+.import-dialog::backdrop{background:#0006}
+.import-dialog form{display:flex;flex-direction:column;gap:12px;min-width:0}
+.import-dialog h2{font-size:17px;color:var(--text);margin:0}
+.import-dialog p{margin:0;font-size:13px;overflow-wrap:anywhere}
+.import-dialog label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;min-width:0}
+.import-dialog select,.import-dialog input{width:100%}
+.import-dialog small,.import-dialog .import-hint{color:var(--muted);font-size:12px}
+.import-summary{font-weight:600}
+.import-file-list{max-height:180px;overflow:auto;margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:5px}
+.import-file-list li{display:flex;justify-content:space-between;gap:8px;padding:7px 9px;border-bottom:1px solid var(--line);font-size:13px}
+.import-file-list li:last-child{border-bottom:0}
+.import-file-list li span{min-width:0;overflow-wrap:anywhere}
+.import-file-list li small{white-space:nowrap;flex:none}
+.import-dialog .actions{justify-content:flex-end}
