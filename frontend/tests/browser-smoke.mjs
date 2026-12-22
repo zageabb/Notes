@@ -505,5 +505,37 @@ try {
  await page.getByRole('textbox',{name:'Document title'}).waitFor();
  assert.equal(await page.getByRole('textbox',{name:'Document title'}).inputValue(),'Browser smoke');
  assert.deepEqual(errors,[]);
- console.log('PASS browser generated file review/download and mocked approval/undo/cleanup; Python Script Studio, atomic AI operation plan, STE vocabulary and writing-rule review, approved rewrite proposal, dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
+ // Isolated second browser context: real save-as-new and opt-in tab reload recovery.
+ const recoveryPage=await browser.newPage({viewport:{width:1440,height:900}});
+ const recoveryErrors=[];recoveryPage.on('pageerror',e=>recoveryErrors.push(e.message));
+ const sourceNote=await (await recoveryPage.request.post(origin+'/api/notes',{data:{title:'Recovery source',content:'# Original recovery text',notebook_id:inbox.id,tags:['recovery fixture']}})).json();
+ await recoveryPage.goto(origin+'/v3');
+ await recoveryPage.getByRole('button',{name:/^Inbox/}).click();
+ await recoveryPage.getByRole('button',{name:'Recovery source',exact:true}).click();
+ await recoveryPage.getByRole('button',{name:'compare',exact:true}).click();
+ const recoveryComparison=recoveryPage.getByRole('region',{name:'Document comparison'});
+ await recoveryComparison.getByRole('region',{name:'Proposed draft',exact:true}).getByRole('button',{name:'source',exact:true}).click();
+ await recoveryComparison.getByRole('textbox',{name:'Proposed draft Markdown'}).fill('# Recovered proposed text');
+ const checkpoint=()=>recoveryPage.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith('notes-v3-comparison:')).map(k=>sessionStorage.getItem(k)));
+ assert.deepEqual(await checkpoint(),[]);
+ await recoveryComparison.getByLabel(/Keep a recovery copy/).check();
+ await recoveryPage.waitForFunction(()=>Object.keys(sessionStorage).some(k=>k.startsWith('notes-v3-comparison:')&&sessionStorage.getItem(k).includes('Recovered proposed text')));
+ assert.ok(!(await checkpoint())[0].includes('Original recovery text'));
+ await recoveryPage.reload();
+ await recoveryComparison.waitFor();
+ await recoveryComparison.getByRole('region',{name:'Proposed draft',exact:true}).getByRole('button',{name:'source',exact:true}).click();
+ assert.equal(await recoveryComparison.getByRole('textbox',{name:'Proposed draft Markdown'}).inputValue(),'# Recovered proposed text');
+ // The new document is a distinct record, and the original remains exactly the same.
+ recoveryPage.once('dialog',dialog=>dialog.accept('Recovery copy'));
+ await recoveryComparison.getByRole('button',{name:'Save as new',exact:true}).click();
+ await recoveryPage.waitForFunction(()=>document.querySelector('[aria-label="Document title"]')?.value==='Recovery copy');
+ assert.deepEqual(await checkpoint(),[]);
+ assert.deepEqual(await (await recoveryPage.request.get(origin+'/api/notes/'+sourceNote.id)).json(),sourceNote);
+ const copyResults=await (await recoveryPage.request.get(origin+'/api/search?q=Recovery%20copy')).json();
+ const copied=copyResults.find(n=>n.title==='Recovery copy');assert.ok(copied&&copied.id!==sourceNote.id);
+ const copyNote=await (await recoveryPage.request.get(origin+'/api/notes/'+copied.id)).json();
+ assert.equal(copyNote.content,'# Recovered proposed text');assert.deepEqual(copyNote.tags,sourceNote.tags);
+ assert.deepEqual(recoveryErrors,[]);
+ await recoveryPage.close();
+ console.log('PASS browser comparison reload recovery, save as new, generated file review/download and mocked approval/undo/cleanup; Python Script Studio, atomic AI operation plan, STE vocabulary and writing-rule review, approved rewrite proposal, dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
 } finally {await browser.close()}
