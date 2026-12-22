@@ -9,7 +9,7 @@ export type Notebook = { id: number; name: string };
 export type Draft = {title: string; content: string; tags: string; notebook_id: number | null; section_id: number | null};
 export type SteProfile = 'procedural'|'descriptive';
 export type SteComparison = {profile:SteProfile;reference:{issue:string;version:number;digest:string}|null;before:{vocabulary:Record<string,number>;writing:Record<string,number>;words:number;source_digest:string};after:{vocabulary:Record<string,number>;writing:Record<string,number>;words:number;source_digest:string};warnings:string[];compliance_verified:false};
-export type Proposal = {noteId: number; baseVersion: string; base: Draft; kind: string; value: string | string[]; steComparison?:SteComparison;incomplete?:boolean};
+export type Proposal = {noteId: number; baseVersion: string; base: Draft; kind: string; value: string | string[]; steComparison?:SteComparison;incomplete?:boolean;historyRevision?:number};
 
 export function draftFor(note: Note): Draft {
   return {title: note.title, content: note.content, tags: note.tags.join(', '), notebook_id: note.notebook_id, section_id: note.section_id??null};
@@ -23,11 +23,11 @@ export function proposalMatches(proposal: Proposal, note: Note, draft: Draft): b
 // One opt-in, tab-local checkpoint. Never store the original body or STE evidence.
 export const comparisonRecoveryLimit=200000;
 export const comparisonRecoveryAge=24*60*60*1000;
-type RecoveryRecord={format:1;identity:string;noteId:number;baseVersion:string;value:string;savedAt:number;incomplete?:boolean};
+type RecoveryRecord={format:1;identity:string;noteId:number;baseVersion:string;value:string;savedAt:number;incomplete?:boolean;historyRevision?:number};
 export function comparisonCheckpoint(proposal:Proposal,note:Note,draft:Draft,identity:string,now:number):RecoveryRecord|null{
   if(!identity||note.deleted||!proposalMatches(proposal,note,draft)||proposal.kind!=='content'||proposal.steComparison||
     typeof proposal.value!=='string'||(proposal.incomplete&&!proposal.value.trim())||proposal.value===draft.content||proposal.value.length>comparisonRecoveryLimit)return null;
-  return {format:1,identity,noteId:note.id,baseVersion:note.updated_at,value:proposal.value,savedAt:now,...(proposal.incomplete?{incomplete:true}:{})};
+  return {format:1,identity,noteId:note.id,baseVersion:note.updated_at,value:proposal.value,savedAt:now,...(proposal.incomplete?{incomplete:true}:{}),...(proposal.historyRevision?{historyRevision:proposal.historyRevision}:{})};
 }
 export function restoreComparison(raw:string|null,note:Note,identity:string,now:number):Proposal|null{
   if(!raw||raw.length>comparisonRecoveryLimit*6+2000||!identity||note.deleted)return null;
@@ -35,8 +35,8 @@ export function restoreComparison(raw:string|null,note:Note,identity:string,now:
     const r=JSON.parse(raw) as Partial<RecoveryRecord>;
     if(!r||r.format!==1||r.identity!==identity||r.noteId!==note.id||r.baseVersion!==note.updated_at||
       typeof r.savedAt!=='number'||!Number.isFinite(r.savedAt)||r.savedAt>now||now-r.savedAt>comparisonRecoveryAge||
-      (r.incomplete!==undefined&&typeof r.incomplete!=='boolean')||typeof r.value!=='string'||r.value.length>comparisonRecoveryLimit||r.value===note.content)return null;
-    return {noteId:note.id,baseVersion:note.updated_at,base:draftFor(note),kind:'content',value:r.value,...(r.incomplete?{incomplete:true}:{})};
+      (r.incomplete!==undefined&&typeof r.incomplete!=='boolean')||(r.historyRevision!==undefined&&(!Number.isSafeInteger(r.historyRevision)||r.historyRevision<1))||typeof r.value!=='string'||r.value.length>comparisonRecoveryLimit||r.value===note.content)return null;
+    return {noteId:note.id,baseVersion:note.updated_at,base:draftFor(note),kind:'content',value:r.value,...(r.incomplete?{incomplete:true}:{}),...(r.historyRevision?{historyRevision:r.historyRevision}:{})};
   }catch{return null}
 }
 export function buildTable(rows: number, columns: number): string {

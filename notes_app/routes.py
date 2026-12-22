@@ -607,6 +607,57 @@ def versions(note_id: int):
     ])
 
 
+def _history_base(note_id):
+    note = _note_or_404(note_id)
+    version = note.updated_at.isoformat()
+    if note.deleted_at is not None or request.args.get("expected_updated_at") != version:
+        return None, (jsonify(error="Document changed or is in Trash. Reload before comparing history."), 409)
+    return note, None
+
+
+def _history_response(payload):
+    response = jsonify(payload)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@bp.get("/api/v3/notes/<int:note_id>/history")
+def historical_versions(note_id):
+    note, error = _history_base(note_id)
+    if error is not None:
+        return error
+    # Select metadata only: history can contain many large Markdown bodies.
+    rows = (
+        scoped_query(NoteRevision).filter_by(note_id=note.id)
+        .with_entities(NoteRevision.id, NoteRevision.title, NoteRevision.created_at)
+        .order_by(NoteRevision.created_at.desc(), NoteRevision.id.desc())
+        .limit(100).all()
+    )
+    return _history_response({
+        "note_id": note.id, "base_version": note.updated_at.isoformat(),
+        "revisions": [{"id": r.id, "title": r.title, "created_at": r.created_at.isoformat()} for r in rows],
+    })
+
+
+@bp.get("/api/v3/notes/<int:note_id>/history/<int:revision_id>")
+def historical_version(note_id, revision_id):
+    note, error = _history_base(note_id)
+    if error is not None:
+        return error
+    revision = scoped_query(NoteRevision).filter_by(id=revision_id, note_id=note.id).first()
+    if revision is None:
+        abort(404)
+    content = revision.content or ""
+    # Match the comparison copy/recovery bound, including UTF-16 browser length.
+    if len(content.encode("utf-16-le")) // 2 > 200000 or len((note.content or "").encode("utf-16-le")) // 2 > 200000:
+        return jsonify(error="Historical comparison supports bodies up to 200000 characters. No text was truncated."), 413
+    return _history_response({
+        "note_id": note.id, "base_version": note.updated_at.isoformat(),
+        "revision": {"id": revision.id, "title": revision.title,
+                     "created_at": revision.created_at.isoformat(), "content": content},
+    })
+
+
 @bp.post("/api/notes/<int:note_id>/versions/<int:revision_id>/restore")
 def restore_version(note_id: int, revision_id: int):
     begin_structure_write()

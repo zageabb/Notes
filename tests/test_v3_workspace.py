@@ -208,3 +208,51 @@ def test_rewrite_stream_stale_guard_context_and_no_mutation(tmp_path, monkeypatc
     assert calls[0][1]['json']['stream'] is True and calls[0][1]['stream'] is True
     assert 'Original' in calls[0][1]['json']['prompt'] and 'Comparison body' in calls[0][1]['json']['prompt']
     assert client.get('/api/notes/'+str(note['id'])).json['content']=='Original'
+
+
+def test_historical_comparison_metadata_scoped_detail_and_recovery_snapshot(tmp_path):
+    app=create_app({"TESTING":True,"SQLALCHEMY_DATABASE_URI":f"sqlite:///{tmp_path/'notes.db'}","UPLOAD_FOLDER":str(tmp_path/'uploads')})
+    client=app.test_client()
+    original=client.post('/api/notes',json={'title':'Historical title','content':'Old body','tags':['old']}).json
+    path='/api/notes/'+str(original['id'])
+    current=client.patch(path,json={'title':'Current title','content':'New body','tags':['current'],'force_revision':True,'expected_updated_at':original['updated_at']}).json
+    root='/api/v3/notes/'+str(original['id'])+'/history'
+    query={'expected_updated_at':current['updated_at']}
+    listing=client.get(root,query_string=query)
+    assert listing.status_code==200 and listing.headers['Cache-Control']=='no-store'
+    assert listing.json['note_id']==original['id'] and listing.json['base_version']==current['updated_at']
+    rows=listing.json['revisions']
+    assert len(rows)==1 and rows[0]['title']=='Historical title' and 'content' not in rows[0]
+    revision_id=rows[0]['id']
+    detail=client.get(root+'/'+str(revision_id),query_string=query)
+    assert detail.status_code==200 and detail.headers['Cache-Control']=='no-store'
+    assert detail.json['revision']['content']=='Old body'
+    assert detail.json['base_version']==current['updated_at']
+    assert client.get(root,query_string={'expected_updated_at':'stale'}).status_code==409
+    assert client.get(root+'/'+str(revision_id),query_string={'expected_updated_at':'stale'}).status_code==409
+    other=client.post('/api/notes',json={'title':'Other','content':'Unrelated'}).json
+    assert client.get('/api/v3/notes/'+str(other['id'])+'/history/'+str(revision_id),query_string={'expected_updated_at':other['updated_at']}).status_code==404
+    assert client.get(root+'/'+str(revision_id+10000),query_string=query).status_code==404
+    assert client.get(path).json==current
+    recovered=client.patch(path,json={'content':detail.json['revision']['content'],'expected_updated_at':current['updated_at'],'force_revision':True})
+    assert recovered.status_code==200
+    assert recovered.json['content']=='Old body' and recovered.json['title']=='Current title' and recovered.json['tags']==['current']
+    assert any(v['content']=='New body' for v in client.get(path+'/versions').json)
+    assert client.get(root,query_string=query).status_code==409
+    assert client.post(path+'/trash').status_code==200
+    trashed=client.get(path).json
+    assert client.get(root,query_string={'expected_updated_at':trashed['updated_at']}).status_code==409
+
+
+def test_historical_comparison_rejects_oversize_without_truncation(tmp_path):
+    app=create_app({"TESTING":True,"SQLALCHEMY_DATABASE_URI":f"sqlite:///{tmp_path/'notes.db'}","UPLOAD_FOLDER":str(tmp_path/'uploads')})
+    client=app.test_client()
+    original=client.post('/api/notes',json={'title':'Large','content':'x'*200001}).json
+    path='/api/notes/'+str(original['id'])
+    current=client.patch(path,json={'content':'Short','force_revision':True,'expected_updated_at':original['updated_at']}).json
+    root='/api/v3/notes/'+str(original['id'])+'/history'
+    query={'expected_updated_at':current['updated_at']}
+    revision_id=client.get(root,query_string=query).json['revisions'][0]['id']
+    assert client.get(root+'/'+str(revision_id),query_string=query).status_code==413
+    assert client.get(path).json['content']=='Short'
+    assert client.get(path+'/versions').json[0]['content']=='x'*200001
