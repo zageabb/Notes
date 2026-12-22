@@ -587,7 +587,7 @@ Priority: High
 Owner/Agent: ChatGPT
 Branch: notes-v3-phase6b-ste-review
 Depends on: DEV-020 merged.
-Integration status: local implementation validated; ForgeBridge exact-head CI pending.
+Integration status: PR #27 merged at 405f122d18958c9cf8eb3cd7e2438e6c71eeb3ea after ForgeBridge exact-head success.
 
 Requirement: distinguish deterministic measurable review aids from unresolved language judgments, add procedural/descriptive writing profiles, and give the AI assistant a review-first rewrite operation without changing storage, dependencies, owner security, v2 fallback or deployment.
 
@@ -596,5 +596,23 @@ Implementation: optional profile on existing scoped STE check API; legacy lexica
 Evidence:
 - Files: notes_app/ste_rules.py, ste.py, routes.py, services.py, knowledge.py; frontend/src/SteDialog.tsx, main.tsx, workspace.ts, style.css, frontend/tests/browser-smoke.mjs; tests/test_ste_rules.py; docs/ste-reference.md.
 - Local: 81 backend passed, 3 optional live PostgreSQL skipped; profile limits, source positions, syntax exclusions, sense and language candidates, legacy endpoint, invalid profiles, scope, stale/consent checks, model input isolation and nonmutation, numeric and protected syntax warnings, long-input refusal. 16 frontend tests, TypeScript/Vite production build, 65 UDA assets verified. Isolated Chromium smoke passed writing and lexical review, synthetic AI proposal, consent, disabled apply until acknowledgement, draft application and existing v2/export/navigation regression.
-- [ ] ForgeBridge exact-head CI and merge.
+- [x] ForgeBridge exact-head CI passed at 37258aad61ffbf473c9c848c7d3bc0785d82680d; PR #27 merged.
 - [ ] Independent real-model, authorized reference and technical-author acceptance. Full normative word-count, writing-rule coverage, contextual POS/semantic judgment and mixed-profile block review remain future work.
+
+### DEV-022 — Notes 3 Phase 7A: approval-bound multi-document AI operation plans
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase7a-ai-operations
+Depends on: DEV-021 merged.
+Integration status: local implementation validated; ForgeBridge exact-head CI pending.
+
+Requirement: give the assistant a real multi-document creation/rewrite/rename/move workflow while preserving the user's sole authority over applying changes. Retain scoped ownership, revision recovery, atomicity and Notes v2 fallback. Do not enable arbitrary model database/file access or multiuser admission.
+
+Implementation: private additive notes_ai_operation_plan table with random ID, scope, canonical payload digest, pending/applied/discarded/expired state, expiration, result receipt and timestamps. Explicit consent before sending selected source body/location data and instruction (no other docs or attachments). Strict JSON allowlist (create/update, unique selected source IDs, optional title/body and move only to preselected existing destination); up to 8 sources, 12 operations, 24k chars/body, 80k total, 4k instruction. No silently truncated inputs. Reads validated under structure lock; release before AI call, reacquire to verify source snapshots and ancestor path after generation. Plan expires after 20 minutes, 20 pending max; review exact server-stored proposals, digest confirmed on apply, entire batch revalidated/committed under same lock, retry returns same applied receipt. Force recovery revision for every updated document; keep IDs, tags, attachments and metadata; newly created docs independent/no attachment copying. Terminal payload scrub, expired bodies hidden and cleared on discard/next successful generation. Audit receipts available through scoped history and ZIP backup; additive SQLite/PG and offline migration validation, adoption invalidates pending legacy plans. UI Review → AI document operations supports source selection/filter, existing destination, preview original/proposed Markdown, explicit approve/discard, reopen history and refresh changed active note. Owner-only endpoints in UDA mode; legacy trusted mode unchanged. No container/dependency/deployment changes. Section moves/renames, source merging/splitting/archive, whole-batch undo, attachment and dictionary operations remain separate increments.
+
+Evidence:
+- Files: notes_app/ai_operations.py, models.py, routes.py, acl.py, services.py, postgres_schema.py, migrate_postgres.py, workspaces.py; frontend/src/AiOperationsDialog.tsx, main.tsx, style.css, frontend/tests/browser-smoke.mjs; scripts/test-v3-browser.sh; tests/test_ai_operations.py, test_postgresql_live.py; docs/ai-document-operations.md.
+- Local: 87 backend passed, 3 live PG skipped; consent, allowlist, unselected/hidden scope, stale source/destination, concurrent edit during model call, rollback on database failure, recovery revision, attachment retention, retry idempotency, expiry, discard, additive upgrade, migration and backup audit. 16 frontend tests, TypeScript/Vite production build, 65 UDA assets verified. Isolated Chromium acceptance passed actual plan creation and atomic batch application against fixture DB using synthetic model response, blocked apply before acknowledgement, no pre-approval note creation, earlier STE/Markdown/export/v2 regressions.
+- [ ] ForgeBridge exact-head CI and merge.
+- [ ] Independent actual configured model, live PostgreSQL, production deployment and user acceptance. Phase 7B: recursive section operation plans and richer recovery, followed by Script Studio.

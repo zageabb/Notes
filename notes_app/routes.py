@@ -786,6 +786,65 @@ def dictionary_import():
         return _dictionary_error(exc)
 
 
+@bp.post("/api/v3/ai/plans")
+def ai_plan_create():
+    from .ai_operations import generate, OperationError
+    try:
+        if request.content_length is None or request.content_length > 128*1024:
+            raise OperationError("AI plan request is too large.",413)
+        return jsonify(generate(request.get_json(silent=True))),201
+    except OperationError as exc:
+        db.session.rollback()
+        return jsonify(error=str(exc)),exc.status
+    except Exception:
+        db.session.rollback()
+        return jsonify(error="AI plan could not be generated. No documents were changed."),502
+
+
+@bp.get("/api/v3/ai/plans")
+def ai_plan_list():
+    from .ai_operations import history
+    response=jsonify(plans=history())
+    response.headers["Cache-Control"]="private, no-store"
+    return response
+
+
+@bp.get("/api/v3/ai/plans/<plan_id>")
+def ai_plan_get(plan_id):
+    from .ai_operations import lookup,summary,OperationError
+    try:
+        response=jsonify(summary(lookup(plan_id),True))
+        response.headers["Cache-Control"]="private, no-store"
+        return response
+    except OperationError as exc:
+        return jsonify(error=str(exc)),exc.status
+
+
+@bp.post("/api/v3/ai/plans/<plan_id>/apply")
+def ai_plan_apply(plan_id):
+    from .ai_operations import approve,OperationError
+    try:
+        if request.content_length is None or request.content_length > 4096:
+            raise OperationError("Approval request is too large.",413)
+        return jsonify(approve(plan_id,request.get_json(silent=True)))
+    except OperationError as exc:
+        db.session.rollback()
+        return jsonify(error=str(exc)),exc.status
+    except SQLAlchemyError:
+        db.session.rollback()
+        return jsonify(error="Plan could not be applied. No changes were committed."),500
+
+
+@bp.post("/api/v3/ai/plans/<plan_id>/discard")
+def ai_plan_discard(plan_id):
+    from .ai_operations import discard,OperationError
+    try:
+        return jsonify(discard(plan_id))
+    except OperationError as exc:
+        db.session.rollback()
+        return jsonify(error=str(exc)),exc.status
+
+
 @bp.get("/api/ai/skills")
 def ai_skills():
     return jsonify([{"id": key, **value} for key, value in SKILLS.items()])

@@ -54,8 +54,14 @@ def test_pg_runtime_nested_moves_and_search(pg_uri, tmp_path):
         db.engine.dispose()
 
 
-def test_pg_verified_migration_and_identity_sequences(pg_uri, tmp_path):
+def test_pg_verified_migration_and_identity_sequences(pg_uri, tmp_path, monkeypatch):
     source, uploads, nid, aid = seed(tmp_path)
+    old_app=create_app({"TESTING":True,"SQLALCHEMY_DATABASE_URI":f"sqlite:///{source}","UPLOAD_FOLDER":str(uploads)})
+    old=old_app.test_client()
+    from test_ai_operations import propose,apply
+    inbox=next(n for n in old.get("/api/notebooks").json if n["name"]=="Inbox")
+    plan=propose(old,monkeypatch,[{"action":"create","title":"Migrated plan","content":"Fixture"}],[],{"notebook_id":inbox["id"],"section_id":None})[0].json
+    applied=apply(old,plan).json
     rows, hashes = read_snapshot(source, uploads)
     copy_to_postgres(rows, pg_uri)
     with pytest.raises(MigrationError, match="empty"):
@@ -63,6 +69,7 @@ def test_pg_verified_migration_and_identity_sequences(pg_uri, tmp_path):
     app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": pg_uri, "UPLOAD_FOLDER": str(uploads)})
     c = app.test_client()
     assert c.get(f"/api/notes/{nid}").json["content"] == "needle updated"
+    assert apply(c,plan).json==applied
     assert c.get(f"/attachments/{aid}").data == b"example"
     assert c.get(f"/api/notes/{nid}/versions").json[0]["content"] == "needle"
     assert c.get("/api/search?q=needle").json[0]["id"] == nid
@@ -73,7 +80,7 @@ def test_pg_verified_migration_and_identity_sequences(pg_uri, tmp_path):
         db.engine.dispose()
 
 
-def test_pg_additive_access_plan_schema_and_rehearsal(pg_uri, tmp_path):
+def test_pg_additive_access_plan_schema_and_rehearsal(pg_uri, tmp_path, monkeypatch):
     from test_workspaces import config, HEADERS, URL
     from notes_app.models import db
     settings = {**config(tmp_path), "SQLALCHEMY_DATABASE_URI": pg_uri}
@@ -84,6 +91,7 @@ def test_pg_additive_access_plan_schema_and_rehearsal(pg_uri, tmp_path):
         db.session.execute(text("DROP TABLE notes_workspace_access_plan_event"))
         db.session.execute(text("DROP TABLE notes_dictionary_entry"))
         db.session.execute(text("DROP TABLE notes_ste_reference"))
+        db.session.execute(text("DROP TABLE notes_ai_operation_plan"))
         db.session.commit()
         db.engine.dispose()
     app = create_app(settings)
@@ -102,6 +110,10 @@ def test_pg_additive_access_plan_schema_and_rehearsal(pg_uri, tmp_path):
     assert upload(c,headers=HEADERS).status_code == 200
     report=check(c,doc["id"],"widget CT",headers=HEADERS)
     assert report.json["counts"] == {"listed_allowed":1,"custom_approved":1}
+    from test_ai_operations import propose, apply
+    operation=propose(c,monkeypatch,[{"action":"update","note_id":doc["id"],"title":"Renamed"}],[doc["id"]],headers=HEADERS)[0]
+    assert operation.status_code==201
+    assert apply(c,operation.json,headers=HEADERS).status_code==200
     assert c.get("/api/notebooks", headers={**HEADERS, "X-UDA-User": "future@example.invalid"}).status_code == 403
     with app.app_context():
         db.engine.dispose()

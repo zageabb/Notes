@@ -211,18 +211,20 @@ def get_or_create_tags(names: Iterable[str]) -> list[Tag]:
     return tags
 
 
-def snapshot_note(note: Note, force: bool = False) -> None:
+def snapshot_note(note: Note, force: bool = False) -> NoteRevision | None:
     latest = scoped_query(NoteRevision).filter_by(note_id=note.id).order_by(NoteRevision.created_at.desc()).first()
     if not force and latest and datetime.utcnow() - latest.created_at < timedelta(minutes=5):
         return
-    db.session.add(NoteRevision(
+    revision = NoteRevision(
         note_id=note.id,
         title=note.title,
         content=note.content or "",
         notebook_id=note.notebook_id,
         section_id=note.section_id,
         tags_csv=", ".join(tag.name for tag in note.tags),
-    ))
+    )
+    db.session.add(revision)
+    return revision
 
 
 def search_notes(query: str = "", notebook_id: int | None = None, view: str = "all", limit: int = 100, section_ids: list[int] | None = None) -> list[Note]:
@@ -620,9 +622,11 @@ def build_backup_zip() -> io.BytesIO:
     notes = scoped_query(Note).order_by(Note.id).all()
     from .dictionary import visible_entries, entry_dict
     from .ste import backup_reference
+    from .ai_operations import history
     payload = {
         "format": "notes-v2-backup",
         "ste_reference": backup_reference(),
+        "ai_operation_audit": history(limit=None),
         "custom_dictionary": [entry_dict(e) for e in visible_entries().order_by("id")],
         "created_at": datetime.utcnow().isoformat() + "Z",
         "notebooks": [{"id": n.id, "name": n.name, "workspace_id": n.workspace_id} for n in scoped_query(Notebook).order_by(Notebook.id).all()],

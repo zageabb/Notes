@@ -171,3 +171,18 @@ class SteReference(db.Model):
     version = db.Column(db.Integer, nullable=False, default=1)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     __table_args__ = (db.CheckConstraint("version >= 1", name="ste_reference_version"), {"sqlite_autoincrement": True})
+
+
+class AiOperationPlan(db.Model):
+    """Private, expiring and single-use document operation proposal."""
+    __tablename__ = "notes_ai_operation_plan"
+    id = db.Column(db.String(32), primary_key=True)
+    workspace_id = db.Column(id_type, db.ForeignKey("notes_workspace.id"), nullable=True, index=True)
+    digest = db.Column(db.String(64), nullable=False)
+    status = db.Column(db.String(12), nullable=False)
+    payload_json = db.Column(db.Text, nullable=False)
+    result_json = db.Column(db.Text, nullable=False, default="[]")
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    resolved_at = db.Column(db.DateTime, nullable=True)
+    __table_args__ = (db.CheckConstraint("status IN ('pending','applied','discarded','expired')", name="ai_operation_plan_status"),)

@@ -138,6 +138,27 @@ try {
  assert.equal(await page.getByRole('textbox',{name:'Markdown source'}).inputValue(),'Synthetic rewritten body.');
  await page.getByRole('textbox',{name:'Markdown source'}).fill(original);
  await page.unroute('**/api/ai/skill');
+ // Exercise real plan creation and atomic approval against the isolated fixture database.
+ await page.getByRole('button',{name:'AI document operations',exact:true}).click();
+ const operations=page.getByRole('dialog',{name:'AI document operations'});
+ await operations.getByLabel('Operation destination').selectOption(String(inbox.id)+':');
+ await operations.getByLabel('Operation instructions').fill('Create a synthetic fixture document.');
+ assert.equal(await operations.getByRole('button',{name:'Generate operation plan'}).isDisabled(),true);
+ await operations.getByLabel('I approve sending the selected saved document bodies, destination and instructions to the configured AI.').check();
+ await operations.getByRole('button',{name:'Generate operation plan'}).click();
+ await operations.getByText('Plan · pending',{exact:true}).waitFor();
+ await operations.getByText('Synthetic generated document',{exact:true}).waitFor();
+ assert.equal(await operations.getByRole('button',{name:'Apply approved plan'}).isDisabled(),true);
+ const beforePlan=await page.request.get(origin+'/api/search?q=AI%20operation%20browser%20fixture');
+ assert.equal((await beforePlan.json()).length,0);
+ await operations.getByLabel('I reviewed all operations and approve applying this exact plan to the library.').check();
+ await operations.getByRole('button',{name:'Apply approved plan'}).click();
+ await operations.getByText('Plan · applied',{exact:true}).waitFor();
+ await operations.getByText(/Created AI operation browser fixture/).waitFor();
+ await operations.getByRole('button',{name:'Close',exact:true}).click();
+ const afterPlan=await page.request.get(origin+'/api/search?q=AI%20operation%20browser%20fixture');
+ assert.equal((await afterPlan.json()).length,1);
+
 
  await page.getByRole('button',{name:'Export',exact:true}).click();
  for (const [name,extension] of [['HTML','html'],['Word','docx'],['PDF','pdf']]) {
@@ -319,5 +340,5 @@ try {
  await page.getByRole('textbox',{name:'Document title'}).waitFor();
  assert.equal(await page.getByRole('textbox',{name:'Document title'}).inputValue(),'Browser smoke');
  assert.deepEqual(errors,[]);
- console.log('PASS browser STE vocabulary and writing-rule review, approved rewrite proposal, dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
+ console.log('PASS browser atomic AI operation plan, STE vocabulary and writing-rule review, approved rewrite proposal, dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
 } finally {await browser.close()}

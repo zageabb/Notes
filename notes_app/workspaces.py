@@ -2,7 +2,7 @@
 from flask import current_app, g
 
 from .access import normalize_owner
-from .models import Account, DictionaryEntry, SteReference, Note, Notebook, Section, Workspace, WorkspaceMembership, db
+from .models import Account, DictionaryEntry, SteReference, AiOperationPlan, Note, Notebook, Section, Workspace, WorkspaceMembership, db
 from .sections import begin_structure_write
 
 
@@ -88,6 +88,13 @@ def bootstrap_private_workspace():
     if any(r.workspace_id is not None or r.scope_key != scope_key(None,None) for r in SteReference.query):
         raise WorkspaceError("STE reference ownership is inconsistent.")
     SteReference.query.update({SteReference.workspace_id: workspace.id, SteReference.scope_key: scope_key(workspace.id,None)}, synchronize_session=False)
+    from .ai_operations import close
+    for plan in AiOperationPlan.query:
+        if plan.workspace_id is not None:
+            raise WorkspaceError("AI operation plan ownership is inconsistent.")
+        if plan.status=="pending":
+            close(plan,"discarded")
+        plan.workspace_id=workspace.id
     db.session.commit()
     return workspace, True
 
