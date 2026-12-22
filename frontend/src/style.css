@@ -198,3 +198,5 @@ html,body,#notes-workspace{height:100%;width:100%;overflow:hidden}
 .ste-results table{border-collapse:collapse;width:100%;font-size:.9rem}
 .ste-results th,.ste-results td{border:1px solid var(--border);padding:8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
 .ste-results td:first-child{min-width:105px}
+
+.ste-comparison table{border-collapse:collapse;width:100%;font-size:.82rem;overflow-wrap:anywhere}.ste-comparison td,.ste-comparison th{padding:4px;border:1px solid var(--border);text-align:left}.ste-comparison p[role=alert]{color:var(--danger,#b45309)}

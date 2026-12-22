@@ -81,5 +81,5 @@
 - [ ] Sharing and comments; optional real-time co-authoring.
 - [ ] Independent compatibility, migration and rollback acceptance before promotion.
 
-Phase 6A implementation is awaiting ForgeBridge and independent acceptance.
+Phase 6A is merged and ForgeBridge passed; independent acceptance remains pending. Phase 6B adds selected review aids and AI proposals; full normative rule coverage, precise counting and contextual linguistic verification remain future work.
 See [STE reference format and lexical review](docs/ste-reference.md).

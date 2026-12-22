@@ -704,9 +704,12 @@ def ste_check():
         if request.content_length is None or request.content_length > 1024*1024:
             raise DictionaryError("STE check request exceeds 1 MiB.",413)
         data=request.get_json(silent=True)
-        if not isinstance(data,dict) or set(data)!={"note_id","content"}:
+        if not isinstance(data,dict) or set(data) not in ({"note_id","content"},{"note_id","content","profile"}):
             raise DictionaryError("Supply document ID and source.")
-        result=jsonify(check_document(data["note_id"],data["content"]))
+        if "profile" in data:
+            from .ste_rules import validate_profile
+            validate_profile(data["profile"])
+        result=jsonify(check_document(data["note_id"],data["content"],data.get("profile")))
         result.headers["Cache-Control"]="private, no-store"
         return result
     except DictionaryError as exc:
@@ -854,6 +857,13 @@ def ai_skill():
     if not note:
         return jsonify({"error": "Select a note first."}), 400
     try:
+        if data.get("skill") == "ste_rewrite":
+            from .services import ste_rewrite
+            if data.get("ste_confirm") is not True:
+                return jsonify(error="Confirm sending the document and matched reference evidence to the configured AI."),400
+            if note.deleted_at is not None or data.get("expected_updated_at") != note.updated_at.isoformat():
+                return jsonify(error="Document changed or is in Trash. Reload before rewriting."),409
+            return jsonify(ste_rewrite(note,data.get("ste_mode")))
         return jsonify(run_skill(
             note,
             str(data.get("skill") or ""),

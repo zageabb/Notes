@@ -193,14 +193,26 @@ def check_text(content, pack=None, custom=()):
                 source_digest=hashlib.sha256(content.encode()).hexdigest(),compliance_verified=False)
 
 
-def check_document(note_id, content):
+def review_snapshot(note_id):
     if note_id is None:
         raise DictionaryError("Select a document.")
     validate_scope(note_id)
     ref=current_reference()
-    custom=visible_entries().filter(or_(DictionaryEntry.note_id.is_(None),DictionaryEntry.note_id==note_id)).all()
-    result=check_text(content,json.loads(ref.entries_json) if ref else None,custom)
-    return {**result,"reference":reference_info(ref)}
+    custom=visible_entries().filter(or_(DictionaryEntry.note_id.is_(None),DictionaryEntry.note_id==note_id)).order_by(DictionaryEntry.id).all()
+    return json.loads(ref.entries_json) if ref else None, custom, reference_info(ref)
+
+
+def review_source(content, snapshot, profile=None):
+    pack,custom,info=snapshot
+    result=check_text(content,pack,custom)
+    if profile is not None:
+        from .ste_rules import rule_report
+        result["writing_rules"]=rule_report(content,result,profile)
+    return {**result,"reference":info}
+
+
+def check_document(note_id, content, profile=None):
+    return review_source(content,review_snapshot(note_id),profile)
 
 
 def backup_reference():
