@@ -69,11 +69,13 @@
 - [ ] Structured rich editor, graphical Graphviz rendering, inline math and format adapters; rich table merge/split remain later.
 - [ ] Phase 3C.1: packaged Knowledge Library and built-in reference context — DEV-016, CI passed and merged; independent acceptance pending.
 - [ ] Phase 4A.1: saved-document HTML, DOCX and PDF export — DEV-017; CI passed and merged; independent acceptance pending.
-- [ ] Phase 4A.2: graphical Mermaid/equation/linked PNG/JPEG export and page profiles — DEV-018; CI/acceptance pending.
+- [ ] Phase 4A.2: graphical Mermaid/equation/linked PNG/JPEG export and page profiles — DEV-018; CI passed and merged; independent acceptance pending.
 - [ ] Phase 4A.3: editable/native technical graphics, reusable custom templates and full output parity; Graphviz rendering and DiagramBridge integration subject to separate acceptance.
 - [ ] DEV-004: complete Markdown fixture and preview/export parity.
 - [ ] DEV-005: searchable built-in and custom Knowledge Library, scoped versioned articles, contextual help and citation-backed AI retrieval.
-- [ ] STE checker with custom dictionaries and abbreviation management.
+- [ ] Phase 5A: library/document custom dictionary, abbreviations and approved AI terminology — DEV-019, CI/acceptance pending.
+- [ ] Phase 6A: authorised ASD-STE100 local reference import and deterministic vocabulary checker with exact word offsets and review statuses.
+- [ ] Phase 6B: STE writing rules, POS/meaning review and AI-assisted proposals; no certification claim.
 - [ ] AI document operations and approval-bound revisions.
 - [ ] Isolated Python Script Studio / SDK.
 - [ ] Sharing and comments; optional real-time co-authoring.

@@ -1,7 +1,7 @@
 """PostgreSQL schema version 1; no destructive upgrade of existing tables."""
 from sqlalchemy import inspect, text
 
-from .models import db, WorkspaceAccessPlanEvent
+from .models import db, WorkspaceAccessPlanEvent, DictionaryEntry
 
 SCHEMA_LOCK = 7834205309
 SEARCH_INDEX = """
@@ -54,12 +54,13 @@ def initialise_postgres(engine):
                 raise RuntimeError("Notes requires a dedicated empty PostgreSQL schema.")
             create_schema_on_connection(conn)
         else:
-            # Only this explicitly additive table may be missing from a valid v1
-            # schema; never create around a mismatched or incomplete base.
-            plan = WorkspaceAccessPlanEvent.__table__
-            if plan.name not in tables:
-                validate_schema(conn, omit=(plan.name,))
-                plan.create(conn)
+            # Only these explicitly additive tables may be missing from a valid
+            # earlier schema; validate before creating anything.
+            additions = [m.__table__ for m in (WorkspaceAccessPlanEvent, DictionaryEntry) if m.__table__.name not in tables]
+            if additions:
+                validate_schema(conn, omit=tuple(t.name for t in additions))
+                for table in additions:
+                    table.create(conn)
             validate_schema(conn)
             conn.execute(text(SEARCH_INDEX))
         validate_schema(conn)

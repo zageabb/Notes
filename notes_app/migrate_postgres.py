@@ -115,6 +115,23 @@ def validate_snapshot(rows, uploads: Path):
                 or event["role"] == event["previous_role"]):
             raise MigrationError("Invalid planned access audit history.")
         planned[principal] = event["role"]
+    from .dictionary import scope_key, validate_fields, DictionaryError
+    import json
+    wid = workspaces[0]["id"] if workspaces else None
+    seen_terms = set()
+    for entry in rows["notes_dictionary_entry"]:
+        nid = entry["note_id"]
+        try:
+            validated = validate_fields({"term": entry["term"], "kind": entry["kind"],
+                "part_of_speech": entry["part_of_speech"], "meaning": entry["meaning"], "forms": json.loads(entry["forms_json"]),
+                "source": entry["source"], "approved": entry["state"] == "approved"})
+        except (DictionaryError, ValueError, TypeError):
+            raise MigrationError("Invalid custom dictionary entry.") from None
+        key = (entry["scope_key"], entry["term_key"], entry["kind"], entry["part_of_speech"])
+        if (entry["workspace_id"] != wid or entry["scope_key"] != scope_key(wid, nid) or key in seen_terms
+                or entry["version"] < 1 or entry["state"] not in {"draft", "approved"} or any(entry[k] != v for k,v in validated.items())):
+            raise MigrationError("Invalid custom dictionary scope or entry.")
+        seen_terms.add(key)
     hashes = {}
     for attachment in rows["attachment"]:
         name = attachment["stored_name"]

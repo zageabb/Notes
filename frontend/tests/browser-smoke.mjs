@@ -78,6 +78,24 @@ try {
  await page.getByRole('button',{name:'Home',exact:true}).click();
  await page.getByRole('button',{name:'Save',exact:true}).click();
  await page.getByRole('status').getByText('Saved',{exact:true}).waitFor({timeout:10000});
+ await page.getByRole('button',{name:'Review',exact:true}).click();
+ await page.getByRole('button',{name:'Custom dictionary',exact:true}).click();
+ const dictionary=page.getByRole('dialog',{name:'Custom dictionary'});
+ await dictionary.getByLabel('Terminology type').selectOption('abbreviation');
+ await dictionary.getByLabel('Term or abbreviation').fill('CT');
+ await dictionary.getByLabel('Meaning or expansion').fill('Current transformer');
+ await dictionary.getByLabel('Part of speech').selectOption('noun');
+ await dictionary.getByLabel('I approve this custom terminology', {exact:false}).check();
+ await dictionary.getByRole('button',{name:'Save entry',exact:true}).click();
+ await dictionary.getByText('Approved custom terminology saved.').waitFor();
+ await dictionary.getByRole('button',{name:/^CT/}).waitFor();
+ await dictionary.getByLabel('Dictionary scope').selectOption('document');
+ await dictionary.getByText('No terms in this scope.').waitFor();
+ await dictionary.getByLabel('Term or abbreviation').fill('Fixture term');
+ await dictionary.getByLabel('Meaning or expansion').fill('Fixture definition');
+ await dictionary.getByRole('button',{name:'Save entry',exact:true}).click();
+ await dictionary.getByText('Draft terminology saved.').waitFor();
+ await dictionary.getByRole('button',{name:'Close',exact:true}).click();
  await page.getByRole('button',{name:'Export',exact:true}).click();
  for (const [name,extension] of [['HTML','html'],['Word','docx'],['PDF','pdf']]) {
    const link=page.getByRole('link',{name:'Export '+name,exact:true});
@@ -155,10 +173,15 @@ try {
  await splitGrip.press('ArrowRight');
  assert.equal(await splitGrip.getAttribute('aria-valuenow'),'55');
  // Exercise the assistant with a synthetic response, not an actual model.
- await page.route('**/api/ai/chat',route=>route.fulfill({json:{answer:'Synthetic response\n'.repeat(200)}}));
+ await page.getByLabel('Include matching approved custom terminology').check();
+ await page.route('**/api/ai/chat',route=>{
+   assert.equal(route.request().postDataJSON().include_dictionary,true);
+   return route.fulfill({json:{answer:'Synthetic response\n'.repeat(200),dictionary_references:[{id:1,version:1,term:'CT',scope:'library'}]}});
+ });
  await page.getByRole('textbox',{name:'Ask AI'}).fill('Synthetic question');
  await page.getByRole('button',{name:'Send',exact:true}).click();
  await page.getByText('Synthetic response',{exact:false}).waitFor();
+ await page.getByText('CT · v1 · library',{exact:true}).waitFor();
  const assistantScroll=page.locator('.assistant-scroll');
  await assistantScroll.evaluate(el=>{el.scrollTop=el.scrollHeight});
  assert.ok(await assistantScroll.evaluate(el=>el.scrollTop)>0);
@@ -250,5 +273,5 @@ try {
  await page.getByRole('textbox',{name:'Document title'}).waitFor();
  assert.equal(await page.getByRole('textbox',{name:'Document title'}).inputValue(),'Browser smoke');
  assert.deepEqual(errors,[]);
- console.log('PASS browser Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
+ console.log('PASS browser dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
 } finally {await browser.close()}

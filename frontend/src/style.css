@@ -174,3 +174,18 @@ html,body,#notes-workspace{height:100%;width:100%;overflow:hidden}
 .knowledge-references{display:flex;flex-direction:column;gap:4px}
 .knowledge-references button{white-space:normal;text-align:left;font-size:11px;overflow-wrap:anywhere}
 @media(max-width:650px){.knowledge-layout{grid-template-columns:1fr;grid-template-rows:minmax(120px,30%) minmax(0,1fr)}.knowledge-list{border-right:0;border-bottom:1px solid var(--line);padding-bottom:8px}}
+
+.dictionary-dialog{width:min(840px,94vw);max-height:90vh;overflow:auto}
+.dictionary-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.dictionary-toolbar>label{flex:1;min-width:180px}
+.dictionary-search{display:flex;gap:6px;margin:12px 0}
+.dictionary-search>input{flex:1;min-width:0}
+.dictionary-body{display:grid;grid-template-columns:minmax(165px,1fr) minmax(0,2fr);gap:16px;min-height:280px}
+.dictionary-list{display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow:auto;border-right:1px solid var(--border);padding-right:8px}
+.dictionary-list>button{text-align:left;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere;white-space:normal}
+.dictionary-list small{opacity:.75}
+.dictionary-fields fieldset{border:0;padding:0;margin:0;display:grid;gap:8px;min-width:0}
+.dictionary-fields h3{margin:4px 0 10px}
+.dictionary-fields textarea{width:100%;resize:vertical}
+.knowledge-references span{display:block;overflow-wrap:anywhere}
+@media(max-width:620px){.dictionary-body{grid-template-columns:1fr}.dictionary-list{max-height:22vh;border-right:0}}

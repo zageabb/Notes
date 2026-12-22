@@ -532,7 +532,7 @@ Priority: High
 Owner/Agent: ChatGPT
 Branch: notes-v3-phase4a2-graphics
 Depends on: DEV-017 merged.
-Integration status: local implementation; exact-head ForgeBridge and independent production/Office fidelity acceptance pending.
+Integration status: PR #24 merged at 8287096e536a5f74395831657d879df7d9f4a6bf; independent production/Office fidelity acceptance pending.
 
 Requirement: embed Mermaid and display-equation graphics and document images across HTML, Word and PDF, with selectable paper, orientation, margins, title header and page numbering. Retain saved Markdown and the v2 fallback; no new dependencies, database or CI container changes. DiagramBridge remains an independent project.
 
@@ -541,5 +541,24 @@ Implementation: explicit Formatted export dialog reads scoped saved-note manifes
 Evidence:
 - Files: notes_app/document_export.py, export_graphics.py, routes.py, acl.py, knowledge.py; frontend/src/exportGraphics.ts, ExportDialog.tsx, main.tsx, frontend/tests/browser-smoke.mjs; tests/test_export_graphics.py, test_workspaces.py.
 - Local: 65 backend tests passed, 3 optional live PostgreSQL skipped; valid/malformed rasters and dimensions, exact revisions, cross-note isolation, scoped route policy, HTML/Word/PDF embedded images, page dimensions and numbering. 16 frontend tests and TypeScript/Vite build; 65 UDA manifest assets verified. Isolated Chromium smoke passed actual HTML, DOCX and PDF enhanced downloads with two rendered technical blocks, source fallback for DOT, selected landscape and header/page options, plus existing Knowledge/navigation/technical editor and v2 regressions.
-- [ ] ForgeBridge exact-head CI and merge.
+- [x] ForgeBridge exact-head CI passed at 6f82f3340f17dbe444568d9ef87a22efd2410976; PR #24 merged at 8287096e536a5f74395831657d879df7d9f4a6bf.
 - [ ] Independent UDA production, actual Word application, more complex Mermaid and equation/browser compatibility, custom template and detailed cross-format fidelity.
+
+### DEV-019 — Notes 3 Phase 5A: scoped custom dictionary and AI terminology
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase5a-dictionary
+Depends on: DEV-018 merged; Phase 2B.3 multiuser activation remains deferred.
+Integration status: local implementation validated; exact-head ForgeBridge pending.
+
+Requirement: editable technical vocabulary and abbreviations for library/workspace and individual documents; explicit review before AI use, import/export, data preservation and future STE validation. Do not redistribute or imply the official ASD-STE100 word list, and do not change the owner admission model.
+
+Implementation: additive notes_dictionary_entry table with nullable legacy workspace, optional document FK, derived scope key, casefolded NFKC term key, kind, POS, meaning/expansion, up to 20 alternative forms, source, approval state, timestamps, optimistic version and uniqueness on scope/term/type/POS. Library and document scopes are separate; owner adoption assigns existing entries transactionally alongside notebooks. Scope before every lookup, backup, mutation and AI context; confirm delete and early stale/version rejection; document purge removes its entries, Trash blocks edits. Serialised writes recheck workspace identity under structure lock. SQLite additive create; PostgreSQL locked schema upgrade validates earlier schema before creating only known additive tables; offline migration checks scopes, normalized data, orphans and uniqueness. REST CRUD, bounded search/pagination, versioned JSON import (atomic, duplicates reject, imported as drafts, max 250 entries/2 MiB per batch; workspace max 5000), JSON export and backup metadata. Notes v3 Review → Custom dictionary dialog, both scopes, explicit approval; changes to fields reset approval checkbox. Optional AI opt-in supplies only matching approved entries from visible library/current document, capped at 20 entries/10,000 chars; document-specific approved meaning overrides matching library term/type/POS; built-in knowledge-only mode excludes private dictionaries. AI returns supplied term ID/version/scope and cannot mutate dictionary/docs. Custom terminology is not an STE certificate; no normative words, grammatical analysis or word-by-word checker yet. No new package/dependency or CI container changes.
+
+Evidence:
+- Files: notes_app/models.py, dictionary.py, postgres_schema.py, migrate_postgres.py, workspaces.py, routes.py, acl.py, services.py, knowledge.py; frontend/src/DictionaryDialog.tsx, main.tsx, style.css and frontend/tests/browser-smoke.mjs; tests/test_dictionary.py, test_postgresql_live.py.
+- Local: 71 backend tests passed, 3 live PostgreSQL skipped. CRUD, scope/ownership adoption, version conflicts, pagination, explicit approval, atomic import, backup/dry-run migration, hidden-document protection, matching and model prompt isolation checked. 16 frontend tests, TypeScript/Vite build, 65 UDA assets verified; isolated Chromium browser smoke passed approved library and document draft entries, opt-in AI request and supplied version display with synthetic response, existing graphical export and v2 regressions.
+- [ ] ForgeBridge exact-head CI and merge.
+- [ ] Independent live PostgreSQL additive migration and actual UDA/browser acceptance, real model interpretation.
+- [ ] Phase 6: authorised local STE dictionary issue/version import; deterministic word-by-word evidence, grammatical/meaning review, unknown vocabulary and separate custom term status. No certification claims. Organisation-wide sharing, custom knowledge authoring, dictionary revision history and AI-proposed terminology changes remain future work.
