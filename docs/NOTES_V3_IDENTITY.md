@@ -145,7 +145,11 @@ After fulfilling every Phase 2A proxy/health/browser prerequisite:
   replacement and session revocation. This phase does not alter UDA registry
   configuration or activate owner mode.
 
-### Phase 2B.2 — route-by-route ACL and workspace sharing (next)
+### Phase 2B.2 — PostgreSQL compatibility first
+
+See [database migration and acceptance](NOTES_POSTGRESQL.md).
+
+### Phase 2B.3 — route-by-route ACL and workspace sharing
 
 Do not create additional accounts/workspaces or invitations in 2B.1. Future
 work must establish workspace-aware query paths, per-workspace Inbox/notebook

@@ -378,7 +378,7 @@ Owner/Agent: ChatGPT
 Branch: notes-v3-phase2b1
 Depends on: DEV-008 and DEV-009 merged; UDA owner activation must pass independent acceptance before provisioning.
 Can run in parallel with: separate DiagramBridge repository or renderer design; avoid overlapping Notes persistence/UI.
-Integration status: isolated; no additional members, no owner mode activation.
+Integration status: PR #16 merged; no additional members, no owner mode activation.
 
 Requirement: versioned stable local UDA-account mapping, one private owner workspace and explicit backup-backed adoption of the existing library, preserving notes and sections without exposing any other users.
 
@@ -387,6 +387,27 @@ Implementation: additive ownership tables and nullable Notebook.workspace_id, in
 Evidence:
 - Files: notes_app/models.py, services.py, routes.py, access.py, __init__.py, workspaces.py, frontend/src/main.tsx, style.css, tests/test_workspaces.py.
 - Local: 38 backend tests passed (legacy-to-owner synthetic adoption, authenticated/CSRF gating, explicit confirmation and idempotence; preservation of nested sections, note history, attachments, new notebook ownership and backup; invalid location/extra account and wrong owner rejection, no legacy fallback even from previously running process, rollback of failed commit). Eight frontend tests passed. TypeScript, Vite production build at 256 MB JS heap and UDA manifest five-asset verification passed (existing bundle-size warning).
-- [ ] ForgeBridge exact-head CI and explicit merge approval.
+- [x] ForgeBridge exact-head CI passed at 1bcae507a124a76605153c990eecfc833b4ce762; PR #16 merged after approval at d203e5d977a81c3d5bbc4a02fd4f6d53140ba5bc.
 - [ ] Independent proxy/browser and backup-backed migration/rollback acceptance; owner activation remains separate.
-- [ ] Phase 2B.2 workspace-aware ACLs, per-workspace naming, member access, revocation and audit before admitting other accounts.
+- [ ] Phase 2B.2 PostgreSQL support/rehearsal before Phase 2B.3 workspace ACLs.
+
+### DEV-011 — Notes 3 Phase 2B.2: PostgreSQL compatibility and offline migration
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase2b2-postgresql
+Depends on: DEV-010 merged; PostgreSQL cutover before multiuser ACL.
+Can run in parallel with: DiagramBridge separate repository; no overlapping Notes persistence.
+Integration status: isolated implementation, real PostgreSQL validation and CI image/plan acceptance pending.
+
+Requirement: retain SQLite and support PostgreSQL preferentially for future multiuser server. Non-destructive SQLite-to-PostgreSQL copy preserving all IDs, sections, attachments, versions, tags and workspace ownership.
+
+Implementation: dialect-specific startup schema and search, BIGINT identity model with SQLite INTEGER variant, transaction-scoped advisory structure lock; optional psycopg dependency profile; PostgreSQL GIN full-text index and scoped ranking, fallback text matching. Offline read-only source validator; explicit empty target only transactional import, topological section order, sequence reset, full value comparison and preserved upload storage. Tests include optional disposable PostgreSQL cluster runner. See docs/NOTES_POSTGRESQL.md. No production switch, reverse migration, ACL or pgvector enabled.
+
+Evidence:
+- Files: notes_app/models.py, sections.py, services.py, routes.py, __init__.py, postgres_schema.py, migrate_postgres.py, requirements-postgresql.txt, scripts/test-postgresql.sh, tests/test_postgres_migration.py, tests/test_postgresql_live.py.
+- Local: 45 backend tests passed, two live PostgreSQL tests skipped (no PostgreSQL server or psycopg in this environment); migration dry-run validation, incompatible source rejection, SQLite regression and PostgreSQL DDL compilation passed. Shell syntax and Python compile passed. Existing frontend unchanged.
+- [ ] ForgeBridge SQLite exact-head CI and explicit merge approval.
+- [ ] Independent real PostgreSQL server tests; prepare and approve dedicated offline integration image, no production access.
+- [ ] Current backup, isolated production-copy rehearsal and separate approved cutover/rollback acceptance.
+- [ ] Phase 2B.3 workspace ACL before admitting other accounts.
