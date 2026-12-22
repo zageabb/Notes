@@ -38,6 +38,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         NOTES_UDA_OWNER=os.getenv("NOTES_UDA_OWNER", ""),
         NOTES_UDA_ASSERTION=os.getenv("NOTES_UDA_ASSERTION", ""),
         NOTES_PUBLIC_ORIGIN=os.getenv("NOTES_PUBLIC_ORIGIN", ""),
+        NOTES_SCRIPT_RUNNER_ENABLED=os.getenv("NOTES_SCRIPT_RUNNER_ENABLED","0"),
+        NOTES_SCRIPT_RUNNER_IMAGE=os.getenv("NOTES_SCRIPT_RUNNER_IMAGE",""),
     )
     if test_config:
         app.config.update(test_config)

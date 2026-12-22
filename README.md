@@ -264,3 +264,7 @@ In the same Review dialog, select saved sources or whole recursive section trees
 ### Phase 8A: Python Script Studio
 
 Open **Review → Python Script Studio**. Select saved documents, open or write a local .py script using the bounded Python-syntax document SDK, then generate a preview. Approve the exact document plan separately to apply it. Optional AI drafting sends instructions only, never document contents. Arbitrary Python, imports, external packages, filesystem access and network access are not available in this first increment. See [Script Studio](docs/script-studio.md).
+
+### Phase 8B: optional isolated Python runner
+
+Script Studio also supports opt-in general-purpose Python against selected document copies inside a local approved rootless Podman image. It remains disabled by default; no live container or deployment change. See [isolated Python runner and independent acceptance](docs/isolated-python.md) before enabling. The bounded mode remains available.

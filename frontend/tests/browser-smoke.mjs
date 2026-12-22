@@ -176,6 +176,8 @@ try {
  // Python Script Studio uses the same immutable plan API and needs no model.
  await page.getByRole('button',{name:'Python Script Studio',exact:true}).click();
  const studio=page.getByRole('dialog',{name:'Python Script Studio'});
+ assert.equal(await studio.getByLabel('Execution runtime').inputValue(),'bounded');
+ assert.equal(await studio.getByLabel('Execution runtime').locator('option[value="isolated"]').isDisabled(),true);
  await studio.getByLabel('Operation destination').selectOption(String(inbox.id)+':');
  await studio.getByLabel('Python script').fill('create("Python browser fixture", "# Script preview")');
  const runScript=studio.getByRole('button',{name:'Run script preview'});
