@@ -157,9 +157,9 @@ def decode_result(raw, code, snapshot):
         if isinstance(error,str) and (error=="Runtime isolation verification failed." or re.fullmatch(r"Script failed(?: at line [0-9]{1,6})?\.",error)):
             raise RunnerError(error,503 if error.startswith("Runtime") else 400)
         raise RunnerError("Isolated runtime failed. No changes were made.",400)
-    from .generated_files import is_file_batch, validate
+    from .generated_files import is_file_batch, normalize_batch
     if isinstance(value, dict) and set(value) == {"operations"} and is_file_batch(value["operations"]):
-        return validate(value["operations"], snapshot)
+        return normalize_batch(value["operations"], snapshot)
     if not isinstance(value,dict) or not isinstance(value.get("operations"),list) or any(
         not isinstance(op,dict) or op.get("action") not in ("create","update","merge","split") for op in value["operations"]):
         raise RunnerError("Only document create, update, merge and split proposals are supported.")

@@ -286,3 +286,12 @@ Open an applied file plan in Script Studio. Approve undo to remove only its
 generated attachments. Existing attachments and later document edits remain
 unchanged. A receipt download checks the original file identity and hash.
 Retry incomplete storage cleanup from the receipt. See [file recovery](docs/generated-files.md#undo-a-file-plan-phase-8e).
+
+### Phase 8F — combined document and generated-file plans
+
+In the optional isolated runtime, use `output = create(title, content)` and
+`attach(output, filename, data)` to generate a document and attachment in
+one approval. Merge and split return the same type of output reference;
+selected existing documents can also be updated and receive files. Review
+and approve all operations together. Undo is conditional on unchanged
+affected documents and exact generated files. See [generated files](docs/generated-files.md).

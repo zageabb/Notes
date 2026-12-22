@@ -222,26 +222,28 @@ try {
    assert.ok(req.note_ids.length);
    selectedFileId=req.note_ids[0];
    return route.fulfill({json:{id:filePlanId,digest:planDigest,status:'pending',result:[],created_at:new Date().toISOString(),expires_at:new Date(Date.now()+1200000).toISOString(),plan:{
-     snapshot:{destination:null,sources:{[selectedFileId]:{id:selectedFileId,title:'File destination',content:'',location:{notebook_id:inbox.id,section_id:null,path:[{id:inbox.id,name:'Inbox'}]}}}},
-     operations:[{action:'attach',note_id:selectedFileId,filename:'generated.txt',size_bytes:fileContent.length,sha256:fileDigest,data_base64:fileContent.toString('base64')}]
+     snapshot:{destination:{notebook_id:inbox.id,section_id:null,path:[{id:inbox.id,name:"Inbox"}]},sources:{[selectedFileId]:{id:selectedFileId,title:'File destination',content:'',location:{notebook_id:inbox.id,section_id:null,path:[{id:inbox.id,name:'Inbox'}]}}}},
+     operations:[{action:'create',title:'New browser document',content:'Generated'},{action:'attach',output_index:0,filename:'generated.txt',size_bytes:fileContent.length,sha256:fileDigest,data_base64:fileContent.toString('base64')}]
    }}});
  });
  await page.route('**/api/v3/ai/plans/'+filePlanId+'/apply',route=>{
    assert.deepEqual(route.request().postDataJSON(),{digest:planDigest,confirm:true});appliedFile=true;
-   return route.fulfill({json:{id:filePlanId,digest:planDigest,status:'applied',created_at:new Date().toISOString(),expires_at:new Date(Date.now()+1200000).toISOString(),can_undo:true,result:[{action:'attach',note_id:selectedFileId,title:'File destination',attachment_id:123456,filename:'generated.txt',sha256:fileDigest,size_bytes:fileContent.length}]}});
+   return route.fulfill({json:{id:filePlanId,digest:planDigest,status:'applied',created_at:new Date().toISOString(),expires_at:new Date(Date.now()+1200000).toISOString(),can_undo:true,result:[{action:'create',note_id:selectedFileId,title:'New browser document'},{action:'attach',note_id:selectedFileId,title:'New browser document',attachment_id:123456,filename:'generated.txt',sha256:fileDigest,size_bytes:fileContent.length}]}});
  });
  await page.route('**/api/v3/ai/plans/'+filePlanId+'/undo',route=>{
    assert.deepEqual(route.request().postDataJSON(),{digest:planDigest,confirm:true});
    fileUndoCalls++;
-   return route.fulfill({json:{id:filePlanId,digest:planDigest,status:'undone',created_at:new Date().toISOString(),expires_at:new Date(Date.now()+1200000).toISOString(),can_undo:false,cleanup_pending:fileUndoCalls===1,result:[{action:'attach',note_id:selectedFileId,title:'File destination',attachment_id:123456,filename:'generated.txt',sha256:fileDigest,size_bytes:fileContent.length}]}});
+   return route.fulfill({json:{id:filePlanId,digest:planDigest,status:'undone',created_at:new Date().toISOString(),expires_at:new Date(Date.now()+1200000).toISOString(),can_undo:false,cleanup_pending:fileUndoCalls===1,result:[{action:'create',note_id:selectedFileId,title:'New browser document'},{action:'attach',note_id:selectedFileId,title:'New browser document',attachment_id:123456,filename:'generated.txt',sha256:fileDigest,size_bytes:fileContent.length}]}});
  });
  await page.getByRole('button',{name:'Python Script Studio',exact:true}).click();
  const fileStudio=page.getByRole('dialog',{name:'Python Script Studio'});
  await fileStudio.getByLabel('Execution runtime').selectOption('isolated');
- await fileStudio.getByLabel('Python script',{exact:true}).fill('attach(documents[0]["id"],"generated.txt","Generated browser file")');
+ await fileStudio.getByLabel('Operation destination').selectOption(String(inbox.id)+':');
+ await fileStudio.getByLabel('Python script',{exact:true}).fill('out=create("New browser document","Generated");attach(out,"generated.txt","Generated browser file")');
  await fileStudio.getByLabel('I approve executing this general-purpose Python script in the configured isolated container using the selected saved documents to generate a preview.').check();
  await fileStudio.getByRole('button',{name:'Run script preview'}).click();
- await fileStudio.getByText('1. Attach file · generated.txt',{exact:true}).waitFor();
+ await fileStudio.getByText('2. Attach file · generated.txt',{exact:true}).waitFor();
+ await fileStudio.getByText(/New document \(operation 1\)/).waitFor();
  await fileStudio.getByText('Review file text',{exact:true}).click();
  await fileStudio.getByText('Generated browser file',{exact:true}).waitFor();
  assert.equal(await fileStudio.getByRole('button',{name:'Apply approved plan'}).isDisabled(),true);
@@ -256,8 +258,8 @@ try {
  await fileStudio.getByText('Plan · applied',{exact:true}).waitFor();
  await fileStudio.getByRole('link',{name:'generated.txt',exact:true}).waitFor();
  assert.equal(appliedFile,true);
- assert.match(await fileStudio.getByRole('link',{name:'generated.txt',exact:true}).getAttribute('href'),new RegExp('/api/v3/ai/plans/'+filePlanId+'/files/0$'));
- await fileStudio.getByText(/Undo removes only the exact generated attachments/).waitFor();
+ assert.match(await fileStudio.getByRole('link',{name:'generated.txt',exact:true}).getAttribute('href'),new RegExp('/api/v3/ai/plans/'+filePlanId+'/files/1$'));
+ await fileStudio.getByText(/Undo restores updated documents, moves newly created documents to Trash/).waitFor();
  assert.equal(await fileStudio.getByRole('button',{name:'Undo approved batch'}).isDisabled(),true);
  await fileStudio.getByLabel('I approve undoing this entire batch.').check();
  await fileStudio.getByRole('button',{name:'Undo approved batch'}).click();

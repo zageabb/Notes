@@ -58,4 +58,4 @@ before independent production acceptance.
 
 ## Generated file recovery (Phase 8E)
 
-A separate generated-file plan has its own [receipt-bound undo procedure](generated-files.md#undo-a-file-plan-phase-8e). It removes only the exact generated attachments and does not restore document revisions. Mixed document and file plans are not supported.
+A separate generated-file plan has its own [receipt-bound undo procedure](generated-files.md#undo-a-file-plan-phase-8e). It removes only the exact generated attachments and does not restore document revisions. Phase 8F supports combined isolated-script plans; the entire batch is undone only if the document and attachment checks pass.

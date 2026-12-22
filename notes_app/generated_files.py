@@ -24,25 +24,32 @@ def is_file_batch(ops):
     return isinstance(ops, list) and any(isinstance(o, dict) and o.get("action") == "attach" for o in ops)
 
 
-def validate(ops, snapshot, *, normalized=False):
+def validate(ops, snapshot, *, normalized=False, all_ops=None, indices=None):
     if not isinstance(ops, list) or not 1 <= len(ops) <= MAX_FILES:
         raise OperationError("Choose one to four generated files.")
     result, total, names = [], 0, set()
-    for op in ops:
-        keys = {"action", "note_id", "filename", "data_base64"}
+    for index, op in zip(indices if indices is not None else range(len(ops)), ops):
+        if not isinstance(op,dict):
+            raise OperationError("Invalid file operation.")
+        target = "output_index" if "output_index" in op else "note_id"
+        keys = {"action", target, "filename", "data_base64"}
         if normalized:
             keys |= {"size_bytes", "sha256"}
         if not isinstance(op, dict) or set(op) != keys or op["action"] != "attach":
-            raise OperationError("File plans must contain only attachment operations.")
-        nid, name, encoded = op["note_id"], op["filename"], op["data_base64"]
-        if type(nid) is not int or str(nid) not in snapshot["sources"]:
-            raise OperationError("Select the document that will get the file.")
+            raise OperationError("Invalid generated attachment operation fields.")
+        nid, name, encoded = op[target], op["filename"], op["data_base64"]
+        if target == "note_id":
+            if type(nid) is not int or str(nid) not in snapshot["sources"]:
+                raise OperationError("Select the document that will get the file.")
+        elif (type(nid) is not int or all_ops is None or not 0 <= nid < index
+              or all_ops[nid].get("action") not in ("create","merge","split")):
+            raise OperationError("Attachment must reference an earlier new document operation.")
         if (not isinstance(name, str) or not NAME.fullmatch(name)
                 or ".." in name or Path(name).suffix.lower() not in TEXT_EXT | BINARY_EXT):
             raise OperationError("Invalid generated file name or type.")
-        if (nid, name.casefold()) in names:
+        if (target, nid, name.casefold()) in names:
             raise OperationError("Use unique file names for each document.")
-        names.add((nid, name.casefold()))
+        names.add((target, nid, name.casefold()))
         if not isinstance(encoded, str) or len(encoded) > ((MAX_FILE_BYTES + 2)//3)*4:
             raise OperationError("Generated file exceeds the size limit.")
         try:
@@ -57,7 +64,7 @@ def validate(ops, snapshot, *, normalized=False):
         total += len(data)
         if not 1 <= len(data) <= MAX_FILE_BYTES or total > MAX_TOTAL_BYTES:
             raise OperationError("Generated files exceed the size limits or are empty.")
-        item = {"action": "attach", "note_id": nid, "filename": name,
+        item = {"action": "attach", target: nid, "filename": name,
                 "data_base64": encoded, "size_bytes": len(data),
                 "sha256": hashlib.sha256(data).hexdigest()}
         if normalized and item != op:
@@ -65,6 +72,24 @@ def validate(ops, snapshot, *, normalized=False):
         result.append(item)
     return result
 
+
+
+def normalize_batch(ops, snapshot, *, normalized=False):
+    """Keep output indexes stable while validating both allowlists separately."""
+    from . import ai_operations as plans
+    if not isinstance(ops,list) or not 1 <= len(ops) <= plans.MAX_OPERATIONS:
+        raise OperationError("Choose one to twenty operations.")
+    if any(not isinstance(o,dict) or o.get("action") not in ("create","update","merge","split","attach") for o in ops):
+        raise OperationError("Only document and attachment operations are supported.")
+    docs=[i for i,o in enumerate(ops) if o["action"]!="attach"]
+    files=[i for i,o in enumerate(ops) if o["action"]=="attach"]
+    result=list(ops)
+    if docs:
+        for i,o in zip(docs,plans.normalize_operations({"operations":[ops[i] for i in docs]},snapshot)):
+            result[i]=o
+    for i,o in zip(files,validate([ops[i] for i in files],snapshot,normalized=normalized,all_ops=result,indices=files)):
+        result[i]=o
+    return result
 
 def write_file(path, data):
     """Create a private file; a retry can reuse only an exact orphan from this plan."""
@@ -92,14 +117,20 @@ def write_file(path, data):
 
 
 def apply(plan, payload):
-    """File-only plan. Publish bytes before DB commit, never delete on ambiguous commit."""
+    """Apply documents and files in one DB transaction; never unlink on ambiguous commit."""
     from . import ai_operations as plans
-    ops = validate(payload["operations"], payload["snapshot"], normalized=True)
+    ops = normalize_batch(payload["operations"], payload["snapshot"], normalized=True)
     root = Path(current_app.config["UPLOAD_FOLDER"])
-    created, results = [], []
+    created, results = [], [None]*len(ops)
     try:
+        doc_indices=[i for i,o in enumerate(ops) if o["action"]!="attach"]
+        for i,r in zip(doc_indices,plans.apply_document_operations([ops[i] for i in doc_indices],payload["snapshot"])):
+            results[i]=r
         for index, op in enumerate(ops):
-            note = scoped_get(Note, op["note_id"])
+            if op["action"]!="attach":
+                continue
+            nid=op["note_id"] if "note_id" in op else results[op["output_index"]]["note_id"]
+            note = scoped_get(Note, nid)
             # Deterministic server path, no caller path and no overwrite.
             stored = "script-" + plan.id + "-" + str(index) + Path(op["filename"]).suffix.lower()
             if Attachment.query.filter_by(stored_name=stored).first():
@@ -115,9 +146,16 @@ def apply(plan, payload):
                  extracted_text=data.decode("utf-8") if path.suffix in TEXT_EXT else "")
             db.session.add(attachment)
             db.session.flush()
-            results.append({"action": "attach", "note_id": note.id, "title": note.title,
+            results[index]={"action": "attach", "note_id": note.id, "title": note.title,
                 "attachment_id": attachment.id, "filename": op["filename"], "size_bytes": len(data),
-                "sha256": op["sha256"], "origin": payload["origin"]})
+                "sha256": op["sha256"], "origin": payload["origin"]}
+        # Fingerprint final document state, including its new attachments.
+        for index in doc_indices:
+            r=results[index]
+            note=scoped_get(Note,r["note_id"])
+            db.session.expire(note,["attachments"])
+            r["after_digest"]=plans.note_fingerprint(note)
+            r["origin"]=payload["origin"]
         # Ensure directory entries are durable before referencing them in SQL.
         fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
         try:
@@ -143,12 +181,25 @@ def apply(plan, payload):
 
 def receipt_batch(results):
     """Recognize Phase 8D receipts, including receipts made before undo existed."""
-    if not isinstance(results, list) or not 1 <= len(results) <= MAX_FILES:
+    if not isinstance(results, list) or not 1 <= len(results) <= 20:
         return False
-    ids = set()
+    ids, docs, files = set(), set(), []
     for r in results:
-        if not isinstance(r, dict) or r.get("action") != "attach":
+        if not isinstance(r,dict):
             return False
+        if r.get("action") != "attach":
+            nid=r.get("note_id")
+            fingerprint=r.get("after_digest")
+            origin=r.get("origin")
+            if (r.get("action") not in ("create","update","merge","split") or type(nid) is not int
+                    or not 1 <= nid <= 2**63-1 or nid in docs or not isinstance(fingerprint,str)
+                    or not re.fullmatch(r"[0-9a-f]{64}",fingerprint)
+                    or not isinstance(origin,dict) or origin.get("kind")!="script"
+                    or origin.get("runtime")!="notes-podman-python-1"):
+                return False
+            docs.add(nid)
+            continue
+        files.append(r)
         name, sha, size, aid, nid = (r.get(k) for k in
             ("filename", "sha256", "size_bytes", "attachment_id", "note_id"))
         origin = r.get("origin")
@@ -162,7 +213,7 @@ def receipt_batch(results):
                 or origin.get("runtime") != "notes-podman-python-1"):
             return False
         ids.add(aid)
-    return sum(r["size_bytes"] for r in results) <= MAX_TOTAL_BYTES
+    return 1 <= len(files) <= MAX_FILES and sum(r["size_bytes"] for r in files) <= MAX_TOTAL_BYTES
 
 
 def receipt_path(plan_id, index, receipt):
@@ -205,7 +256,7 @@ def receipt_download(plan_id, index):
     plan = plans.lookup(plan_id)
     state = plans.summary(plan)
     results = state["result"]
-    if state["status"] != "applied" or not receipt_batch(results) or not 0 <= index < len(results):
+    if state["status"] != "applied" or not receipt_batch(results) or not 0 <= index < len(results) or results[index]["action"]!="attach":
         raise OperationError("Generated file unavailable.", 404)
     receipt = results[index]
     _, data = receipt_attachment(plan_id, index, receipt)
@@ -228,7 +279,7 @@ def cleanup_undone(plan_id, fallback):
             db.session.rollback()
             return fallback
         for index, r in enumerate(results):
-            if not r.get("cleanup_pending"):
+            if r["action"]!="attach" or not r.get("cleanup_pending"):
                 continue
             path = receipt_path(plan_id, index, r)
             if Attachment.query.filter_by(stored_name=path.name).first():
@@ -263,7 +314,7 @@ def cleanup_undone(plan_id, fallback):
 
 
 def undo(plan, state):
-    """Detach only the exact files in this receipt, without changing documents."""
+    """Undo file-only or mixed plans after verifying every affected object."""
     from datetime import datetime
     from . import ai_operations as plans
     results = state["result"]
@@ -276,11 +327,14 @@ def undo(plan, state):
             return cleanup_undone(plan_id, state)
         return state
     # Check every attachment before making any changes.
-    attachments = [receipt_attachment(plan.id, i, r)[0] for i, r in enumerate(results)]
-    now = datetime.utcnow().isoformat()+"Z"
-    for r, attachment in zip(results, attachments):
+    file_rows=[(i,r) for i,r in enumerate(results) if r["action"]=="attach"]
+    attachments = [receipt_attachment(plan.id, i, r)[0] for i,r in file_rows]
+    pending=plans.prepare_document_undo([r for r in results if r["action"]!="attach"])
+    now = datetime.utcnow()
+    plans.undo_document_changes(pending,now)
+    for (_,r), attachment in zip(file_rows, attachments):
         db.session.delete(attachment)
-        r["undone_at"] = now
+        r["undone_at"] = now.isoformat()+"Z"
         r["cleanup_pending"] = True
     plan.result_json = plans.canonical(results)
     db.session.flush()

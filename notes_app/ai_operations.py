@@ -310,13 +310,13 @@ def generate(data):
 
 
 def validate_stored_operations(payload):
-    from .generated_files import is_file_batch, validate
+    from .generated_files import is_file_batch, normalize_batch
     ops, snapshot = payload["operations"], payload["snapshot"]
     if is_file_batch(ops):
         origin = payload.get("origin", {})
         if not isinstance(origin,dict) or origin.get("kind") != "script" or origin.get("runtime") != "notes-podman-python-1":
             raise OperationError("Only isolated scripts can propose files.")
-        return validate(ops, snapshot, normalized=True)
+        return normalize_batch(ops, snapshot, normalized=True)
     return normalize_operations({"operations":ops},snapshot)
 
 
@@ -364,6 +364,19 @@ def approve(plan_id,data):
     from .generated_files import is_file_batch, apply as apply_files
     if is_file_batch(ops):
         return apply_files(plan, payload)
+    results=apply_document_operations(ops,snapshot)
+    db.session.flush()
+    if all("note_id" in r for r in results):
+        for r in results:r["after_digest"]=note_fingerprint(scoped_get(Note,r["note_id"]))
+    if "origin" in payload:
+        for r in results:r["origin"]=payload["origin"]
+    close(plan,"applied");plan.result_json=canonical(results)
+    db.session.commit()
+    return summary(plan)
+
+
+def apply_document_operations(ops,snapshot):
+    """Stage document mutations in the caller transaction; no commit."""
     results=[];dest=snapshot["destination"]
     for op in ops:
         if op["action"]=="section_create":
@@ -403,15 +416,7 @@ def approve(plan_id,data):
                 note.notebook_id=dest["notebook_id"];note.section_id=dest["section_id"]
             note.updated_at=datetime.utcnow()
             results.append({"action":"update","note_id":note.id,"title":note.title,"revision_id":revision.id,"before_location":snapshot["sources"][str(note.id)]["location"]})
-    db.session.flush()
-    if all("note_id" in r for r in results):
-        for r in results:r["after_digest"]=note_fingerprint(scoped_get(Note,r["note_id"]))
-    if "origin" in payload:
-        for r in results:r["origin"]=payload["origin"]
-    close(plan,"applied");plan.result_json=canonical(results)
-    db.session.commit()
-    return summary(plan)
-
+    return results
 
 def note_fingerprint(note):
     fields={col.name:getattr(note,col.name) for col in Note.__table__.columns}
@@ -436,8 +441,15 @@ def undo(plan_id,data):
     if state["status"]=="undone":return state
     if not state["can_undo"]:
         raise OperationError("Use the recovery receipts to reverse this batch manually.",409)
+    pending=prepare_document_undo(state["result"])
+    undo_document_changes(pending,datetime.utcnow())
+    plan.result_json=canonical(state["result"]);db.session.commit()
+    return summary(plan)
+
+
+def prepare_document_undo(results):
     pending=[]
-    for r in state["result"]:
+    for r in results:
         note=scoped_get(Note,r["note_id"])
         if not note or note_fingerprint(note)!=r["after_digest"]:
             raise OperationError("A document or its location changed after applying; undo is blocked.",409)
@@ -448,7 +460,10 @@ def undo(plan_id,data):
             if not revision or revision.note_id!=note.id or location(revision.notebook_id,revision.section_id)!=before:
                 raise OperationError("Original revision or location is unavailable.",409)
         pending.append((r,note,revision))
-    now=datetime.utcnow()
+    return pending
+
+
+def undo_document_changes(pending,now):
     for r,note,revision in pending:
         recovery=snapshot_note(note,force=True);db.session.flush()
         if revision:
@@ -457,9 +472,6 @@ def undo(plan_id,data):
         else:note.deleted_at=now
         note.updated_at=now
         r["undone_at"]=now.isoformat()+"Z";r["undo_revision_id"]=recovery.id
-    plan.result_json=canonical(state["result"]);db.session.commit()
-    return summary(plan)
-
 
 def discard(plan_id):
     lock();plan=lookup(plan_id)

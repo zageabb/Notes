@@ -58,6 +58,7 @@ def main():
 
         def create(title, content):
             add({"action": "create", "title": title, "content": content})
+            return {"output_index": len(operations)-1}
 
         def update(note_id, *, title=None, content=None, move=False):
             op = {"action": "update", "note_id": note_id}
@@ -71,16 +72,19 @@ def main():
 
         def merge(source_ids, title, content):
             add({"action": "merge", "source_ids": list(source_ids), "title": title, "content": content})
+            return {"output_index": len(operations)-1}
 
         def split(source_id, title, content):
             add({"action": "split", "source_ids": [source_id], "title": title, "content": content})
+            return {"output_index": len(operations)-1}
 
         def attach(note_id, filename, data):
             if isinstance(data, str):
                 data = data.encode("utf-8")
             if not isinstance(data, bytes) or not 1 <= len(data) <= 131072:
                 raise ValueError("Invalid generated file size or data")
-            add({"action": "attach", "note_id": note_id, "filename": filename,
+            target=note_id if isinstance(note_id,dict) and set(note_id)=={"output_index"} else {"note_id": note_id}
+            add({"action": "attach", **target, "filename": filename,
                  "data_base64": base64.b64encode(data).decode("ascii")})
 
         namespace = {"__name__": "__notes_script__", "documents": documents,

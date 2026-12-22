@@ -14,7 +14,7 @@ from notes_app import generated_files as files
 from notes_app.ai_operations import OperationError
 from notes_app.models import Attachment, AiOperationPlan, db
 from test_isolated_runner import enabled, request, HEADERS
-from test_ai_operations import note, apply
+from test_ai_operations import note, apply, target
 
 def operation(nid=1, name="report.txt", data=b"Generated report"):
     return {"action":"attach","note_id":nid,"filename":name,"data_base64":base64.b64encode(data).decode("ascii")}
@@ -100,7 +100,7 @@ def test_stale_discard_and_pending_migration(tmp_path,monkeypatch):
     [operation(2)], [operation(name="../bad.txt")], [operation(name="bad.exe")],
     [operation(name="bad.txt",data=b"\xff")], [operation(data=b"")],
     [operation(data=b"x"*131073)], [operation(),operation()],
-    [operation(),{"action":"update","note_id":1,"content":"Changed"}],
+    [operation(),{"action":"section_create","name":"bad"}],
     [operation(name=f"{i}.txt",data=b"x"*100000) for i in range(3)],
     [operation()|{"data_base64":"!!"}],
     [operation()|{"sha256":"0"*64}],
@@ -274,3 +274,134 @@ def test_cleanup_directory_sync_failure_is_retryable(tmp_path,monkeypatch):
     assert not path.exists()
     assert c.get(f"/api/v3/ai/plans/{p['id']}",headers=HEADERS).json["cleanup_pending"]
     assert not undo_file(c,p).json["cleanup_pending"]
+
+
+def output_attach(index,name="new.txt",data=b"New file"):
+    op=operation(name=name,data=data)
+    del op["note_id"]
+    return op | {"output_index":index}
+
+
+def mixed_preview(tmp_path,monkeypatch):
+    app,c=enabled(tmp_path);a=note(c,headers=HEADERS)
+    dest=target(c,headers=HEADERS)
+    ops=[{"action":"create","title":"Created","content":"New body"},
+         output_attach(0),
+         {"action":"update","note_id":a["id"],"title":"Updated","content":"Changed","move":True},
+         operation(a["id"],"existing.txt")]
+    simulate(monkeypatch,ops)
+    response=request(c,"# fixed fixture", [a["id"]], dest)
+    assert response.status_code==201,response.json
+    return app,c,a,dest,response.json
+
+
+def test_combined_apply_backup_undo(tmp_path,monkeypatch):
+    from notes_app.models import Note, NoteRevision
+    from notes_app.migrate_postgres import read_snapshot
+    app,c,a,dest,p=mixed_preview(tmp_path,monkeypatch)
+    with app.app_context():
+        assert Note.query.count()==1 and Attachment.query.count()==0
+    assert not list((tmp_path/"uploads").iterdir())
+    read_snapshot(tmp_path/"notes.db",tmp_path/"uploads")
+    r=apply(c,p,headers=HEADERS)
+    assert r.status_code==200,r.json
+    assert r.json["can_undo"]
+    result=r.json["result"]
+    nid=result[0]["note_id"]
+    assert [i["action"] for i in result]==["create","attach","update","attach"]
+    assert result[1]["note_id"]==nid and result[3]["note_id"]==a["id"]
+    new=c.get(f"/api/notes/{nid}",headers=HEADERS).json
+    assert new["title"]=="Created" and new["section_id"]==dest["section_id"]
+    old=c.get(f"/api/notes/{a['id']}",headers=HEADERS).json
+    assert old["content"]=="Changed" and old["section_id"]==dest["section_id"]
+    endpoint=f"/api/v3/ai/plans/{p['id']}/files/"
+    assert c.get(endpoint+"0",headers=HEADERS).status_code==404
+    assert c.get(endpoint+"1",headers=HEADERS).data==b"New file"
+    assert c.get(endpoint+"3",headers=HEADERS).data==b"Generated report"
+    assert apply(c,p,headers=HEADERS).json==r.json
+    read_snapshot(tmp_path/"notes.db",tmp_path/"uploads")
+    undone=undo_file(c,p)
+    assert undone.status_code==200,undone.json
+    assert undone.json["status"]=="undone" and not undone.json["cleanup_pending"]
+    assert undo_file(c,p).json==undone.json
+    with app.app_context():
+        assert db.session.get(Note,nid).deleted_at is not None
+        assert db.session.get(Note,a["id"]).content=="Original"
+        assert db.session.get(Note,a["id"]).title=="Before"
+        assert db.session.get(Note,a["id"]).section_id==a["section_id"]
+        assert Attachment.query.count()==0 and NoteRevision.query.count()>=3
+    assert not list((tmp_path/"uploads").iterdir())
+    read_snapshot(tmp_path/"notes.db",tmp_path/"uploads")
+
+
+def test_combined_failure_rolls_back_and_later_edit_blocks_undo(tmp_path,monkeypatch):
+    from notes_app.models import Note, NoteRevision
+    app,c,a,dest,p=mixed_preview(tmp_path,monkeypatch)
+    with app.app_context():initial=NoteRevision.query.count()
+    real=files.write_file
+    def fail(path,data):
+        if path.name.endswith("-3.txt"):raise OSError("fixture")
+        return real(path,data)
+    with monkeypatch.context() as patch:
+        patch.setattr(files,"write_file",fail)
+        assert apply(c,p,headers=HEADERS).status_code==500
+    with app.app_context():
+        assert Note.query.count()==1 and Attachment.query.count()==0
+        assert NoteRevision.query.count()==initial
+        assert db.session.get(Note,a["id"]).content=="Original"
+    assert not list((tmp_path/"uploads").iterdir())
+    result=apply(c,p,headers=HEADERS)
+    assert result.status_code==200,result.json
+    c.patch(f"/api/notes/{a['id']}",json={"content":"Later edit"},headers=HEADERS)
+    assert undo_file(c,p).status_code==409
+    with app.app_context():
+        assert Attachment.query.count()==2
+        assert db.session.get(Note,result.json["result"][0]["note_id"]).deleted_at is None
+
+
+@pytest.mark.parametrize("index",[-1,1,2,True,"0"])
+def test_combined_invalid_output_reference(index):
+    snapshot={"sources":{},"destination":{"notebook_id":1}}
+    with pytest.raises(OperationError):
+        files.normalize_batch([{"action":"create","title":"New","content":"Body"},output_attach(index)],snapshot)
+
+
+def test_combined_payload_fixture(monkeypatch,capsys):
+    monkeypatch.setattr(isolated_payload,"verify_runtime",lambda:None)
+    monkeypatch.setattr(sys,"stdin",StringIO(json.dumps({"script":"out=create('New','Body')\nattach(out,'new.txt','New file')","documents":[]})))
+    assert isolated_payload.main()==0
+    assert json.loads(capsys.readouterr().out)=={"operations":[{"action":"create","title":"New","content":"Body"},output_attach(0)]}
+
+
+def test_combined_merge_split_file_targets_preserve_sources(tmp_path,monkeypatch):
+    app,c=enabled(tmp_path)
+    a=note(c,"First","Original one",headers=HEADERS)
+    b=note(c,"Second","Original two",headers=HEADERS)
+    dest=target(c,headers=HEADERS)
+    ops=[{"action":"merge","source_ids":[a["id"],b["id"]],"title":"Combined","content":"Combined body"},
+         output_attach(0,"merged.txt"),
+         {"action":"split","source_ids":[a["id"]],"title":"Part one","content":"One"},
+         {"action":"split","source_ids":[a["id"]],"title":"Part two","content":"Two"},
+         output_attach(3,"split.txt")]
+    simulate(monkeypatch,ops)
+    response=request(c,"# fixed fixture",[a["id"],b["id"]],dest)
+    assert response.status_code==201,response.json
+    result=apply(c,response.json,headers=HEADERS)
+    assert result.status_code==200,result.json
+    rows=result.json["result"]
+    assert rows[0]["note_id"]==rows[1]["note_id"]
+    assert rows[3]["note_id"]==rows[4]["note_id"]
+    assert rows[2]["note_id"]!=rows[4]["note_id"]
+    assert undo_file(c,response.json).status_code==200
+    for source in (a,b):
+        assert c.get(f"/api/notes/{source['id']}",headers=HEADERS).json["content"]==source["content"]
+
+
+def test_combined_stale_source_prevents_all_writes(tmp_path,monkeypatch):
+    from notes_app.models import Note
+    app,c,a,dest,p=mixed_preview(tmp_path,monkeypatch)
+    c.patch(f"/api/notes/{a['id']}",json={"content":"Changed before approval"},headers=HEADERS)
+    assert apply(c,p,headers=HEADERS).status_code==409
+    with app.app_context():
+        assert Note.query.count()==1 and Attachment.query.count()==0
+    assert not list((tmp_path/"uploads").iterdir())
