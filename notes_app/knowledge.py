@@ -10,7 +10,7 @@ import hashlib
 import re
 from pathlib import Path
 
-REGISTRY_VERSION = "1.0"
+REGISTRY_VERSION = "1.1"
 # Each row states the actual Notes v3 authoring and preview contract.
 # Markdown export preserves source, not a guarantee of third-party rendering.
 CAPABILITIES = (
@@ -35,7 +35,7 @@ CAPABILITIES = (
     ("metadata", "YAML front matter", "partial", "unsupported", "Source retained; not parsed as Notes metadata."),
     ("comments-entities", "Comments and HTML entities", "partial", "partial", "Comments stripped from preview; entities generally decoded."),
     ("toc-page-breaks", "Automatic TOC and print page breaks", "planned", "unsupported", "No structured TOC or page-break output yet."),
-    ("export", "Markdown, Word, PDF and HTML export", "partial", "partial", "Markdown export retains note source with a title; dedicated Word, PDF and HTML exports remain planned."),
+    ("export", "Markdown, Word, PDF and HTML export", "partial", "partial", "Markdown source, static HTML, editable Word and PDF are available; diagrams/equations are labelled source and images are text placeholders."),
 )
 SECTION_CAPS = {
     1: ("text-formatting", "strikethrough"), 2: ("text-formatting",), 3: ("lists", "tasks"),
@@ -46,10 +46,29 @@ SECTION_CAPS = {
 }
 
 
+# Status of formatted exports, not source retention or preview parity.
+EXPORT_SUPPORT = {
+    "text-formatting": ("supported", "supported", "supported"),
+    "lists": ("partial", "supported", "supported"),
+    "tables": ("supported", "partial", "supported"),
+    "links-images": ("partial", "partial", "partial"),
+    "code": ("partial", "partial", "partial"),
+    "quotes": ("partial", "supported", "supported"),
+    "mermaid": ("partial", "partial", "partial"),
+    "graphviz": ("partial", "partial", "partial"),
+    "math": ("partial", "partial", "partial"),
+    "tasks": ("partial", "partial", "partial"),
+    "export": ("partial", "partial", "partial"),
+    "comments-entities": ("partial", "partial", "partial"),
+}
+
+
 def capability_registry():
     return {"version": REGISTRY_VERSION, "markdown_export_note": "Markdown export retains source and prepends the document title; rendering parity is not guaranteed.", "features": [
         {"id": key, "title": title, "editor": editor, "preview": preview, "markdown_export": "partial",
-         "word_export": "planned", "pdf_export": "planned", "html_export": "planned", "notes": detail}
+         "word_export": EXPORT_SUPPORT.get(key, ("unsupported",)*3)[0],
+         "pdf_export": EXPORT_SUPPORT.get(key, ("unsupported",)*3)[1],
+         "html_export": EXPORT_SUPPORT.get(key, ("unsupported",)*3)[2], "notes": detail}
         for key, title, editor, preview, detail in CAPABILITIES
     ]}
 
@@ -97,7 +116,7 @@ def passages():
         f"- **{title}** — editor: {editor}; preview: {preview}. {detail}"
         for _, title, editor, preview, detail in CAPABILITIES)
     capability_text += (
-        "\n\nMarkdown export preserves source; Word, PDF and dedicated HTML export are planned."
+        "\n\nMarkdown export preserves source; static HTML, Word and PDF are available in the Export ribbon. Diagram and equation graphics are not rendered in these exports; source is labelled. Images are text placeholders."
         "\n\n### Current equation syntax\n\n"
         "````markdown\n```math\nP = V I\n```\n````"
         "\n\nUse Insert → Equation for this fenced display syntax. Dollar delimiters are not supported in preview."

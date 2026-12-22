@@ -7,6 +7,8 @@ from pathlib import Path
 from flask import Blueprint, abort, current_app, g, jsonify, render_template, request, send_file, send_from_directory
 from sqlalchemy.exc import SQLAlchemyError
 
+from .document_export import FORMATS, ExportError, export_document
+from io import BytesIO
 from .knowledge import capability_registry, knowledge_context, passage_by_id, search_knowledge
 from .acl import scoped_query, scoped_get
 from .access_plan import PlanError, change_plan, plan_status
@@ -737,6 +739,22 @@ def export_note(note_id: int):
         mimetype="text/markdown",
         headers={"Content-Disposition": f'attachment; filename="note-{note.id}.md"'},
     )
+
+
+@bp.get("/export/note/<int:note_id>.<fmt>")
+def export_formatted_note(note_id: int, fmt: str):
+    if fmt not in FORMATS:
+        abort(404)
+    note = _note_or_404(note_id)
+    try:
+        payload = export_document(note.title, note.content or "", fmt)
+    except ExportError as exc:
+        return jsonify({"error": str(exc)}), 422
+    response = send_file(BytesIO(payload), mimetype=FORMATS[fmt], as_attachment=True,
+                         download_name=f"note-{note.id}.{fmt}")
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @bp.get("/export/backup.zip")

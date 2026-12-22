@@ -17,7 +17,7 @@ export function BlockEditor({source,start,end,kind,onApply,onClose}:Props){
   }
   return <dialog className="import-dialog block-editor" ref={dialog} aria-label="Technical block editor" onCancel={e=>{e.preventDefault();onClose()}}>
     <h2>Technical block editor</h2>
-    <label>Block<select value={choice} onChange={e=>select(Number(e.target.value))}><option value={-1}>Create new block</option>{blocks.map((b,i)=><option key={b.start} value={i}>Line {b.line}: {b.language||'Plain text'}</option>)}</select></label>
+    <label>Block<select aria-label="Block" value={choice} onChange={e=>select(Number(e.target.value))}><option value={-1}>Create new block</option>{blocks.map((b,i)=><option key={b.start} value={i}>Line {b.line}: {b.language||'Plain text'}</option>)}</select></label>
     {choice<0&&<label className="workspace-confirm"><input type="checkbox" checked={append} onChange={e=>setAppend(e.target.checked)}/>Insert at end of document instead of cursor.</label>}
     <label>Language<input list="technical-languages" value={language} onChange={e=>setLanguage(e.target.value)} placeholder="Plain text" maxLength={40}/></label>
     <datalist id="technical-languages">{['text','python','sql','javascript','typescript','bash','powershell','json','yaml','xml','html','css','c','cpp','csharp','java','mermaid','math','dot'].map(l=><option key={l} value={l}/>)}</datalist>

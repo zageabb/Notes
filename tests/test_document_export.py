@@ -1,0 +1,106 @@
+from io import BytesIO
+from docx import Document
+import fitz
+import pytest
+
+from notes_app import create_app
+from notes_app.document_export import export_document, ExportError
+
+SOURCE = '''## Inspection
+
+**Strong** and *emphasis* with `P=VI`.
+
+| Part | Qty |
+| --- | ---: |
+| Relay | **2** |
+
+1. Start
+2. Finish
+
+```python
+print("ok")
+```
+
+```mermaid
+A --> B
+```
+
+```math
+P = V I
+```
+
+![External image](https://example.invalid/secret.png)
+
+[Reference](https://example.invalid/reference)
+
+<img src="file:///etc/passwd" alt="local file">
+<script>alert(1)</script>
+'''
+
+
+def test_html_safe_offline():
+    body = export_document('<Fixture>', SOURCE, "html").decode()
+    assert "&lt;Fixture&gt;" in body and "<table>" in body
+    assert '<td align="right"><strong>2</strong></td>' in body
+    assert "mermaid source" in body and "A --&gt; B" in body
+    assert "math source" in body and "P = V I" in body
+    assert "[Image: External image]" in body and "secret.png" not in body
+    assert "file:///etc/passwd" not in body and "<script" not in body
+    assert 'href="https://example.invalid/reference"' in body
+    assert "default-src 'none'" in body
+
+
+def test_editable_word_tables_and_formatting():
+    doc = Document(BytesIO(export_document("Fixture", SOURCE, "docx")))
+    assert doc.tables[0].cell(1, 0).text == "Relay"
+    p = doc.tables[0].cell(1, 1).paragraphs[0]
+    assert p.text == "2" and p.runs[0].bold
+    assert any(r.text == "Strong" and r.bold for p in doc.paragraphs for r in p.runs)
+    text = "\n".join(p.text for p in doc.paragraphs)
+    assert "mermaid source\nA --> B" in text and 'print("ok")' in text
+    assert "math source\nP = V I" in text and "[Image: External image]" in text
+    assert "secret.png" not in text and "file:///etc/passwd" not in text
+
+
+def test_pdf_pagination_and_source():
+    body = export_document("Fixture", SOURCE + "\n\n" + "\n\n".join(f"Paragraph {i}" for i in range(150)), "pdf")
+    with fitz.open(stream=body, filetype="pdf") as doc:
+        assert len(doc) > 1
+        text = "\n".join(p.get_text() for p in doc)
+        for value in ("Fixture", "Relay", "mermaid source", "A --> B", "math source", "P = V I", "Paragraph 149", "[Image: External image]"):
+            assert value in text
+        assert "secret.png" not in text and "file:///etc/passwd" not in text
+
+
+def test_exports_are_scoped_read_only_and_named(tmp_path):
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path/'test.db'}",
+                      "UPLOAD_FOLDER": str(tmp_path/"uploads")})
+    client = app.test_client()
+    note = client.post("/api/notes", json={"title":"Fixture", "content":SOURCE}).json
+    for fmt, mimetype in (("html", "text/html"), ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"), ("pdf", "application/pdf")):
+        resp = client.get(f"/export/note/{note['id']}.{fmt}")
+        assert resp.status_code == 200 and resp.mimetype == mimetype
+        assert f"note-{note['id']}.{fmt}" in resp.headers["Content-Disposition"]
+        assert "no-store" in resp.headers["Cache-Control"]
+        assert client.get(f"/export/note/99999.{fmt}").status_code == 404
+    assert client.get(f"/export/note/{note['id']}.md").mimetype == "text/markdown"
+    assert client.get(f"/export/note/{note['id']}.exe").status_code == 404
+    assert client.get(f"/api/notes/{note['id']}").json == note
+
+
+def test_export_limits():
+    with pytest.raises(ExportError, match="512 KiB"):
+        export_document("Fixture", "a"*524289, "html")
+    with pytest.raises(ExportError, match="control"):
+        export_document("Fixture", "\x00", "docx")
+
+def test_pdf_does_not_silently_clip_wide_table():
+    content = "| A | B |\n|---|---|\n| " + "a"*1000 + " | END |"
+    try:
+        payload = export_document("Fixture", content, "pdf")
+    except ExportError as exc:
+        assert "retain all text" in str(exc) or "cannot fit" in str(exc)
+    else:
+        with fitz.open(stream=payload, filetype="pdf") as d:
+            text = "".join(p.get_text() for p in d)
+            assert text.count("a") >= 1000 and "END" in text

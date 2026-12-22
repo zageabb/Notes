@@ -77,6 +77,16 @@ try {
  await page.getByRole('button',{name:'Home',exact:true}).click();
  await page.getByRole('button',{name:'Save',exact:true}).click();
  await page.getByRole('status').getByText('Saved',{exact:true}).waitFor({timeout:10000});
+ await page.getByRole('button',{name:'Export',exact:true}).click();
+ for (const [name,extension] of [['HTML','html'],['Word','docx'],['PDF','pdf']]) {
+   const link=page.getByRole('link',{name:'Export '+name,exact:true});
+   const href=await link.getAttribute('href');
+   assert.ok(href?.endsWith('.'+extension));
+   const download=await page.request.get(new URL(href,origin).href);
+   assert.ok(download.ok(), 'Export '+extension+' failed: '+download.status());
+   assert.match(download.headers()['content-disposition'],new RegExp('\\.'+extension));
+ }
+ await page.getByRole('button',{name:'Home',exact:true}).click();
  await page.locator('.preview table').waitFor({timeout:15000});
  await page.locator('.preview code.hljs').waitFor({timeout:20000});
  const svg=page.locator('.preview .diagram svg');
@@ -136,7 +146,7 @@ try {
  const search=page.getByRole('textbox',{name:'Search workspace'});
  await search.fill('Second notebook fixture');
  const filtered=page.getByRole('region',{name:'Filtered documents'});
- await filtered.getByRole('button',{name:/Second notebook fixture/}).waitFor();
+ await filtered.getByRole('button',{name:/^Second notebook fixture/}).waitFor();
  await search.fill('');
  await page.setViewportSize({width:620,height:820});
  await page.getByRole('button',{name:'Toggle navigation'}).click();
@@ -216,5 +226,5 @@ try {
  await page.getByRole('textbox',{name:'Document title'}).waitFor();
  assert.equal(await page.getByRole('textbox',{name:'Document title'}).inputValue(),'Browser smoke');
  assert.deepEqual(errors,[]);
- console.log('PASS browser notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
+ console.log('PASS browser Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
 } finally {await browser.close()}
