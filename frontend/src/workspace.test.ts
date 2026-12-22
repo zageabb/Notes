@@ -257,3 +257,5 @@ test('heading scrolling aligns unique ordered anchors in both directions, with p
   assert.equal(alignedScroll(300,600,900,[],true),450);
   assert.equal(alignedScroll(300,0,900,[],true),0);
 });
+
+import './rewriteStream.test.ts';
