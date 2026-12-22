@@ -132,6 +132,17 @@ def validate_snapshot(rows, uploads: Path):
                 or entry["version"] < 1 or entry["state"] not in {"draft", "approved"} or any(entry[k] != v for k,v in validated.items())):
             raise MigrationError("Invalid custom dictionary scope or entry.")
         seen_terms.add(key)
+    from .ste import validate_pack, FORMAT
+    refs = rows["notes_ste_reference"]
+    if len(refs) > 1:
+        raise MigrationError("Multiple STE references in a single-owner snapshot.")
+    for ref in refs:
+        try:
+            fields = validate_pack({"format":FORMAT,"issue":ref["issue"],"source":ref["source"],"entries":json.loads(ref["entries_json"])})
+        except (ValueError, TypeError):
+            raise MigrationError("Invalid STE reference.") from None
+        if ref["workspace_id"] != wid or ref["scope_key"] != scope_key(wid,None) or ref["version"] < 1 or any(ref[k]!=v for k,v in fields.items()):
+            raise MigrationError("Invalid STE reference scope or digest.")
     hashes = {}
     for attachment in rows["attachment"]:
         name = attachment["stored_name"]

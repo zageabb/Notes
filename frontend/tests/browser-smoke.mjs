@@ -96,6 +96,23 @@ try {
  await dictionary.getByRole('button',{name:'Save entry',exact:true}).click();
  await dictionary.getByText('Draft terminology saved.').waitFor();
  await dictionary.getByRole('button',{name:'Close',exact:true}).click();
+ await page.getByRole('button',{name:'STE vocabulary check',exact:true}).click();
+ const ste=page.getByRole('dialog',{name:'STE vocabulary review'});
+ await ste.getByText('No reference loaded',{exact:true}).waitFor();
+ await ste.getByText('Import an authorized reference',{exact:true}).click();
+ const refPack={format:'notes-ste-reference-v1',issue:'Synthetic browser fixture',source:'Test only',entries:[{word:'Inspection',part_of_speech:'noun',status:'allowed',meaning:'Synthetic',forms:[],alternatives:[]},{word:'Relay',part_of_speech:'noun',status:'not_allowed',meaning:'Synthetic',forms:[],alternatives:['Example']}]};
+ await ste.getByLabel('Reference JSON').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(refPack))});
+ await ste.getByLabel('I am authorized to store and use this reference',{exact:false}).check();
+ await ste.getByRole('button',{name:'Import reference',exact:true}).click();
+ await ste.getByText('Synthetic browser fixture',{exact:true}).waitFor();
+ await ste.getByRole('button',{name:'Check current document'}).click();
+ await ste.getByRole('button',{name:'Listed as not allowed: 1',exact:true}).click();
+ await ste.getByText('Alternatives: Example',{exact:true}).waitFor();
+ await ste.getByRole('button',{name:/Line /}).click();
+ const selected=await page.getByRole('textbox',{name:'Markdown source'}).evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd));
+ assert.equal(selected,'Relay');
+ await page.getByRole('button',{name:'split',exact:true}).click();
+
  await page.getByRole('button',{name:'Export',exact:true}).click();
  for (const [name,extension] of [['HTML','html'],['Word','docx'],['PDF','pdf']]) {
    const link=page.getByRole('link',{name:'Export '+name,exact:true});
@@ -174,14 +191,17 @@ try {
  assert.equal(await splitGrip.getAttribute('aria-valuenow'),'55');
  // Exercise the assistant with a synthetic response, not an actual model.
  await page.getByLabel('Include matching approved custom terminology').check();
+ await page.getByLabel('Include current document vocabulary findings in AI request').check();
  await page.route('**/api/ai/chat',route=>{
    assert.equal(route.request().postDataJSON().include_dictionary,true);
-   return route.fulfill({json:{answer:'Synthetic response\n'.repeat(200),dictionary_references:[{id:1,version:1,term:'CT',scope:'library'}]}});
+   assert.equal(route.request().postDataJSON().include_ste,true);
+   return route.fulfill({json:{answer:'Synthetic response\n'.repeat(200),dictionary_references:[{id:1,version:1,term:'CT',scope:'library'}],ste_evidence:{reference:{issue:'Synthetic browser fixture'},counts:{listed_allowed:1},source_digest:'synthetic'}}});
  });
  await page.getByRole('textbox',{name:'Ask AI'}).fill('Synthetic question');
  await page.getByRole('button',{name:'Send',exact:true}).click();
  await page.getByText('Synthetic response',{exact:false}).waitFor();
  await page.getByText('CT · v1 · library',{exact:true}).waitFor();
+ await page.getByText('Vocabulary evidence supplied (not compliance)',{exact:true}).waitFor();
  const assistantScroll=page.locator('.assistant-scroll');
  await assistantScroll.evaluate(el=>{el.scrollTop=el.scrollHeight});
  assert.ok(await assistantScroll.evaluate(el=>el.scrollTop)>0);
@@ -273,5 +293,5 @@ try {
  await page.getByRole('textbox',{name:'Document title'}).waitFor();
  assert.equal(await page.getByRole('textbox',{name:'Document title'}).inputValue(),'Browser smoke');
  assert.deepEqual(errors,[]);
- console.log('PASS browser dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
+ console.log('PASS browser STE vocabulary review, dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
 } finally {await browser.close()}

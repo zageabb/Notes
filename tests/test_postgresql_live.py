@@ -83,6 +83,7 @@ def test_pg_additive_access_plan_schema_and_rehearsal(pg_uri, tmp_path):
     with app.app_context():
         db.session.execute(text("DROP TABLE notes_workspace_access_plan_event"))
         db.session.execute(text("DROP TABLE notes_dictionary_entry"))
+        db.session.execute(text("DROP TABLE notes_ste_reference"))
         db.session.commit()
         db.engine.dispose()
     app = create_app(settings)
@@ -97,6 +98,10 @@ def test_pg_additive_access_plan_schema_and_rehearsal(pg_uri, tmp_path):
         "forms":[],"source":"Synthetic fixture","approved":True}})
     assert dictionary.status_code == 201
     assert c.get(f"/api/v3/dictionary?note_id={doc['id']}", headers=HEADERS).json["entries"][0]["term"] == "CT"
+    from test_ste import upload, check
+    assert upload(c,headers=HEADERS).status_code == 200
+    report=check(c,doc["id"],"widget CT",headers=HEADERS)
+    assert report.json["counts"] == {"listed_allowed":1,"custom_approved":1}
     assert c.get("/api/notebooks", headers={**HEADERS, "X-UDA-User": "future@example.invalid"}).status_code == 403
     with app.app_context():
         db.engine.dispose()
