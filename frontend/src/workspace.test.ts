@@ -139,3 +139,57 @@ test('table insertion preserves surrounding source and refuses selected text, sp
   assert.throws(()=>insertTable('```\n\n\n```',5,5,grid),/outside code/);
   assert.equal(findTables(insertTable('',0,0,grid)).length,1);
 });
+
+import {blockTemplates,findBlocks,fencedMarkdown,replaceBlock,insertBlock,blockDisplay,equationOptions} from './blocks.ts';
+import katex from 'katex';
+test('technical editor preserves exact source ranges, CRLF and neighbouring blocks',()=>{
+  const before='# Header\r\n\r\n',raw='~~~python  \r\nprint("A")\r\n~~~  ',after='\r\n\r\n~~~mermaid\r\nflowchart LR\r\n A-->B\r\n~~~\r\n';
+  const src=before+raw+after,blocks=findBlocks(src);
+  assert.equal(blocks.length,2);
+  assert.equal(blocks[0].source,raw);
+  assert.equal(replaceBlock(src,blocks[0],'python','print("A")'),src);
+  const result=replaceBlock(src,blocks[0],'sql','SELECT 1;\nSELECT 2;');
+  assert.equal(result,before+'~~~sql\r\nSELECT 1;\r\nSELECT 2;\r\n~~~'+after);
+  assert.equal(findBlocks(result)[1].source,blocks[1].source);
+  assert.throws(()=>replaceBlock(src.replace('print','changed'),blocks[0],'python','x'),/changed/);
+});
+test('technical editor selects longer fence when body contains literal closing fences',()=>{
+  const body='alpha\n```\nomega\n';
+  const serialized=fencedMarkdown('text',body);
+  assert.ok(serialized.startsWith('````text\n'));
+  const [block]=findBlocks(serialized);
+  assert.equal(block.body,body);
+  assert.equal(block.language,'text');
+  assert.throws(()=>fencedMarkdown('python\nother','x'),/language/);
+  assert.throws(()=>fencedMarkdown('text','x'.repeat(100001)),/exceeds/);
+  for(const item of Object.values(blockTemplates)){
+    const [b]=findBlocks(fencedMarkdown(item.language,item.body));
+    assert.equal(b.body,item.body);
+  }
+});
+test('technical editor refuses ambiguous fenced contexts and unsafe insertions',()=>{
+  const raw='```python\nprint(1)\n```';
+  for(const source of ['---\n'+raw+'\n---','<div>\n\n'+raw+'\n\n</div>','   '+raw,'```{.python}\nx\n```','```python\nunfinished'])assert.deepEqual(findBlocks(source),[]);
+  assert.throws(()=>insertBlock('paragraph',2,2,'math','x'),/start or end/);
+  assert.throws(()=>insertBlock('paragraph',0,3,'math','x'),/selecting/);
+  assert.throws(()=>insertBlock(raw,10,10,'math','x'),/existing block/);
+  assert.throws(()=>insertBlock('```python\n\n',11,11,'math','x'),/outside/);
+  const appended=insertBlock(raw,raw.length,raw.length,'math','P=VI');
+  assert.ok(appended.startsWith(raw+'\n\n'));
+  assert.equal(findBlocks(appended).length,2);
+  assert.equal(blockDisplay('dot'),'graphviz');
+  assert.equal(blockDisplay('latex'),'code');
+});
+test('locked KaTeX renderer supports equations without trusted external assets',()=>{
+  const tex=String.raw`\frac{V}{I}=R`;
+  const rendered=katex.renderToString(tex,equationOptions(tex));
+  assert.match(rendered,/class="katex-display"/);
+  assert.match(rendered,/mfrac/);
+  for(const input of [String.raw`\href{https://example.invalid}{x}`,String.raw`\includegraphics{https://example.invalid/x.png}`]){
+    // Untrusted commands either fail or render as text, never as active URLs.
+    try{const html=katex.renderToString(input,equationOptions(input));assert.doesNotMatch(html,/<(?:a|img)\b/i);assert.doesNotMatch(html,/(?:href|src)="https:/i)}
+    catch(e){assert.ok(e instanceof katex.ParseError)}
+  }
+  assert.throws(()=>equationOptions('x'.repeat(10001)));
+  assert.notEqual(equationOptions('x').macros,equationOptions('x').macros);
+});

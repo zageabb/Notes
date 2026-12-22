@@ -162,3 +162,17 @@ The editor supports explicit rectangular top-level pipe tables with 1–50 data
 rows and 1–20 columns, including escaped pipes and matched inline code spans.
 Unsupported or ambiguous structures remain in source mode. Merged cells,
 rich tables and Word/PDF export are later work.
+
+### Phase 3B: technical blocks and equations
+
+In **Insert**, choose Code block, Mermaid, Equation or Graphviz source.
+The technical block editor lets you select an existing simple top-level
+fenced block, change its language and source, or create a new block. Apply
+changes to the draft and save normally. Code is never executed. The preview
+includes source copy controls, existing local code highlighting and Mermaid
+rendering, and locally bundled KaTeX display math for fenced math blocks
+(e.g. TeX source `P=VI`). Invalid diagrams/equations retain their source.
+Graphviz DOT is editable source only; inline math and graphical Graphviz
+rendering are not implemented yet. Unsupported or ambiguous blocks remain
+editable in Markdown source. No new dependency installation or schema change
+is required: KaTeX is already in the pinned Mermaid dependency tree.

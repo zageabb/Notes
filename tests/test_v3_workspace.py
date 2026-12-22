@@ -159,3 +159,12 @@ def test_markdown_table_alignment_is_rendered_without_arbitrary_styles():
     assert '<td align="right">z</td>' in html
     unsafe = render_markdown('<table><tr><td align="evil" style="position:fixed" onclick="alert(1)">test</td></tr></table>')
     assert 'align="evil"' not in unsafe and 'style=' not in unsafe and 'onclick=' not in unsafe
+
+
+def test_technical_fences_preserve_tex_and_dot_as_safe_source():
+    from notes_app.services import render_markdown
+    source = r'\frac{V}{I}=R'
+    html = render_markdown("~~~math\n" + source + "\n~~~\n\n~~~dot\ndigraph G { A -> B; }\n~~~\n\n~~~python\n<script>bad()</script>\n~~~")
+    assert 'class="language-math"' in html and source in html
+    assert 'class="language-dot"' in html and 'digraph G { A -&gt; B; }' in html
+    assert '<script>' not in html and '&lt;script&gt;bad()&lt;/script&gt;' in html

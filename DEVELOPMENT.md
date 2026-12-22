@@ -457,7 +457,7 @@ Priority: High
 Owner/Agent: ChatGPT
 Branch: notes-v3-phase3a-table-editor
 Depends on: DEV-013 merged; full multiuser activation deferred by user.
-Integration status: implementation/local regression; ForgeBridge and independent browser acceptance pending.
+Integration status: PR #20 merged; independent browser acceptance pending.
 
 Requirement: enable practical interactive creation and editing of tables while preserving Markdown source, other document blocks and the v2 fallback. No new document model, dependency or database migration yet.
 
@@ -466,6 +466,25 @@ Implementation: conservative top-level pipe-table adapter with exact source offs
 Evidence:
 - Files: frontend/src/tables.ts, TableEditor.tsx, main.tsx, style.css, workspace.test.ts, frontend/tests/browser-smoke.mjs, notes_app/services.py, tests/test_v3_workspace.py.
 - Local: 12 frontend tests, 51 backend tests passed; 3 optional live PostgreSQL tests skipped. Source preservation, code/fence/HTML/ragged rejection, stale block, dimensions/alignment and sanitization covered. TypeScript/Vite build and UDA manifest verification; browser smoke extended, actual browser acceptance pending.
-- [ ] Exact-head ForgeBridge CI and merge approval.
+- [x] ForgeBridge exact-head CI passed at 9c81f1da34878822b92f57a90703fd163003bb65; PR #20 merged at c1f1a78f67dd3ac537512a67637c3d2fed04bb8a.
 - [ ] Independent browser acceptance at root and UDA prefix; create/edit/save/reopen, preview and v2 fallback.
 - [ ] Later Phase 3 increments: code/diagram/equation editing, rich-mode/model and export parity, Knowledge reference.
+
+### DEV-015 — Notes 3 Phase 3B: technical blocks and local equation rendering
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase3b-technical-blocks
+Depends on: DEV-014 merged; full multiuser activation deferred.
+Integration status: implementation/local regression; ForgeBridge and independent browser acceptance pending.
+
+Requirement: interactively create/edit code, Mermaid, equation and Graphviz source blocks without rewriting neighbouring Markdown or executing displayed code. Use existing locally packaged engines.
+
+Implementation: conservative top-level fenced-block adapter, byte-preserving unchanged source (including CRLF), stale target checks and fence length adjusted for literal closing markers; source editor with language selector, templates, explicit draft apply and discard. Per-block language/copy-source controls; existing local Highlight.js and Mermaid (strict, sanitized SVG), added locally bundled KaTeX display math for fenced math blocks, with no trust, bounded expansion/size/source and isolated macros. Failed render retains source; DOT source is editable and explicitly labelled as not rendered. Only simple top-level fences are available for structured editing; ambiguous HTML, front matter and unsupported attributes require source mode. KaTeX 0.16.47 is already locked as a Mermaid dependency; no package/lockfile change, no new CI image. DiagramBridge repository README lookup returned empty repository; Graphviz rendering awaits that integration or separate approved renderer, not arbitrary host subprocesses. Inline equation syntax, advanced AST/rich editor and Word/PDF parity remain future work.
+
+Evidence:
+- Files: frontend/src/blocks.ts, BlockEditor.tsx, main.tsx, style.css, workspace.test.ts, frontend/tests/browser-smoke.mjs, tests/test_v3_workspace.py.
+- Local: 16 frontend tests passed, including fenced-source preservation, unsupported/fake insertion rejection, literal fence handling, KaTeX output and blocked trusted URL commands. 52 backend tests passed; 3 live PostgreSQL tests skipped. TypeScript/Vite build succeeded (existing chunk-size warning); UDA manifest verified 65 assets including KaTeX fonts. Browser smoke expanded and syntax checked; actual browser acceptance pending (local Chromium binary unavailable).
+- [ ] Exact-head ForgeBridge CI and review/merge approval.
+- [ ] Independent browser acceptance for source/preview modes, local font and script loading, code/Math/Mermaid/DOT source, save/reopen and v2 fallback.
+- [ ] Later increment: Markdown capability registry and Knowledge reference; Graphviz graphical renderer and inline equations remain pending.

@@ -3,6 +3,9 @@ import {createRoot} from 'react-dom/client';
 import {api, draftFor,proposalMatches,sameDraft,url,clamp,normaliseLayout,defaultLayout,groupedNotes,syncedScroll,fetchNavigation,validateMarkdownSelection,sectionPath,sectionOptions,sectionChildren,type Section,type Destination,type MoveTarget,type MarkdownImportResult,type LayoutPreferences,type NavigationNote,type Note,type Summary,type Notebook,type Draft,type Proposal} from './workspace';
 import './style.css';
 import {TableEditor} from './TableEditor';
+import {BlockEditor} from './BlockEditor';
+import {blockDisplay,equationOptions,type BlockKind} from './blocks';
+import 'katex/dist/katex.min.css';
 import 'highlight.js/styles/github.css';
 
 const empty: Draft={title:'',content:'',tags:'',notebook_id:null,section_id:null};
@@ -46,18 +49,45 @@ function Preview({content}:{content:string}) {
         if(cancelled||!host.current)return;
         const codes=Array.from(host.current.querySelectorAll<HTMLElement>('pre > code'));
         for(const code of codes){
-          if(code.classList.contains('language-mermaid')){
+          if(cancelled||!code.isConnected)break;
+          const pre=code.parentElement;if(!pre)continue;
+          const language=Array.from(code.classList).find(c=>c.startsWith('language-'))?.slice(9)||'';
+          const type=blockDisplay(language),raw=code.textContent||'';
+          // The toolbar contains no interpolated HTML. Source is retained for
+          // copy even when a local renderer replaces its preview.
+          const frame=document.createElement('div');frame.className='technical-preview';
+          const bar=document.createElement('div');bar.className='technical-toolbar';
+          const label=document.createElement('span');label.textContent=language||'Plain text';
+          const copy=document.createElement('button');copy.type='button';copy.textContent='Copy source';
+          copy.setAttribute('aria-label','Copy '+(language||'plain text')+' source');
+          copy.onclick=async()=>{try{await navigator.clipboard.writeText(raw);copy.textContent='Copied'}catch{copy.textContent='Copy unavailable'}};
+          bar.append(label,copy);pre.replaceWith(frame);frame.append(bar,pre);
+          function failure(message:string){const notice=document.createElement('p');notice.className='notice';notice.textContent=message;bar.after(notice)}
+          if(type==='mermaid'){
             try{
               const [mermaid,{default:purify}]=await Promise.all([loadMermaid(),import('dompurify')]);
-              if(cancelled||!code.isConnected)return;
+              if(cancelled||!pre.isConnected)return;
               mermaid.initialize({startOnLoad:false,securityLevel:'strict',htmlLabels:false,flowchart:{htmlLabels:false},maxTextSize:50000});
-              const result=await mermaid.render('diagram-'+String(++diagramSequence),code.textContent||'');
-              if(cancelled||!code.isConnected)return;
-              const block=document.createElement('div'); block.className='diagram';
+              const result=await mermaid.render('diagram-'+String(++diagramSequence),raw);
+              if(cancelled||!pre.isConnected)return;
+              const block=document.createElement('div');block.className='diagram';
               block.innerHTML=purify.sanitize(result.svg,{USE_PROFILES:{svg:true,svgFilters:true}});
-              code.parentElement?.replaceWith(block);
-            }catch{if(!cancelled){setError('A Mermaid diagram could not render. Its source is retained.');}}
-          }else if(code.className&&hl.getLanguage(code.className.replace('language-',''))){hl.highlightElement(code);}
+              pre.replaceWith(block);
+            }catch{if(!cancelled)failure('Mermaid could not render. Source retained.')}
+          }else if(type==='math'){
+            try{
+              const options=equationOptions(raw);
+              // KaTeX is already pinned in the existing Mermaid dependency tree.
+              const {default:katex}=await import('katex');
+              if(cancelled||!pre.isConnected)return;
+              const block=document.createElement('div');block.className='equation';
+              katex.render(raw,block,options);
+              pre.replaceWith(block);
+            }catch{if(!cancelled)failure('Equation could not render. Source retained.')}
+          }else{
+            if(type==='graphviz')failure('Graphviz rendering is not available yet; DOT source retained.');
+            if(language&&hl.getLanguage(language))hl.highlightElement(code);
+          }
         }
       }catch(e){if(!cancelled)setError(String(e));}
     };
@@ -209,6 +239,7 @@ function Workspace(){
   const [searchState,setSearchState]=useState<'loading'|'ready'|'error'>('loading');
   const [skills,setSkills]=useState<Skill[]>([]),[question,setQuestion]=useState(''),[scope,setScope]=useState('current'),[chat,setChat]=useState<{role:string;text:string}[]>([]);
   const [proposal,setProposal]=useState<Proposal|null>(null),[forceRevision,setForceRevision]=useState(false),[tableEdit,setTableEdit]=useState<{noteId:number;source:string;start:number;end:number}|null>(null);
+  const [blockEdit,setBlockEdit]=useState<{noteId:number;source:string;start:number;end:number;kind:BlockKind}|null>(null);
   const editor=useRef<HTMLTextAreaElement>(null), loadSequence=useRef(0);
   const dirty=!!note&&!sameDraft(draft,draftFor(note));
   const editable=!!note&&!note.deleted&&!busy;
@@ -283,13 +314,13 @@ function Workspace(){
     }catch(e){error(e)}finally{setBusy(false)}
   }
   async function newFolder(){const name=window.prompt('Notebook name');if(!name?.trim())return;try{const created=await api<Notebook>('api/notebooks',{method:'POST',body:JSON.stringify({name})});setNotebooks(await api('api/notebooks'));setFolder(created.id);setSelectedSection(null);setView('all');setQuery('');setLayout(l=>({...l,expanded:[...new Set([...l.expanded,created.id])]}));setStatus('Notebook ready')}catch(e){error(e)}}
-  function openTable(){
+  function openTechnicalEditor(kind?:BlockKind){
     if(!note||!editable)return;
     const el=editor.current, source=draft.content;
     // Textareas normalize CRLF to LF; map DOM positions back to exact source.
     const originalOffset=(offset:number)=>{let i=0,j=0;while(i<source.length&&j<offset){i+=source.slice(i,i+2)==='\r\n'?2:1;j++}return i};
     const start=el?originalOffset(el.selectionStart):source.length,end=el?originalOffset(el.selectionEnd):source.length;
-    setTableEdit({noteId:note.id,source,start,end});
+    if(kind)setBlockEdit({noteId:note.id,source,start,end,kind});else setTableEdit({noteId:note.id,source,start,end});
   }
   function insert(text:string,wrap?:string){if(!editable)return;const el=editor.current;const a=el?.selectionStart??draft.content.length,b=el?.selectionEnd??a;const value=wrap?text+draft.content.slice(a,b)+wrap:text;update({content:draft.content.slice(0,a)+value+draft.content.slice(b)});if(mode==='preview')setMode('source');requestAnimationFrame(()=>{editor.current?.focus();editor.current?.setSelectionRange(a+value.length,a+value.length)})}
   async function ask(){const message=question.trim();if(!message||aiBusy)return;if(dirty){setStatus('Save document changes before sending its context to AI.');return}setQuestion('');setAiBusy(true);setChat(c=>[...c,{role:'You',text:message}]);try{const result=await api<{answer:string}>('api/ai/chat',{method:'POST',body:JSON.stringify({message,note_id:note?.id,scope,section_id:selectedSection})});setChat(c=>[...c,{role:'Assistant',text:result.answer}])}catch(e){setChat(c=>[...c,{role:'Error',text:String(e)}])}finally{setAiBusy(false)}}
@@ -364,11 +395,11 @@ function Workspace(){
   }
   const layoutStyle={'--navigation-width':layout.navigationWidth+'px','--assistant-width':layout.assistantWidth+'px','--split-first':layout.split+'fr','--split-second':(100-layout.split)+'fr'} as React.CSSProperties;
   return <div className="workspace" style={layoutStyle}>
-    <header className="top"><div className="brand"><span className="logo">N</span><strong>Notes</strong><small>3.0 · Phase 2B.3B</small></div><input className="search" aria-label="Search workspace" placeholder="Search workspace…" value={query} onChange={e=>setQuery(e.target.value)}/><select className="search-scope" aria-label="Search scope" value={searchScope} onChange={e=>setSearchScope(e.target.value)}><option value="all">All notebooks</option><option value="notebook" disabled={folder===null}>Selected notebook</option><option value="section" disabled={selectedSection===null}>Selected section</option></select><div className="topActions">{workspaceState?.available&&<button onClick={()=>setWorkspaceOpen(true)} disabled={busy||dirty}>{workspaceState.provisioned?'Private workspace':'Set up workspace'}</button>}<button onClick={()=>setLeft(!left)} aria-label="Toggle navigation" aria-expanded={left}>Navigation</button><button onClick={()=>setRight(!right)} aria-label="Toggle assistant" aria-expanded={right}>Assistant</button><button onClick={()=>patchLayout({dark:!dark})}>{dark?'Light':'Dark'}</button><a href={url('')} className="button" onClick={e=>{if(!allowLeave())e.preventDefault()}}>Notes v2</a></div></header>
+    <header className="top"><div className="brand"><span className="logo">N</span><strong>Notes</strong><small>3.0 · Phase 3B</small></div><input className="search" aria-label="Search workspace" placeholder="Search workspace…" value={query} onChange={e=>setQuery(e.target.value)}/><select className="search-scope" aria-label="Search scope" value={searchScope} onChange={e=>setSearchScope(e.target.value)}><option value="all">All notebooks</option><option value="notebook" disabled={folder===null}>Selected notebook</option><option value="section" disabled={selectedSection===null}>Selected section</option></select><div className="topActions">{workspaceState?.available&&<button onClick={()=>setWorkspaceOpen(true)} disabled={busy||dirty}>{workspaceState.provisioned?'Private workspace':'Set up workspace'}</button>}<button onClick={()=>setLeft(!left)} aria-label="Toggle navigation" aria-expanded={left}>Navigation</button><button onClick={()=>setRight(!right)} aria-label="Toggle assistant" aria-expanded={right}>Assistant</button><button onClick={()=>patchLayout({dark:!dark})}>{dark?'Light':'Dark'}</button><a href={url('')} className="button" onClick={e=>{if(!allowLeave())e.preventDefault()}}>Notes v2</a></div></header>
     <nav className="tabs" aria-label="Editor tools">{['Home','Insert','Review','Export'].map(x=><button className={ribbon===x?'active':''} onClick={()=>setRibbon(x)} key={x}>{x}</button>)}</nav>
     <div className="ribbon">
       {ribbon==='Home'&&<><button onClick={create} disabled={busy} className="primary">+ New document</button><button onClick={()=>setImportOpen(true)} disabled={busy}>Import Markdown</button><button onClick={save} disabled={!dirty||busy||!!note?.deleted}>Save</button><button onClick={()=>insert('**','**')} disabled={!editable}>Bold</button><button onClick={()=>insert('*','*')} disabled={!editable}>Italic</button><button onClick={()=>insert('\n## ')} disabled={!editable}>Heading</button><button onClick={()=>insert('\n- ')} disabled={!editable}>List</button></>}
-      {ribbon==='Insert'&&<><button disabled={!editable} onClick={openTable}>Table</button><button disabled={!editable} onClick={()=>insert('\n```python\n# Code\n```\n')}>Code block</button><button disabled={!editable} onClick={()=>insert('\n```mermaid\nflowchart LR\n A[Start] --> B[Finish]\n```\n')}>Mermaid</button><label className={'button '+(!editable?'disabled':'')}>Attach file<input type="file" disabled={!editable} hidden onChange={e=>{const f=e.target.files?.[0];if(f)void attach(f);e.target.value=''}}/></label></>}
+      {ribbon==='Insert'&&<><button disabled={!editable} onClick={()=>openTechnicalEditor()}>Table</button><button disabled={!editable} onClick={()=>openTechnicalEditor('code')}>Code block</button><button disabled={!editable} onClick={()=>openTechnicalEditor('mermaid')}>Mermaid</button><button disabled={!editable} onClick={()=>openTechnicalEditor('math')}>Equation</button><button disabled={!editable} onClick={()=>openTechnicalEditor('graphviz')}>Graphviz source</button><label className={'button '+(!editable?'disabled':'')}>Attach file<input type="file" disabled={!editable} hidden onChange={e=>{const f=e.target.files?.[0];if(f)void attach(f);e.target.value=''}}/></label></>}
       {ribbon==='Review'&&<><button onClick={()=>setRight(true)}>AI review</button><span>STE checks and shared review will be added in later phases.</span></>}
       {ribbon==='Export'&&<><a className={'button '+(!note||dirty?'disabled':'')} href={note&&!dirty?url('export/note/'+note.id+'.md'):undefined}>Export Markdown</a><a className="button" href={url('export/backup.zip')}>Backup ZIP</a><span>Word/PDF export is planned.</span></>}
       <div className="mode" aria-label="Editor mode">{(['source','split','preview'] as const).map(x=><button key={x} className={mode===x?'active':''} aria-pressed={mode===x} onClick={()=>setMode(x)}>{x}</button>)}</div>{mode==='split'&&<button className={layout.sync?'active sync-toggle':'sync-toggle'} aria-pressed={layout.sync} onClick={()=>patchLayout({sync:!layout.sync})}>Sync scroll</button>}
@@ -398,6 +429,7 @@ function Workspace(){
     <div className="chat" aria-live="polite">{chat.map((c,i)=><section key={i}><strong>{c.role}</strong><p>{c.text}</p></section>)}{aiBusy&&<p>Working…</p>}</div></div><form onSubmit={e=>{e.preventDefault();void ask()}}><textarea aria-label="Ask AI" placeholder="Ask about your documents…" value={question} onChange={e=>setQuestion(e.target.value)}/><button className="primary" type="submit" disabled={aiBusy||!question.trim()||(scope==='section'&&selectedSection===null)}>Send</button></form></aside></>}
     </div>
     <footer role="status"><span>{status}</span><span>{note?draft.content.trim().split(/\s+/).filter(Boolean).length+' words · '+(dirty?'Unsaved changes':'Saved'):'No document selected'} · Single-user preview</span></footer>
+    {blockEdit&&<BlockEditor source={blockEdit.source} start={blockEdit.start} end={blockEdit.end} kind={blockEdit.kind} onClose={()=>setBlockEdit(null)} onApply={content=>{if(!editable||note?.id!==blockEdit.noteId||draft.content!==blockEdit.source)throw new Error('Document changed. Reopen the block editor.');update({content});setBlockEdit(null);if(mode==='preview')setMode('split')}}/>}
     {tableEdit&&<TableEditor source={tableEdit.source} start={tableEdit.start} end={tableEdit.end} onClose={()=>setTableEdit(null)} onApply={content=>{if(!editable||note?.id!==tableEdit.noteId||draft.content!==tableEdit.source)throw new Error('Document changed. Reopen the table editor.');update({content});setTableEdit(null);if(mode==='preview')setMode('split')}}/>}
     {notebookMenu&&<div className="modal"><section role="dialog" aria-label="Notebook actions"><h2>{notebookMenu.name}</h2><div className="section-actions"><button onClick={()=>{setNotebookMenu(null);void newSection(notebookMenu.id,null)}}>New section</button><button disabled={notebookMenu.name.toLowerCase()==='inbox'} onClick={()=>{setNotebookMenu(null);void renameNotebook(notebookMenu)}}>Rename</button><button onClick={()=>setNotebookMenu(null)}>Close</button></div></section></div>}
     {documentMenu&&<div className="modal"><section role="dialog" aria-label="Document actions"><h2>{documentMenu.title}</h2><div className="section-actions"><button onClick={()=>{setDocumentMenu(null);void renameDocument(documentMenu)}}>Rename</button><button onClick={()=>startMove(documentTarget(documentMenu))}>Move to…</button><button onClick={()=>setDocumentMenu(null)}>Close</button></div></section></div>}
