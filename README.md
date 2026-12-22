@@ -222,3 +222,25 @@ Word tables remain editable; diagrams and equations are raster pictures, not
 native editable shapes/equations. Graphviz source and the exact Markdown remain
 available. Custom template files, native graphics and full parity are later
 work. No new CI container or dependency changes.
+
+### Phase 5A: custom dictionary
+
+Open **Review → Custom dictionary**. Choose **Library / workspace** or
+**Current document**, enter a technical term or abbreviation, part of speech,
+meaning/expansion, optional alternative forms and source, then explicitly
+approve it when reviewed. Draft entries are not used by the AI. Edits require
+re-approval in the UI. JSON exports are portable; imports are atomic, never
+overwrite duplicates and always start as drafts (up to 250 entries, 2 MiB per
+batch). Dictionary data is included in the Notes ZIP metadata and database.
+Existing databases receive an additive table; keep the verified backup before
+deployment. Explicit owner workspace adoption moves legacy dictionary entries
+into the private workspace. Permanently deleting a document removes its
+document dictionary.
+
+In the AI panel, optionally check **Include matching approved custom
+terminology**. The assistant receives only matching reviewed entries from
+the workspace and the relevant current document; supplied term versions
+are displayed. Built-in knowledge-only mode excludes custom terminology.
+The model cannot change the dictionary or documents directly. Custom
+approval is not ASD-STE100 approval, and the official standard and word-by-word
+checker are not included in this release.

@@ -15,8 +15,8 @@ ROLE_CAPABILITIES = {
 }
 
 ROUTE_CAPABILITIES = {
-    "read": "workspace_v3 navigation_v3 list_notebooks list_sections identity_v3 workspace_status get_note search attachment_file versions markdown_preview export_note export_formatted_note export_manifest export_enhanced ai_skills knowledge_search knowledge_section service_worker",
-    "edit": "create_note import_markdown_v3 update_note archive_note trash_note restore_note upload_attachment delete_attachment restore_version",
+    "read": "workspace_v3 navigation_v3 list_notebooks list_sections identity_v3 workspace_status get_note search attachment_file versions markdown_preview export_note export_formatted_note export_manifest export_enhanced ai_skills knowledge_search knowledge_section dictionary_list dictionary_export service_worker",
+    "edit": "create_note import_markdown_v3 update_note archive_note trash_note restore_note upload_attachment delete_attachment restore_version dictionary_create dictionary_update dictionary_delete dictionary_import",
     "organize": "create_section change_section delete_section delete_notebook rename_notebook create_notebook",
     "purge": "purge_note",
     "ai": "ai_chat ai_skill",

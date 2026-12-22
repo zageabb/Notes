@@ -2,7 +2,7 @@
 from flask import current_app, g
 
 from .access import normalize_owner
-from .models import Account, Note, Notebook, Section, Workspace, WorkspaceMembership, db
+from .models import Account, DictionaryEntry, Note, Notebook, Section, Workspace, WorkspaceMembership, db
 from .sections import begin_structure_write
 
 
@@ -75,6 +75,16 @@ def bootstrap_private_workspace():
     db.session.flush()
     db.session.add(WorkspaceMembership(workspace_id=workspace.id, account_id=account.id, role="owner"))
     Notebook.query.update({Notebook.workspace_id: workspace.id}, synchronize_session=False)
+    # Legacy dictionaries become part of the explicitly adopted private library.
+    from .dictionary import scope_key
+    note_ids = {row[0] for row in db.session.query(Note.id)}
+    if any(e.workspace_id is not None or e.scope_key != scope_key(None, e.note_id)
+           or (e.note_id is not None and e.note_id not in note_ids) for e in DictionaryEntry.query):
+        raise WorkspaceError("Dictionary ownership is inconsistent. Inspect a recovered copy.")
+    DictionaryEntry.query.filter_by(note_id=None).update(
+        {DictionaryEntry.workspace_id: workspace.id, DictionaryEntry.scope_key: f"library:{workspace.id}"}, synchronize_session=False)
+    DictionaryEntry.query.filter(DictionaryEntry.note_id.isnot(None)).update(
+        {DictionaryEntry.workspace_id: workspace.id}, synchronize_session=False)
     db.session.commit()
     return workspace, True
 

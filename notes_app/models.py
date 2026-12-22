@@ -129,3 +129,30 @@ class NoteRevision(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
 
     note = db.relationship("Note", backref=db.backref("revisions", lazy="dynamic", cascade="all, delete-orphan"))
+
+
+class DictionaryEntry(db.Model):
+    """Locally curated terminology, separate from any licensed STE dictionary."""
+    __tablename__ = "notes_dictionary_entry"
+    id = db.Column(id_type, primary_key=True)
+    workspace_id = db.Column(id_type, db.ForeignKey("notes_workspace.id"), nullable=True, index=True)
+    note_id = db.Column(id_type, db.ForeignKey("note.id", ondelete="CASCADE"), nullable=True, index=True)
+    scope_key = db.Column(db.String(64), nullable=False)
+    term = db.Column(db.String(120), nullable=False)
+    term_key = db.Column(db.String(240), nullable=False)
+    kind = db.Column(db.String(16), nullable=False)
+    part_of_speech = db.Column(db.String(20), nullable=False)
+    meaning = db.Column(db.String(1000), nullable=False)
+    forms_json = db.Column(db.Text, nullable=False, default="[]")
+    source = db.Column(db.String(500), nullable=False, default="")
+    state = db.Column(db.String(12), nullable=False, default="draft")
+    version = db.Column(db.Integer, nullable=False, default=1)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (
+        db.UniqueConstraint("scope_key", "term_key", "kind", "part_of_speech", name="dictionary_unique_term"),
+        db.CheckConstraint("kind IN ('term','abbreviation')", name="dictionary_kind"),
+        db.CheckConstraint("state IN ('draft','approved')", name="dictionary_state"),
+        db.CheckConstraint("version >= 1", name="dictionary_version"),
+        {"sqlite_autoincrement": True},
+    )

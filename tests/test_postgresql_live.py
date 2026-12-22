@@ -82,6 +82,7 @@ def test_pg_additive_access_plan_schema_and_rehearsal(pg_uri, tmp_path):
     doc = c.post("/api/notes", json={"title": "Existing document"}, headers=HEADERS).json
     with app.app_context():
         db.session.execute(text("DROP TABLE notes_workspace_access_plan_event"))
+        db.session.execute(text("DROP TABLE notes_dictionary_entry"))
         db.session.commit()
         db.engine.dispose()
     app = create_app(settings)
@@ -91,6 +92,11 @@ def test_pg_additive_access_plan_schema_and_rehearsal(pg_uri, tmp_path):
     response = c.post("/api/v3/workspace/access-plan", headers=HEADERS,
                       json={"principal": "future@example.invalid", "role": "editor", "expected_event_id": 0, "confirm": True})
     assert response.status_code == 201 and response.json["active_access"] is False
+    dictionary = c.post("/api/v3/dictionary", headers=HEADERS, json={"note_id":doc["id"], "entry":{
+        "term":"CT","kind":"abbreviation","part_of_speech":"noun","meaning":"Current transformer",
+        "forms":[],"source":"Synthetic fixture","approved":True}})
+    assert dictionary.status_code == 201
+    assert c.get(f"/api/v3/dictionary?note_id={doc['id']}", headers=HEADERS).json["entries"][0]["term"] == "CT"
     assert c.get("/api/notebooks", headers={**HEADERS, "X-UDA-User": "future@example.invalid"}).status_code == 403
     with app.app_context():
         db.engine.dispose()
