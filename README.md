@@ -172,8 +172,7 @@ changes to the draft and save normally. Code is never executed. The preview
 includes source copy controls, existing local code highlighting and Mermaid
 rendering, and locally bundled KaTeX display math for fenced math blocks
 (e.g. TeX source `P=VI`). Invalid diagrams/equations retain their source.
-Graphviz DOT is editable source only; inline math and graphical Graphviz
-rendering are not implemented yet. Unsupported or ambiguous blocks remain
+Graphviz DOT is editable source only; graphical Graphviz rendering is not implemented yet. Unsupported or ambiguous blocks remain
 editable in Markdown source. No new dependency installation or schema change
 is required: KaTeX is already in the pinned Mermaid dependency tree.
 
@@ -449,3 +448,10 @@ identity or a live source link.
 ### Comparison integration acceptance (DEV-029H)
 
 Use the [comparison acceptance procedure](docs/NOTES_COMPARISON_ACCEPTANCE.md) to test the combined comparison workflow in an isolated library. The loopback runner uses the real Notes HTTP endpoints, a synthetic streamed Ollama response and a simulated UDA prefix. Real UDA and model acceptance remains separate. AI output normalization preserves standalone fenced technical blocks.
+
+
+### Inline equations (DEV-031)
+
+In Notes v3 Markdown prose, write `\(P=VI\)` or `\(\frac{V}{I}=R\)` for a locally rendered inline equation. This works in the normal Preview and both comparison previews. Source remains editable and unchanged. Dollar signs remain ordinary text (for example prices), so dollar-delimited mathematics is not interpreted. Inline code and fenced code remain literal. The preview is limited to 100 inline equations per pane and 10,000 characters per formula. Recognised equations that fail to render retain their literal source; unmatched or oversized syntax follows normal Markdown parsing.
+
+Notes v2, Word, PDF and static HTML retain the inline delimited TeX as readable text, not native or rendered equations. Use a fenced `math` block for graphical formatted export. The AI capability registry documents these limitations.

@@ -274,3 +274,24 @@ def test_mobile_pwa_shell_and_assets(client):
     assert worker.status_code == 200
     assert b"self.addEventListener" in worker.data
     assert "javascript" in worker.content_type
+
+
+
+def test_inline_equation_preview_preserves_text_without_executing_markup(client):
+    source = (
+        r"Voltage \(\frac{V}{I}=R\) and **power \(P=VI\)**. Price $12 and $30." "\n\n"
+        r"Literal `\(not_math\)`." "\n\n"
+        r"Markup \(<img src=x onerror=alert(1)>\)." "\n\n"
+        "```python\n" r"\(not_math\)" "\n```\n"
+    )
+    response = client.post("/api/markdown/render", json={"content": source})
+    assert response.status_code == 200
+    html = response.get_json()["html"]
+    assert html.count('class="notes-inline-equation"') == 3
+    assert r'<span class="notes-inline-equation">\(\frac{V}{I}=R\)</span>' in html
+    assert r'<strong>power <span class="notes-inline-equation">\(P=VI\)</span></strong>' in html
+    assert r"<code>\(not_math\)</code>" in html
+    assert r'<code class="language-python">\(not_math\)' in html
+    assert "$12 and $30" in html
+    assert "<img" not in html
+    assert "&lt;img" in html

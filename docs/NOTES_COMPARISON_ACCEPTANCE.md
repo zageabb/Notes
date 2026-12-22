@@ -43,4 +43,4 @@ With authorization, create or use a separate disposable Notes instance with its 
 
 ## 3. Acceptance record
 
-DEV-029H adds this procedure and a runnable loopback test. The local reset environment supports the pure Python and TypeScript unit tests, but does not contain the installed Flask or frontend dependencies. The full browser runner, ForgeBridge exact-head status and actual UDA/live model results must be recorded separately. Leave parent DEV-029 acceptance open until the evidence exists.
+DEV-029H adds this procedure and a runnable loopback test. The local reset environment supports the pure Python and TypeScript unit tests, but does not contain the installed Flask or frontend dependencies. The full browser runner, ForgeBridge exact-head CI passed for PR #43 (d9400b16ce7163648040ef754245b22d86b6dd3f), merged at 87dac35c0a44ad0bcf48c8cfb803c0127ec8db5e. Actual browser and UDA/live model results must be recorded separately. Leave parent DEV-029 acceptance open until the evidence exists.

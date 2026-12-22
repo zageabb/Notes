@@ -11,7 +11,8 @@ def test_seed_and_runtime_registry_are_versioned():
     assert len({c["id"] for c in registry["features"]}) == len(registry["features"])
     by_id = {c["id"]: c for c in registry["features"]}
     assert by_id["math"]["preview"] == "supported"
-    assert by_id["inline-math"]["preview"] == "unsupported"
+    assert by_id["inline-math"]["preview"] == "partial"
+    assert by_id["inline-math"]["word_export"] == "partial"
     assert by_id["graphviz"]["preview"] == "unsupported"
     assert by_id["tables"]["word_export"] == "supported"
     assert by_id["mermaid"]["pdf_export"] == "partial"
@@ -75,3 +76,4 @@ def test_owner_gate_covers_knowledge_routes(tmp_path):
     assert c.post(URL, json={"confirm": True}, headers=HEADERS).status_code == 201
     assert c.get("/api/v3/knowledge", headers=HEADERS).status_code == 200
     assert c.get("/api/v3/knowledge/markdown-cheat-sheet/4", headers={**HEADERS, "X-UDA-User": "other@example.invalid"}).status_code == 403
+

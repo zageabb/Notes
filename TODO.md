@@ -66,7 +66,8 @@
 - [ ] DEFERRED by user — Phase 2B.3B onward: per-workspace naming/settings, file isolation, membership administration, sharing, revocation and audit; keep other users blocked until all paths are scoped and independently accepted.
 - [ ] Phase 3A: structured Markdown table editor — DEV-014, CI passed and merged; independent acceptance pending.
 - [ ] Phase 3B: technical block editor, local equation preview and Graphviz source — DEV-015, CI passed and merged; independent acceptance pending.
-- [ ] Structured rich editor, graphical Graphviz rendering, inline math and format adapters; rich table merge/split remain later.
+- [ ] Structured rich editor, graphical Graphviz rendering and format adapters; rich table merge/split remain later.
+- [ ] Phase 3D.1: inline TeX preview with explicit delimiters and source export fallback — DEV-031, local targeted checks passed; ForgeBridge and independent acceptance pending.
 - [ ] Phase 3C.1: packaged Knowledge Library and built-in reference context — DEV-016, CI passed and merged; independent acceptance pending.
 - [ ] Phase 4A.1: saved-document HTML, DOCX and PDF export — DEV-017; CI passed and merged; independent acceptance pending.
 - [ ] Phase 4A.2: graphical Mermaid/equation/linked PNG/JPEG export and page profiles — DEV-018; CI passed and merged; independent acceptance pending.
@@ -90,7 +91,7 @@
 - [ ] DEV-029E: historical comparisons and selective content recovery — CI passed and merged; independent acceptance pending.
 - [ ] DEV-029F: explicit server draft recovery — CI passed and merged; independent acceptance pending.
 - [ ] DEV-029G: comparison of different documents — CI passed and merged; independent acceptance pending.
-- [ ] DEV-029H: loopback comparison regression fixture and technical-fence preservation — local unit checks passed; full CI, browser and independent UDA/model acceptance pending.
+- [ ] DEV-029H: loopback comparison regression fixture and technical-fence preservation — CI passed and merged; full browser and independent UDA/model acceptance pending.
 - [ ] Larger file outputs and file restore/redo.
 - [ ] Sharing and comments; optional real-time co-authoring.
 - [ ] Independent compatibility, migration and rollback acceptance before promotion.
