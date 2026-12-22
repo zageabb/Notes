@@ -206,7 +206,7 @@ Priority: High
 Owner/Agent: Unassigned
 Branch: notes-v3-phase1 (planning only)
 Depends on: DEV-003, v3 phases 3–4; DEV-005 for in-app integration
-Integration status: reference seed added; feature not implemented
+Integration status: packaged reference/runtime registry first increment implemented in DEV-016; full export parity pending.
 
 Requirements:
 - Include the complete [Markdown cheat sheet](docs/knowledge/markdown-cheat-sheet.md) as the first built-in knowledge article, shared by user help and AI retrieval.
@@ -228,7 +228,7 @@ Owner/Agent: Unassigned
 Branch: notes-v3-phase1 (planning only)
 Depends on: DEV-003; phase 2 identity/ACL before shared/private multiuser access; DEV-004 seed; phases 5–7 for dictionaries and AI proposals
 Can run in parallel with: editor/export design after common capability and knowledge API contracts agreed; coordinate schema/UI integration.
-Integration status: planned, not implemented; PR #10
+Integration status: packaged read-only knowledge/AI reference first increment in DEV-016; private/custom knowledge and publication workflow remain planned.
 
 Requirements:
 - Dedicated Knowledge area plus contextual Help/Reference panel; separate curated articles from ordinary notes, but permit promoting authorised notes and importing authorised Markdown, text and extracted documents. Include read-only versioned built-in help, Markdown cheat sheet, diagram and export guidance; support personal, shared workspace/team and administrator-managed organisation knowledge after identity gates.
@@ -476,7 +476,7 @@ Priority: High
 Owner/Agent: ChatGPT
 Branch: notes-v3-phase3b-technical-blocks
 Depends on: DEV-014 merged; full multiuser activation deferred.
-Integration status: implementation/local regression; ForgeBridge and independent browser acceptance pending.
+Integration status: PR #21 merged; independent browser acceptance pending.
 
 Requirement: interactively create/edit code, Mermaid, equation and Graphviz source blocks without rewriting neighbouring Markdown or executing displayed code. Use existing locally packaged engines.
 
@@ -485,6 +485,25 @@ Implementation: conservative top-level fenced-block adapter, byte-preserving unc
 Evidence:
 - Files: frontend/src/blocks.ts, BlockEditor.tsx, main.tsx, style.css, workspace.test.ts, frontend/tests/browser-smoke.mjs, tests/test_v3_workspace.py.
 - Local: 16 frontend tests passed, including fenced-source preservation, unsupported/fake insertion rejection, literal fence handling, KaTeX output and blocked trusted URL commands. 52 backend tests passed; 3 live PostgreSQL tests skipped. TypeScript/Vite build succeeded (existing chunk-size warning); UDA manifest verified 65 assets including KaTeX fonts. Browser smoke expanded and syntax checked; actual browser acceptance pending (local Chromium binary unavailable).
-- [ ] Exact-head ForgeBridge CI and review/merge approval.
+- [x] ForgeBridge exact-head CI passed at 93635760f13acff3a8a096b30d9c38895eb870c5; PR #21 merged at 019e9e1163ec859e7d1dbecefa1569c024cbbc02.
 - [ ] Independent browser acceptance for source/preview modes, local font and script loading, code/Math/Mermaid/DOT source, save/reopen and v2 fallback.
 - [ ] Later increment: Markdown capability registry and Knowledge reference; Graphviz graphical renderer and inline equations remain pending.
+
+### DEV-016 — Notes 3 Phase 3C.1: packaged Knowledge Library and AI reference context
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase3c-knowledge
+Depends on: DEV-015 merged; DEV-004/005 planned reference seed.
+Integration status: local implementation passed; exact-head ForgeBridge and independent browser/model acceptance pending.
+
+Requirement: authoritative built-in reference accessible without AI/internet, shared runtime capability registry and bounded cited AI reference context; explicitly distinguish current preview/authoring support from generic Markdown syntax and future export formats.
+
+Implementation: fixed packaged cheat sheet (original committed seed unchanged), 17 stable sections plus generated capability article with 22 feature entries, source-derived version hash and registry version, lexical search and bounded relevant passages (up to four, 10,000 characters with exact server-generated citation metadata). GET list/search and exact article/section APIs under existing read permission; no filename lookups. Knowledge dialog searchable, preview/source, copy and explicit append to current draft; references carry exact version and reject stale source. Optional built-in reference checkbox for chat/skills and a knowledge-only chat scope that never retrieves notes/attachments and ignores supplied note IDs. Server returns references supplied to the model, not verified model citations; model instructed to treat retrieved text as data and honor runtime status. AI proposals still require existing approval, no mutation. Default legacy API behavior unchanged when reference flag absent. No database, package or container changes. Custom articles, user publishing, scoped membership and versioning, full export parity remain future work.
+
+Evidence:
+- Files: notes_app/knowledge.py, routes.py, acl.py, services.py; frontend/src/KnowledgeDialog.tsx, main.tsx, style.css, frontend/tests/browser-smoke.mjs; tests/test_knowledge.py. Existing docs/knowledge/markdown-cheat-sheet.md seed blob SHA unchanged (9770f91fe703500b48b59841e0c013915d491109).
+- Local: 56 backend tests passed, 3 live PostgreSQL tests skipped; versioned registry, ranked lookup, exact citation sources, knowledge-only private-note exclusion, opt-out, missing source, proposal-no-mutation and owner gate. 16 frontend tests, TypeScript/Vite production build and 65-asset UDA manifest passed; extended browser smoke syntax checked, no browser binary available.
+- [ ] ForgeBridge CI and merge approval.
+- [ ] Independent browser acceptance, real-model citations and rewrite review; no claim of model citation correctness.
+- [ ] Later DEV-004/005: full fixture/export parity, custom curated knowledge and version management, dictionary/STE integration, eventual multiuser scope.

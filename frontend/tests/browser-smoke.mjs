@@ -23,6 +23,15 @@ try {
  }
  assert.ok((await page.request.post(origin+'/api/notes',{data:{title:'Second notebook fixture',content:'Synthetic fixture',notebook_id:secondNotebook.id}})).ok());
  await page.goto(origin+'/v3');
+ // Packaged knowledge is available before opening a document, without a model.
+ await page.getByRole('button',{name:'Knowledge',exact:true}).click();
+ const knowledge=page.getByRole('dialog',{name:'Knowledge library'});
+ await knowledge.getByLabel('Search built-in references').fill('table');
+ await knowledge.getByRole('button',{name:/^Tables/}).click();
+ await knowledge.getByText('Rectangular pipe tables and alignment',{exact:true}).waitFor();
+ await knowledge.getByRole('button',{name:'Show source'}).click();
+ assert.match(await knowledge.locator('.knowledge-source').textContent(),/Component/);
+ await knowledge.getByRole('button',{name:'Close',exact:true}).click();
  await page.getByRole('button',{name:/^Inbox/}).click();
  await page.getByRole('button',{name:'Fixture title 0',exact:true}).waitFor();
  await page.getByRole('button',{name:/^Fixture second notebook/}).click();
