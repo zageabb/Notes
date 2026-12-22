@@ -20,6 +20,25 @@ export function sameDraft(a: Draft, b: Draft): boolean {
 export function proposalMatches(proposal: Proposal, note: Note, draft: Draft): boolean {
   return proposal.noteId === note.id && proposal.baseVersion === note.updated_at && sameDraft(proposal.base, draft);
 }
+// One opt-in, tab-local checkpoint. Never store the original body or STE evidence.
+export const comparisonRecoveryLimit=200000;
+export const comparisonRecoveryAge=24*60*60*1000;
+type RecoveryRecord={format:1;identity:string;noteId:number;baseVersion:string;value:string;savedAt:number};
+export function comparisonCheckpoint(proposal:Proposal,note:Note,draft:Draft,identity:string,now:number):RecoveryRecord|null{
+  if(!identity||note.deleted||!proposalMatches(proposal,note,draft)||proposal.kind!=='content'||proposal.steComparison||
+    typeof proposal.value!=='string'||proposal.value===draft.content||proposal.value.length>comparisonRecoveryLimit)return null;
+  return {format:1,identity,noteId:note.id,baseVersion:note.updated_at,value:proposal.value,savedAt:now};
+}
+export function restoreComparison(raw:string|null,note:Note,identity:string,now:number):Proposal|null{
+  if(!raw||raw.length>comparisonRecoveryLimit*6+2000||!identity||note.deleted)return null;
+  try{
+    const r=JSON.parse(raw) as Partial<RecoveryRecord>;
+    if(!r||r.format!==1||r.identity!==identity||r.noteId!==note.id||r.baseVersion!==note.updated_at||
+      typeof r.savedAt!=='number'||!Number.isFinite(r.savedAt)||r.savedAt>now||now-r.savedAt>comparisonRecoveryAge||
+      typeof r.value!=='string'||r.value.length>comparisonRecoveryLimit||r.value===note.content)return null;
+    return {noteId:note.id,baseVersion:note.updated_at,base:draftFor(note),kind:'content',value:r.value};
+  }catch{return null}
+}
 export function buildTable(rows: number, columns: number): string {
   if (!Number.isInteger(rows) || !Number.isInteger(columns) || rows < 1 || rows > 50 || columns < 1 || columns > 20) throw new Error('Choose 1–50 data rows and 1–20 columns.');
   const line = (cells: string[]) => '| ' + cells.join(' | ') + ' |';

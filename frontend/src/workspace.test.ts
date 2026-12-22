@@ -193,3 +193,26 @@ test('locked KaTeX renderer supports equations without trusted external assets',
   assert.throws(()=>equationOptions('x'.repeat(10001)));
   assert.notEqual(equationOptions('x').macros,equationOptions('x').macros);
 });
+
+import {comparisonCheckpoint,restoreComparison,comparisonRecoveryAge} from './workspace.ts';
+test('comparison recovery is bound to identity, source revision and age; no original body or STE evidence stored',()=>{
+  const note:Note={id:7,title:'Original title',content:'Private original body',updated_at:'2026-12-21T01:00:00',notebook_id:1,notebook:'Inbox',tags:[],deleted:false,archived:false,pinned:false,favourite:false,attachments:[]};
+  const base=draftFor(note),proposal={noteId:7,baseVersion:note.updated_at,base,kind:'content',value:'Revised draft'};
+  const now=100000000,identity='fixture';
+  const saved=comparisonCheckpoint(proposal,note,base,identity,now);
+  assert.ok(saved);
+  const raw=JSON.stringify(saved);
+  assert.ok(!raw.includes(note.content)&&!raw.includes(note.title));
+  assert.deepEqual(restoreComparison(raw,note,identity,now+1),proposal);
+  assert.equal(restoreComparison(raw,note,'other',now),null);
+  assert.equal(restoreComparison(raw,{...note,id:8},identity,now),null);
+  assert.equal(restoreComparison(raw,{...note,updated_at:'new'},identity,now),null);
+  assert.equal(restoreComparison(raw,{...note,deleted:true},identity,now),null);
+  assert.equal(restoreComparison(raw,note,identity,now+comparisonRecoveryAge+1),null);
+  assert.equal(restoreComparison(raw,note,identity,now-1),null);
+  assert.equal(restoreComparison('invalid',note,identity,now),null);
+  assert.equal(comparisonCheckpoint({...proposal,value:'x'.repeat(200001)},note,base,identity,now),null);
+  assert.equal(comparisonCheckpoint({...proposal,value:base.content},note,base,identity,now),null);
+  assert.equal(comparisonCheckpoint({...proposal,steComparison:{} as any},note,base,identity,now),null);
+  assert.equal(comparisonCheckpoint(proposal,note,{...base,title:'Changed'},identity,now),null);
+});

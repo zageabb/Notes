@@ -311,6 +311,27 @@ review and application. AI responses are proposals, not saved changes.
 Select **Apply to draft**, then save normally to create a recovery revision
 with the original attachments and metadata intact. Discard abandons the
 comparison. Changing view in the same document retains the proposal; leaving
-the document prompts before discard. This increment does not persist document
-drafts in browser storage or provide streaming, partial change acceptance,
-heading-based alignment or Save as new.
+the document prompts before discard. DEV-029B adds optional recovery and Save as new below. Streaming, partial
+change acceptance and heading-based alignment remain future work.
+
+
+### Comparison recovery and Save as new (DEV-029B)
+
+Choose **Keep a recovery copy in this browser tab** to opt in to reload
+recovery. The current proposed Markdown (up to 200,000 characters), source
+document ID, source revision, identity and checkpoint time are stored in
+session storage for that tab. The original Markdown and STE evidence are
+not separately stored. Recovery requires the same verified identity and
+unchanged source revision, and expires on the next recovery attempt after
+24 hours. This is not encrypted storage, server backup, cross-device or
+closed-tab recovery; do not enable it on shared devices. Discard, saving
+or turning recovery off removes the active checkpoint. STE proposals are
+not eligible for recovery; the review must be performed again.
+
+**Save as new** asks for a title and creates a separate note in the source
+notebook and section, copying tags and the source URL. The server checks
+explicit approval and the exact source revision. Existing documents,
+revisions and attachment files remain unchanged. Attachment records are
+not duplicated; Markdown links to the original attachments continue to
+refer to the original files. Verify the library before retrying a copy
+if a network or database error leaves its result uncertain.

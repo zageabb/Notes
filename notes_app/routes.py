@@ -263,6 +263,42 @@ def create_note():
     return jsonify(note_to_dict(note)), 201
 
 
+@bp.post("/api/v3/notes/<int:note_id>/comparison-copy")
+def save_comparison_copy(note_id: int):
+    """Create a new note from an approved draft without changing its source."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or set(data) != {"title", "content", "expected_updated_at", "confirm"} or data["confirm"] is not True:
+        return jsonify(error="Explicit approval of the comparison copy is required."), 400
+    title, content, version = data["title"], data["content"], data["expected_updated_at"]
+    if (not isinstance(title, str) or not title.strip() or len(title.strip()) > 200
+            or not isinstance(content, str) or len(content) > 200000
+            or not isinstance(version, str)):
+        return jsonify(error="Invalid comparison title, content or revision."), 400
+    begin_structure_write()
+    source = _note_or_404(note_id)
+    if source.deleted_at is not None or source.updated_at.isoformat() != version:
+        return jsonify(error="Original document changed or is in Trash. Reload before copying."), 409
+    try:
+        notebook_id = source.notebook_id
+        if notebook_id is None:
+            inbox = scoped_query(Notebook).filter_by(name="Inbox").first()
+            if inbox is None:
+                raise SectionError("Destination notebook is unavailable.")
+            notebook_id = inbox.id
+        notebook_id, section_id = destination(notebook_id, source.section_id)
+        note = Note(title=title.strip(), content=content, notebook_id=notebook_id,
+                    section_id=section_id, source_url=source.source_url)
+        note.tags = list(source.tags)
+        db.session.add(note)
+        db.session.commit()
+        return jsonify(note_to_dict(note)), 201
+    except SectionError as exc:
+        return invalid(exc)
+    except SQLAlchemyError:
+        db.session.rollback()
+        return jsonify(error="Comparison copy could not be saved. Verify the library before retrying."), 500
+
+
 MAX_MARKDOWN_IMPORT_FILES = 25
 MAX_MARKDOWN_IMPORT_FILE_BYTES = 2 * 1024 * 1024
 MAX_MARKDOWN_IMPORT_BATCH_BYTES = 10 * 1024 * 1024
