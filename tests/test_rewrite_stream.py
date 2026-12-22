@@ -1,6 +1,6 @@
 import json
 import unittest
-from notes_app.rewrite_stream import rewrite_events
+from notes_app.rewrite_stream import normalize_content, rewrite_events
 
 
 class Response:
@@ -57,3 +57,12 @@ class RewriteEventsTests(unittest.TestCase):
         response = Response([record("```markdown\n"), record("# Heading\n```", True)])
         values = [json.loads(x) for x in rewrite_events(lambda: response, {}, 5)]
         self.assertEqual(values[-1], {"type": "done", "value": "# Heading"})
+
+    def test_technical_fences_are_preserved(self):
+        for content in ("```mermaid\ngraph TD; A-->B\n```", "```python\nprint(1)\n```", "```\nplain code\n```", "```markdown-example\nexample\n```"):
+            with self.subTest(content=content):
+                self.assertEqual(normalize_content(content), content)
+                values = [json.loads(x) for x in rewrite_events(lambda: Response([record(content, True)]), {}, 5)]
+                self.assertEqual(values[-1], {"type": "done", "value": content})
+        nested = "```python\nprint(1)\n```"
+        self.assertEqual(normalize_content("```markdown\n" + nested + "\n```"), nested)

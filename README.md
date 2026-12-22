@@ -445,3 +445,7 @@ their original documents. Source links remain references: check them
 before saving, because no attachment files are copied. Tab and server
 recovery save the destination-bound draft body rather than the donor
 identity or a live source link.
+
+### Comparison integration acceptance (DEV-029H)
+
+Use the [comparison acceptance procedure](docs/NOTES_COMPARISON_ACCEPTANCE.md) to test the combined comparison workflow in an isolated library. The loopback runner uses the real Notes HTTP endpoints, a synthetic streamed Ollama response and a simulated UDA prefix. Real UDA and model acceptance remains separate. AI output normalization preserves standalone fenced technical blocks.

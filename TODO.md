@@ -89,8 +89,8 @@
 - [ ] DEV-029D: live streaming rewrite, stop and partial draft review — CI passed and merged; independent acceptance pending.
 - [ ] DEV-029E: historical comparisons and selective content recovery — CI passed and merged; independent acceptance pending.
 - [ ] DEV-029F: explicit server draft recovery — CI passed and merged; independent acceptance pending.
-- [ ] DEV-029G: comparison of different documents — frontend unit checks passed; full CI and independent acceptance pending.
-- [ ] DEV-029H: independent comparison regression and UDA/model acceptance.
+- [ ] DEV-029G: comparison of different documents — CI passed and merged; independent acceptance pending.
+- [ ] DEV-029H: loopback comparison regression fixture and technical-fence preservation — local unit checks passed; full CI, browser and independent UDA/model acceptance pending.
 - [ ] Larger file outputs and file restore/redo.
 - [ ] Sharing and comments; optional real-time co-authoring.
 - [ ] Independent compatibility, migration and rollback acceptance before promotion.
