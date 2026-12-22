@@ -186,3 +186,34 @@ class AiOperationPlan(db.Model):
     expires_at = db.Column(db.DateTime, nullable=False)
     resolved_at = db.Column(db.DateTime, nullable=True)
     __table_args__ = (db.CheckConstraint("status IN ('pending','applied','discarded','expired')", name="ai_operation_plan_status"),)
+
+
+class SavedScript(db.Model):
+    """Private script identity; version rows are append-only."""
+    __tablename__ = "notes_saved_script"
+    id = db.Column(id_type, primary_key=True)
+    workspace_id = db.Column(id_type, db.ForeignKey("notes_workspace.id"), nullable=True, index=True)
+    current_version = db.Column(db.Integer, nullable=False, default=1)
+    __table_args__ = (db.CheckConstraint("current_version >= 1", name="saved_script_version"), {"sqlite_autoincrement": True})
+
+
+class SavedScriptVersion(db.Model):
+    __tablename__ = "notes_saved_script_version"
+    id = db.Column(id_type, primary_key=True)
+    script_id = db.Column(id_type, db.ForeignKey("notes_saved_script.id", ondelete="CASCADE"), nullable=False, index=True)
+    version = db.Column(db.Integer, nullable=False)
+    name = db.Column(db.String(120), nullable=False)
+    category = db.Column(db.String(80), nullable=False)
+    description = db.Column(db.String(1000), nullable=False)
+    runtime = db.Column(db.String(12), nullable=False)
+    source = db.Column(db.Text, nullable=False)
+    digest = db.Column(db.String(64), nullable=False)
+    assistant_visible = db.Column(db.Boolean, nullable=False, default=False)
+    archived = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (
+        db.UniqueConstraint("script_id","version",name="saved_script_unique_version"),
+        db.CheckConstraint("version >= 1",name="saved_script_positive_version"),
+        db.CheckConstraint("runtime IN ('bounded','isolated')",name="saved_script_runtime"),
+        {"sqlite_autoincrement": True},
+    )

@@ -149,6 +149,10 @@ def validate_snapshot(rows, uploads: Path):
             validate_plan_record(plan,wid)
         except (ValueError,TypeError,KeyError,AttributeError,RecursionError):
             raise MigrationError("Invalid AI operation plan record.") from None
+    from .script_library import validate_snapshot as validate_scripts
+    try:validate_scripts(rows,wid)
+    except (ValueError,TypeError,KeyError):
+        raise MigrationError("Invalid saved script catalogue.") from None
     hashes = {}
     for attachment in rows["attachment"]:
         name = attachment["stored_name"]

@@ -3,8 +3,7 @@
 Open Notes v3 → Review → **Python Script Studio**. Select saved documents
 (maximum 12) and an existing notebook/section destination for any created or
 moved documents. Editing is local, and no AI is required. Open or save .py
-files to keep reusable scripts on your own device. The application does not yet
-keep a server-side script catalogue.
+files to keep reusable scripts on your own device, or save immutable versions in the [script library](script-library.md).
 
 ## Document SDK
 
@@ -93,6 +92,4 @@ on the selected model; test before use on important documents.
 Phase 8B implements an opt-in rootless Podman runtime for general Python,
 imports and staged selected document values, with separate containment and
 explicit approval. It is disabled until independently accepted. See
-[isolated runner](isolated-python.md). Persistent script catalogue and generated
-file/attachment promotion remain future work. The bounded mode and v2 remain
-unchanged; no new dependencies, CI image or database schema changes.
+[isolated runner](isolated-python.md). The Phase 8C script catalogue supports both runtimes. Generated file/attachment promotion remains future work. The bounded runtime and v2 remain unchanged; no new dependencies or CI image changes.

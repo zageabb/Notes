@@ -659,7 +659,7 @@ Priority: High
 Owner/Agent: ChatGPT
 Branch: notes-v3-phase8b-isolated-python
 Depends on: DEV-024 merged.
-Integration status: local host protocol and UI validated; actual Podman execution and ForgeBridge CI pending.
+Integration status: local host protocol and UI validated; ForgeBridge passed and PR #31 merged; actual Podman execution pending.
 
 Requirement: isolated general Python and installed image imports without arbitrary execution in Flask, host data access, default networking or changing the existing CI container. Reuse approval/recovery boundary.
 
@@ -669,5 +669,21 @@ Evidence:
 - Files: notes_app/isolated_runner.py, isolated_payload.py, __init__.py, routes.py, acl.py; frontend/src/AiOperationsDialog.tsx, frontend/tests/browser-smoke.mjs; tests/test_isolated_runner.py; scripts/test-isolated-runner.py; docs/isolated-python.md, script-studio.md, README.md, TODO.md, .env.example.
 - Local: 126 backend passed, 3 optional live PostgreSQL skipped; 16 new host-protocol tests (configuration/owner gates, exact command, preflight failures, bounded subprocess I/O/timeout, trusted synthetic payload SDK, simulated container response apply/undo/stale, untrusted output, staging/cleanup/block marker). 16 frontend passed, TypeScript/Vite build, 65 UDA assets verified; isolated Chromium smoke passes default disabled isolated option and existing bounded preview/apply/undo, STE/export/v2 regressions.
 - Actual Podman unavailable in local executor. Host acceptance script provided for independently testing real approved rootless image on intended service account. Do not enable until passed and user approves production configuration; strict mount/limit checks may reject unsupported installations.
+- [x] ForgeBridge exact-head CI passed at a240620e3d34f62f5cbe0ef204a4b060413a7798; PR #31 merged at 220ec6a03dfacabb07d450a5e3dede23ee84255c.
+- [ ] Real rootless Podman, production/UDA and optional live PostgreSQL acceptance. Next: persistent script catalogue/versioning (8C), generated file/attachment SDK (8D).
+
+### DEV-026 — Notes 3 Phase 8C: reusable script catalogue and AI recommendations
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase8c-script-library
+Depends on: DEV-025 merged.
+Integration status: local regression and browser acceptance passed; ForgeBridge and independent deployed acceptance pending.
+
+Implementation: owner-scoped persistent scripts with immutable append-only versions, category/description filtering, archive/restore, runtime and source digest, optimistic version checks, 60 scripts/30 versions per script. Save does not execute. Metadata-only, explicit opt-in AI recommendations with strict ID and current-version validation; no source or document content sent. Explicit load and preview consent, exact source/runtime provenance in immutable approval plan, existing apply and undo controls. Two additive SQLite/PostgreSQL tables, bootstrap adoption, backup and migration validation. No dependencies/container changes, multiuser activation or v2 changes. File and attachment promotion is a separate 8D increment because it needs dedicated staging, validation, rollback and real isolated-runner acceptance.
+
+Evidence:
+- Files: notes_app/script_library.py, models.py, routes.py, acl.py, services.py, workspaces.py, postgres_schema.py, migrate_postgres.py, script_studio.py, isolated_runner.py; frontend/src/ScriptLibrary.tsx, AiOperationsDialog.tsx, frontend/tests/browser-smoke.mjs; tests/test_script_library.py, test_postgresql_live.py; docs/script-library.md, script-studio.md, isolated-python.md; README.md and TODO.md.
+- Local: 131 backend passed, 3 optional live PostgreSQL skipped; five new catalogue tests for history, exact source provenance, approval, AI opt-in, invalid inputs, owner adoption/CSRF and additive SQLite upgrade. 16 frontend passed, production TypeScript/Vite build, manifest and 65 assets verified. Chromium fixture smoke passed saved v1/v2, historical load, exact provenance, no writes before approval, apply/undo, earlier v2 and v3 regressions. Existing large-bundle and Python deprecation warnings remain.
 - [ ] ForgeBridge exact-head CI and merge.
-- [ ] Real rootless Podman, production/UDA and optional live PostgreSQL acceptance. Next: persistent script catalogue/versioning and generated file/attachment SDK (8C).
+- [ ] Independent real configured AI, Podman, PostgreSQL and deployed/UDA acceptance.

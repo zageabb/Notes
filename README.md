@@ -268,3 +268,7 @@ Open **Review → Python Script Studio**. Select saved documents, open or write 
 ### Phase 8B: optional isolated Python runner
 
 Script Studio also supports opt-in general-purpose Python against selected document copies inside a local approved rootless Podman image. It remains disabled by default; no live container or deployment change. See [isolated Python runner and independent acceptance](docs/isolated-python.md) before enabling. The bounded mode remains available.
+
+### Phase 8C: reusable script library
+
+Open **Review → Python Script Studio → Saved script library**. Save the editor source with a name, category, description and runtime, load historical versions, or archive scripts without deleting their history. Optionally allow AI to recommend a script using only its current metadata; loading is not execution. Preview and apply require separate approvals. See [script library](docs/script-library.md).

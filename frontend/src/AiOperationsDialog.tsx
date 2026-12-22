@@ -1,11 +1,12 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {ScriptLibrary,type SavedRef} from './ScriptLibrary';
 import {api,sectionPath,type NavigationNote,type Notebook,type Section} from './workspace';
 
 type Location={notebook_id:number;section_id:number|null;path:{id:number;name:string}[]};
 type Source={id:number;title:string;content:string;updated_at:string;location:Location};
 type SectionSource={root:Section;location:Location;sections:Section[];documents:{id:number;title:string;section_id:number;archived:boolean;deleted_at:string|null}[]};
 type Operation={action:'create'|'update'|'merge'|'split'|'section_create'|'section_update';note_id?:number;section_id?:number;source_ids?:number[];name?:string;title?:string;content?:string;move?:true};
-type Origin={kind:"script";runtime:string;script_sha256:string;image?:string};
+type Origin={kind:"script";runtime:string;script_sha256:string;image?:string;script_id?:number;script_version?:number};
 type Result={origin?:Origin;action:Operation['action'];note_id?:number;section_id?:number;title:string;revision_id?:number;affected_documents?:number[];before_location?:Location;location?:Location;recovery?:{note_id:number;revision_id:number}[];undo_revision_id?:number};
 type Plan={id:string;digest:string;status:string;created_at:string;expires_at:string;result:Result[];can_undo?:boolean;plan?:{snapshot:{sources:Record<string,Source>;destination:Location|null;sections?:Record<string,SectionSource>};operations:Operation[];origin?:Origin}};
 const endpoint='api/v3/ai/plans';
@@ -16,8 +17,9 @@ export function AiOperationsDialog({scriptMode=false,documents,notebooks,section
  const heading=scriptMode?'Python Script Studio':'AI document operations';
  const [script,setScript]=useState('for doc in documents:\n    body = doc["content"].replace("OLD", "NEW")\n    if body != doc["content"]:\n        update(doc["id"], content=body)\n');
  const [draftInstruction,setDraftInstruction]=useState('');
+ const [savedRef,setSavedRef]=useState<SavedRef|null>(null);
  const [runner,setRunner]=useState<{configured:boolean;image:string|null;runtime:string}|null>(null),[runtime,setRuntime]=useState<'bounded'|'isolated'>('bounded');
- function changeScript(value:string){setScript(value);setSend(false)}
+ function changeScript(value:string){setScript(value);setSavedRef(null);setSend(false)}
  async function loadScript(file:File|undefined){
   if(!file)return;
   try{if(!file.name.toLowerCase().endsWith('.py')||file.size>48000)throw Error('Choose a .py file up to 48 KB.');const source=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());if(source.length>12000)throw Error('Script exceeds 12,000 characters.');changeScript(source);setError('')}
@@ -44,7 +46,7 @@ export function AiOperationsDialog({scriptMode=false,documents,notebooks,section
   try{
    let destination:null|{notebook_id:number;section_id:number|null}=null;
    if(target){const [n,s]=target.split(':');destination={notebook_id:Number(n),section_id:s?Number(s):null}}
-   setPlan(await api<Plan>(scriptMode?(runtime==='isolated'?'api/v3/scripts/isolated/preview':'api/v3/scripts/preview'):endpoint,{method:'POST',body:JSON.stringify(scriptMode?{note_ids:selected,destination,script,confirm_preview:true}:{note_ids:selected,section_ids:selectedSections,destination,instruction,confirm_send:true})}));setSend(false);await loadHistory();
+   setPlan(await api<Plan>(scriptMode?(runtime==='isolated'?'api/v3/scripts/isolated/preview':'api/v3/scripts/preview'):endpoint,{method:'POST',body:JSON.stringify(scriptMode?{note_ids:selected,destination,script,confirm_preview:true,...(savedRef?{saved_script:savedRef}:{})}:{note_ids:selected,section_ids:selectedSections,destination,instruction,confirm_send:true})}));setSend(false);await loadHistory();
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  async function reopen(id:string){
@@ -72,9 +74,11 @@ export function AiOperationsDialog({scriptMode=false,documents,notebooks,section
      {!scriptMode&&<><h3>Source sections ({selectedSections.length}/8)</h3><div className="ai-source-list">{sections.map(s=><label className="knowledge-check" key={s.id}><input type="checkbox" checked={selectedSections.includes(s.id)} disabled={busy||!selectedSections.includes(s.id)&&selectedSections.length>=8} onChange={()=>{setSelectedSections(prev=>prev.includes(s.id)?prev.filter(x=>x!==s.id):[...prev,s.id]);setSend(false)}}/>{notebooks.find(n=>n.id===s.notebook_id)?.name} / {sectionPath(sections,s.id).map(p=>p.name).join(' / ')}</label>)}</div></>}
     </section>
     <section><label>Destination for created or moved documents and sections<select aria-label="Operation destination" value={target} disabled={busy} onChange={e=>{setTarget(e.target.value);setSend(false)}}><option value="">No destination (rewrite or rename only)</option>{notebooks.map(n=><optgroup key={n.id} label={n.name}><option value={n.id+':'}>{n.name} / root</option>{sections.filter(s=>s.notebook_id===n.id).map(s=><option key={s.id} value={n.id+':'+s.id}>{n.name} / {sectionPath(sections,s.id).map(p=>p.name).join(' / ')}</option>)}</optgroup>)}</select></label>
-    {scriptMode?<><label>Execution runtime<select aria-label="Execution runtime" value={runtime} disabled={busy} onChange={e=>{setRuntime(e.target.value as 'bounded'|'isolated');setSend(false)}}><option value="bounded">Bounded Python (default)</option><option value="isolated" disabled={!runner?.configured}>Isolated Python — {runner?.configured?'configured':'not enabled'}</option></select></label>
+    {scriptMode?<><label>Execution runtime<select aria-label="Execution runtime" value={runtime} disabled={busy} onChange={e=>{setRuntime(e.target.value as 'bounded'|'isolated');setSavedRef(null);setSend(false)}}><option value="bounded">Bounded Python (default)</option><option value="isolated" disabled={!runner?.configured}>Isolated Python — {runner?.configured?'configured':'not enabled'}</option></select></label>
     {runtime==='isolated'?<p>General-purpose Python runs in the selected local container image, with imports available from that image, no network, and temporary scratch files only. Runtime checks must pass on every preview. Image: <small>{runner?.image}</small></p>:<p>Bounded Python requires no container. Imports, files and networking are unavailable. {!runner?.configured&&'Isolated execution requires administrator setup.'}</p>}
     <div className="actions"><button disabled={busy} onClick={()=>fileInput.current?.click()}>Open .py</button><input ref={fileInput} type="file" accept=".py" hidden onChange={e=>void loadScript(e.target.files?.[0])}/><button disabled={busy||!script} onClick={downloadScript}>Save .py</button><button disabled={busy} onClick={()=>changeScript('create("New document", "# Heading\n\nContent")'.replace(/\n/g,'\\n'))}>Create example</button></div>
+    <ScriptLibrary source={script} runtime={runtime} busy={busy} setBusy={setBusy} onLoad={(source,mode,ref)=>{setScript(source);setRuntime(mode);setSavedRef(ref);setSend(false)}}/>
+    {savedRef&&<p>Saved script #{savedRef.id} · version {savedRef.version}. Editing detaches the saved version until saved again.</p>}
     <label>Python script<textarea className="script-source" spellCheck={false} aria-label="Python script" rows={12} maxLength={12000} value={script} disabled={busy} onChange={e=>changeScript(e.target.value)}/></label>
     <details><summary>Document SDK</summary><p><code>documents</code> contains only selected documents with <code>id</code>, <code>title</code>, <code>content</code>. Use <code>create(title, content)</code> or <code>update(id, title=..., content=..., move=True)</code>. Select a destination for creation or movement. One update per document, maximum 20 operations.</p>{runtime==='isolated'?<p>General Python plus <code>merge(source_ids, title, content)</code> and <code>split(source_id, title, content)</code> for non-destructive outputs. Each split requires at least two outputs. Temporary files are discarded; no attachment import.</p>:<p>Supports assignments, for loops, if, simple f-strings, slicing, len, str, and text replace, strip, split, splitlines, join, case conversion, startswith and endswith. No imports, arbitrary Python execution or external packages.</p>}</details>
     <details><summary>Draft script with AI (optional)</summary><label>Script instructions<textarea rows={3} maxLength={4000} value={draftInstruction} disabled={busy} onChange={e=>setDraftInstruction(e.target.value)}/></label><button disabled={busy||!draftInstruction.trim()} onClick={()=>void draftScript()}>Send instructions to AI and replace script</button><p>AI drafting currently targets the bounded SDK (also compatible with isolated Python). Only the instructions and SDK description are sent. Review the draft before previewing.</p></details>
@@ -86,7 +90,7 @@ export function AiOperationsDialog({scriptMode=false,documents,notebooks,section
    </div>
   </>}
   {plan&&<>
-   <h3>Plan · {plan.status}</h3>{(plan.plan?.origin??plan.result[0]?.origin)&&<p>Script provenance · <small>{(plan.plan?.origin??plan.result[0]?.origin)?.runtime} · SHA-256 {(plan.plan?.origin??plan.result[0]?.origin)?.script_sha256}{(plan.plan?.origin??plan.result[0]?.origin)?.image&&<> · image {(plan.plan?.origin??plan.result[0]?.origin)?.image}</>}</small></p>}
+   <h3>Plan · {plan.status}</h3>{(plan.plan?.origin??plan.result[0]?.origin)&&<p>Script provenance · <small>{(plan.plan?.origin??plan.result[0]?.origin)?.runtime} · SHA-256 {(plan.plan?.origin??plan.result[0]?.origin)?.script_sha256}{(plan.plan?.origin??plan.result[0]?.origin)?.script_id&&<> · saved script #{(plan.plan?.origin??plan.result[0]?.origin)?.script_id} v{(plan.plan?.origin??plan.result[0]?.origin)?.script_version}</>}{(plan.plan?.origin??plan.result[0]?.origin)?.image&&<> · image {(plan.plan?.origin??plan.result[0]?.origin)?.image}</>}</small></p>}
    <p>Expires {new Date(plan.expires_at).toLocaleString()} · <small>SHA-256 {plan.digest}</small></p>
    {plan.plan&&plan.status==='pending'&&<>
     <p>Proposed changes are not saved. Review every operation and the selected destination. Applying commits all changes in one database transaction.</p>

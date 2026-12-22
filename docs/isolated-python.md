@@ -80,7 +80,7 @@ Select a destination for created or moved documents. Existing script limit
 12,000 characters and plan limits (20 operations, 24k chars per output,
 120k combined) apply. AI drafting still targets the bounded SDK; review
 any AI-produced code before separately consenting to an isolated preview.
-A server-side catalogue and file-return/attachment SDK are future increments.
+Phase 8C adds a [server-side script catalogue](script-library.md); file-return/attachment SDK remains a future increment.
 
 ## Independent acceptance (do not enable yet)
 
