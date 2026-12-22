@@ -256,3 +256,43 @@ def test_historical_comparison_rejects_oversize_without_truncation(tmp_path):
     assert client.get(root+'/'+str(revision_id),query_string=query).status_code==413
     assert client.get(path).json['content']=='Short'
     assert client.get(path+'/versions').json[0]['content']=='x'*200001
+
+
+def test_server_recovery_owner_restart_stale_conflict_and_purge(tmp_path):
+    config={"TESTING":True,"SQLALCHEMY_DATABASE_URI":f"sqlite:///{tmp_path/'notes.db'}",
+            "UPLOAD_FOLDER":str(tmp_path/'uploads'),"NOTES_COMPARISON_DRAFT_DIR":str(tmp_path/'drafts'),
+            "NOTES_AUTH_MODE":"uda-owner","NOTES_UDA_OWNER":"owner@example.test",
+            "NOTES_UDA_ASSERTION":"a"*32,"NOTES_PUBLIC_ORIGIN":"https://notes.example.test"}
+    headers={"X-Notes-Proxy-Assertion":"a"*32,"X-UDA-User":"owner@example.test","X-Notes-Request":"1"}
+    client=create_app(config).test_client()
+    note=client.post('/api/notes',json={'title':'Fixture','content':'Original'},headers=headers).json
+    path='/api/notes/'+str(note['id'])
+    draftpath='/api/v3/notes/'+str(note['id'])+'/comparison-draft'
+    query={'expected_updated_at':note['updated_at']}
+    payload={**query,'expected_token':None,'content':'Unfinished','incomplete':True,'history_revision':None}
+    assert client.get(draftpath,query_string=query).status_code==401
+    assert client.put(draftpath,json=payload,headers={k:v for k,v in headers.items() if k!='X-Notes-Request'}).status_code==403
+    assert client.get(draftpath,query_string=query,headers=headers).json=={'status':'none'}
+    result=client.put(draftpath,json=payload,headers=headers)
+    assert result.status_code==200 and result.json['incomplete'] is True
+    token=result.json['token']
+    assert client.put(draftpath,json=payload,headers=headers).status_code==409
+    assert client.get(path,headers=headers).json==note
+    client=create_app(config).test_client()
+    saved=client.get(draftpath,query_string=query,headers=headers)
+    assert saved.status_code==200 and saved.json['content']=='Unfinished' and saved.headers['Cache-Control']=='no-store'
+    other={**headers,'X-UDA-User':'other@example.test'}
+    assert client.get(draftpath,query_string=query,headers=other).status_code==403
+    legacy=create_app({**config,'NOTES_AUTH_MODE':'legacy'}).test_client()
+    assert legacy.get(draftpath,query_string=query).status_code==403
+    changed=client.patch(path,json={'content':'Saved elsewhere','expected_updated_at':note['updated_at']},headers=headers).json
+    query={'expected_updated_at':changed['updated_at']}
+    stale=client.get(draftpath,query_string=query,headers=headers).json
+    assert stale['status']=='stale' and 'content' not in stale
+    assert client.delete(draftpath,json={**query,'token':'wrong'},headers=headers).status_code==409
+    assert client.delete(draftpath,json={**query,'token':token},headers=headers).status_code==200
+    fresh=client.put(draftpath,json={**payload,**query},headers=headers)
+    assert fresh.status_code==200 and list((tmp_path/'drafts').rglob('*.json'))
+    assert client.post(path+'/trash',headers=headers).status_code==200
+    assert client.delete(path,headers=headers).status_code==200
+    assert not list((tmp_path/'drafts').rglob('*.json'))

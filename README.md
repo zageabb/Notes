@@ -392,3 +392,31 @@ is metadata-only and loads one chosen body on request. Both bodies
 must be at most 200,000 characters; long bodies are refused rather than
 truncated. Save any edits before comparing and reload if the source
 revision changed. Notes v2 history and full restore remain unchanged.
+
+
+### Server draft recovery (DEV-029F)
+
+With verified UDA owner access, open **Server draft recovery** beside
+the editor modes. Select **Save recovery draft** to preserve the current
+comparison on the server before closing the browser. Save again to update
+it; replacement requires confirmation. Reopen the same saved document,
+open Server draft recovery and choose **Recover draft**. A recovered
+incomplete rewrite still requires explicit partial-draft approval.
+
+One private checkpoint per document, up to 200,000 characters, is available
+for 30 days while the original saved revision and owner scope remain
+unchanged. No automatic saving, AI transmission, note changes or shared
+draft access. STE evidence proposals are not eligible. Stale or expired
+copies cannot be recovered automatically: explicitly replace or delete them.
+A comparison discarded in the browser does not remove an explicitly saved
+server copy. Use **Delete server draft** to remove it. Permanent note deletion
+also removes the recovery file. Expiry is an access limit, not scheduled
+physical deletion; delete expired copies when no longer needed.
+
+Recovery files are private runtime state under `instance/comparison-drafts`;
+they are not encrypted separately and are not included in the portable Notes
+ZIP export. Include the directory in full instance backups. Recovery is tied
+to the database namespace and verified workspace/owner; moving to a different
+database path or adopting a private workspace may invalidate recovery.
+Legacy unauthenticated Notes cannot use server recovery; tab-local recovery
+remains available. No database schema changes are required.
