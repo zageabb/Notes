@@ -369,3 +369,26 @@ receiving immediately; cancellation of model work is best-effort and proxy
 buffering can delay visibility. There is no automatic retry or model change.
 Dedicated STE rewrites still complete the full review before showing a
 proposal. The original and stored notes are unchanged without approval.
+
+
+### Compare saved document history (DEV-029E)
+
+Open a saved document and choose **Document history** beside the editor
+mode controls. Select one of the latest 100 stored snapshots, then select
+**Compare revision**. The left pane is the current saved document. The
+right pane is an editable draft based on the selected historical body,
+identified by its revision number. Use source or preview, synchronized
+scrolling and **Changes** to select the content to recover.
+
+**Apply to draft** updates the unsaved editor body only. Save normally to
+commit the chosen content and preserve a snapshot of the pre-save version.
+**Save as new** creates a separate document, and **Discard comparison**
+leaves the current document unchanged. The current title, tags, location
+and attachments are retained: this is a body comparison, not a full
+metadata restore. Opt-in tab recovery retains the historical revision ID.
+
+History contains existing snapshots, not every keystroke. The list
+is metadata-only and loads one chosen body on request. Both bodies
+must be at most 200,000 characters; long bodies are refused rather than
+truncated. Save any edits before comparing and reload if the source
+revision changed. Notes v2 history and full restore remain unchanged.
