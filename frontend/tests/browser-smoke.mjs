@@ -213,6 +213,7 @@ try {
  const fileContent=Buffer.from('Generated browser file');
  const fileDigest=createHash('sha256').update(fileContent).digest('hex');
  const filePlanId='a'.repeat(32), planDigest='b'.repeat(64);
+ let fileUndoCalls=0;
  await page.route('**/api/v3/scripts/isolated/status',route=>route.fulfill({json:{configured:true,runtime:'notes-podman-python-1',image:'sha256:'+'a'.repeat(64)}}));
  let appliedFile=false, selectedFileId;
  await page.route('**/api/v3/scripts/isolated/preview',route=>{
@@ -227,7 +228,12 @@ try {
  });
  await page.route('**/api/v3/ai/plans/'+filePlanId+'/apply',route=>{
    assert.deepEqual(route.request().postDataJSON(),{digest:planDigest,confirm:true});appliedFile=true;
-   return route.fulfill({json:{id:filePlanId,digest:planDigest,status:'applied',created_at:new Date().toISOString(),expires_at:new Date(Date.now()+1200000).toISOString(),can_undo:false,result:[{action:'attach',note_id:selectedFileId,title:'File destination',attachment_id:123456,filename:'generated.txt',sha256:fileDigest,size_bytes:fileContent.length}]}});
+   return route.fulfill({json:{id:filePlanId,digest:planDigest,status:'applied',created_at:new Date().toISOString(),expires_at:new Date(Date.now()+1200000).toISOString(),can_undo:true,result:[{action:'attach',note_id:selectedFileId,title:'File destination',attachment_id:123456,filename:'generated.txt',sha256:fileDigest,size_bytes:fileContent.length}]}});
+ });
+ await page.route('**/api/v3/ai/plans/'+filePlanId+'/undo',route=>{
+   assert.deepEqual(route.request().postDataJSON(),{digest:planDigest,confirm:true});
+   fileUndoCalls++;
+   return route.fulfill({json:{id:filePlanId,digest:planDigest,status:'undone',created_at:new Date().toISOString(),expires_at:new Date(Date.now()+1200000).toISOString(),can_undo:false,cleanup_pending:fileUndoCalls===1,result:[{action:'attach',note_id:selectedFileId,title:'File destination',attachment_id:123456,filename:'generated.txt',sha256:fileDigest,size_bytes:fileContent.length}]}});
  });
  await page.getByRole('button',{name:'Python Script Studio',exact:true}).click();
  const fileStudio=page.getByRole('dialog',{name:'Python Script Studio'});
@@ -250,11 +256,24 @@ try {
  await fileStudio.getByText('Plan · applied',{exact:true}).waitFor();
  await fileStudio.getByRole('link',{name:'generated.txt',exact:true}).waitFor();
  assert.equal(appliedFile,true);
- await fileStudio.getByText(/To reverse a file plan/).waitFor();
+ assert.match(await fileStudio.getByRole('link',{name:'generated.txt',exact:true}).getAttribute('href'),new RegExp('/api/v3/ai/plans/'+filePlanId+'/files/0$'));
+ await fileStudio.getByText(/Undo removes only the exact generated attachments/).waitFor();
+ assert.equal(await fileStudio.getByRole('button',{name:'Undo approved batch'}).isDisabled(),true);
+ await fileStudio.getByLabel('I approve undoing this entire batch.').check();
+ await fileStudio.getByRole('button',{name:'Undo approved batch'}).click();
+ await fileStudio.getByText('Plan · undone',{exact:true}).waitFor();
+ await fileStudio.getByText('generated.txt (detached)',{exact:true}).waitFor();
+ assert.equal(await fileStudio.getByRole('link',{name:'generated.txt',exact:true}).count(),0);
+ assert.equal(await fileStudio.getByRole('button',{name:'Retry file cleanup'}).isDisabled(),true);
+ await fileStudio.getByLabel('I approve retrying removal of the exact detached files.').check();
+ await fileStudio.getByRole('button',{name:'Retry file cleanup'}).click();
+ await fileStudio.getByRole('button',{name:'Retry file cleanup'}).waitFor({state:'detached'});
+ assert.equal(fileUndoCalls,2);
  await fileStudio.getByRole('button',{name:'Close',exact:true}).click();
  await page.unroute('**/api/v3/scripts/isolated/status');
  await page.unroute('**/api/v3/scripts/isolated/preview');
  await page.unroute('**/api/v3/ai/plans/'+filePlanId+'/apply');
+ await page.unroute('**/api/v3/ai/plans/'+filePlanId+'/undo');
 
 
 
@@ -439,5 +458,5 @@ try {
  await page.getByRole('textbox',{name:'Document title'}).waitFor();
  assert.equal(await page.getByRole('textbox',{name:'Document title'}).inputValue(),'Browser smoke');
  assert.deepEqual(errors,[]);
- console.log('PASS browser generated file review/download and mocked approval; Python Script Studio, atomic AI operation plan, STE vocabulary and writing-rule review, approved rewrite proposal, dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
+ console.log('PASS browser generated file review/download and mocked approval/undo/cleanup; Python Script Studio, atomic AI operation plan, STE vocabulary and writing-rule review, approved rewrite proposal, dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
 } finally {await browser.close()}
