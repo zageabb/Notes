@@ -156,3 +156,18 @@ class DictionaryEntry(db.Model):
         db.CheckConstraint("version >= 1", name="dictionary_version"),
         {"sqlite_autoincrement": True},
     )
+
+
+class SteReference(db.Model):
+    """Private, user-imported reference; never shipped with Notes."""
+    __tablename__ = "notes_ste_reference"
+    id = db.Column(id_type, primary_key=True)
+    workspace_id = db.Column(id_type, db.ForeignKey("notes_workspace.id"), nullable=True)
+    scope_key = db.Column(db.String(64), nullable=False, unique=True)
+    issue = db.Column(db.String(120), nullable=False)
+    source = db.Column(db.String(500), nullable=False)
+    digest = db.Column(db.String(64), nullable=False)
+    entries_json = db.Column(db.Text, nullable=False)
+    version = db.Column(db.Integer, nullable=False, default=1)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (db.CheckConstraint("version >= 1", name="ste_reference_version"), {"sqlite_autoincrement": True})

@@ -550,7 +550,7 @@ Priority: High
 Owner/Agent: ChatGPT
 Branch: notes-v3-phase5a-dictionary
 Depends on: DEV-018 merged; Phase 2B.3 multiuser activation remains deferred.
-Integration status: local implementation validated; exact-head ForgeBridge pending.
+Integration status: PR #25 merged at 4e6153042cd5d18e8f83f83175bf3d5ffc919e24 after exact-head ForgeBridge success.
 
 Requirement: editable technical vocabulary and abbreviations for library/workspace and individual documents; explicit review before AI use, import/export, data preservation and future STE validation. Do not redistribute or imply the official ASD-STE100 word list, and do not change the owner admission model.
 
@@ -559,6 +559,24 @@ Implementation: additive notes_dictionary_entry table with nullable legacy works
 Evidence:
 - Files: notes_app/models.py, dictionary.py, postgres_schema.py, migrate_postgres.py, workspaces.py, routes.py, acl.py, services.py, knowledge.py; frontend/src/DictionaryDialog.tsx, main.tsx, style.css and frontend/tests/browser-smoke.mjs; tests/test_dictionary.py, test_postgresql_live.py.
 - Local: 71 backend tests passed, 3 live PostgreSQL skipped. CRUD, scope/ownership adoption, version conflicts, pagination, explicit approval, atomic import, backup/dry-run migration, hidden-document protection, matching and model prompt isolation checked. 16 frontend tests, TypeScript/Vite build, 65 UDA assets verified; isolated Chromium browser smoke passed approved library and document draft entries, opt-in AI request and supplied version display with synthetic response, existing graphical export and v2 regressions.
-- [ ] ForgeBridge exact-head CI and merge.
+- [x] ForgeBridge exact-head CI passed at e5ad2eac6283c46f481fa208487d22c2735ab2fd; PR #25 merged.
 - [ ] Independent live PostgreSQL additive migration and actual UDA/browser acceptance, real model interpretation.
 - [ ] Phase 6: authorised local STE dictionary issue/version import; deterministic word-by-word evidence, grammatical/meaning review, unknown vocabulary and separate custom term status. No certification claims. Organisation-wide sharing, custom knowledge authoring, dictionary revision history and AI-proposed terminology changes remain future work.
+
+### DEV-020 — Notes 3 Phase 6A: authorised STE reference and word-by-word vocabulary review
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase6a-ste
+Depends on: DEV-019 merged.
+Integration status: local implementation validated; ForgeBridge exact-head CI pending.
+
+Requirement: deterministic lexical evidence against user-authorized imported vocabulary, distinct from approved custom terminology. Use the findings in optional AI review without allowing silent edits, and retain v2 and existing storage.
+
+Implementation: additive private notes_ste_reference table with scope, issue/source, canonical payload SHA-256, revision and timestamp; only owner-authorized explicit replacement, optimistic version check under existing workspace write lock. No standards content bundled. Validated structured JSON, up to 30,000 entries/5 MiB, explicit forms, multiple POS/senses, alternatives. Existing owner adoption, backup and offline migration validate/retain reference. Review → STE vocabulary check handles exact current Markdown body including unsaved draft; conservative Markdown syntax masking, literal casefolded NFKC word/phrase matching, UTF-16 source offsets, line/column, occurrence counts, filter/pagination and source selection. Imported allowed/not-allowed/conflicting senses, approved/draft custom terminology, missing/unlisted reference, and numbers/identifiers distinguished; no custom override of listed restrictions. No full grammatical or semantic verification; no certification or percent compliance. Opt-in current saved document AI lexical findings (bounded distinct occurrences and alternatives), reference receipt and normal proposal approval; no whole reference submission. No dependency or container change, no multiuser activation. JSON format documented; no PDF transcription/import, historical reference versions or complete Markdown parsing yet.
+
+Evidence:
+- Files: notes_app/ste.py, models.py, postgres_schema.py, migrate_postgres.py, workspaces.py, routes.py, acl.py, services.py, knowledge.py; frontend/src/SteDialog.tsx, main.tsx, style.css, frontend/tests/browser-smoke.mjs; tests/test_ste.py, test_postgresql_live.py; docs/ste-reference.md.
+- Local: 75 backend passed, 3 optional live PostgreSQL skipped; import/validation/version, exact lexical classifications and UTF-16 positions, Markdown exclusions, owner adoption, backup and migration, scoped dictionary, nonmutation and AI opt-in. 16 frontend tests, TypeScript/Vite production build, 65 manifest assets verified. Isolated Chromium smoke passed synthetic reference import, report and exact source selection, plus earlier dictionary, graphical export, navigation and v2 behavior.
+- [ ] ForgeBridge exact-head CI and merge.
+- [ ] Independent authorized real reference import, technical author review, live PostgreSQL and UDA acceptance; Phase 6B grammar/writing rules/contextual meaning and proposed correction review.

@@ -2,7 +2,7 @@
 from flask import current_app, g
 
 from .access import normalize_owner
-from .models import Account, DictionaryEntry, Note, Notebook, Section, Workspace, WorkspaceMembership, db
+from .models import Account, DictionaryEntry, SteReference, Note, Notebook, Section, Workspace, WorkspaceMembership, db
 from .sections import begin_structure_write
 
 
@@ -85,6 +85,9 @@ def bootstrap_private_workspace():
         {DictionaryEntry.workspace_id: workspace.id, DictionaryEntry.scope_key: f"library:{workspace.id}"}, synchronize_session=False)
     DictionaryEntry.query.filter(DictionaryEntry.note_id.isnot(None)).update(
         {DictionaryEntry.workspace_id: workspace.id}, synchronize_session=False)
+    if any(r.workspace_id is not None or r.scope_key != scope_key(None,None) for r in SteReference.query):
+        raise WorkspaceError("STE reference ownership is inconsistent.")
+    SteReference.query.update({SteReference.workspace_id: workspace.id, SteReference.scope_key: scope_key(workspace.id,None)}, synchronize_session=False)
     db.session.commit()
     return workspace, True
 

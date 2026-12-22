@@ -242,5 +242,9 @@ terminology**. The assistant receives only matching reviewed entries from
 the workspace and the relevant current document; supplied term versions
 are displayed. Built-in knowledge-only mode excludes custom terminology.
 The model cannot change the dictionary or documents directly. Custom
-approval is not ASD-STE100 approval, and the official standard and word-by-word
-checker are not included in this release.
+approval is not ASD-STE100 approval. The official standard is not bundled; the
+Phase 6A checker uses a separately imported reference.
+
+### Phase 6A: STE vocabulary review
+
+Open **Review → STE vocabulary check** to check the current Markdown body against a locally imported, user-authorized reference and the scoped custom dictionary. No normative vocabulary is shipped. Findings are lexical, not certification; optional AI context remains opt-in and changes require approval. See [reference format and limits](docs/ste-reference.md).
