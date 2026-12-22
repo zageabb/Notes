@@ -10,7 +10,7 @@ import hashlib
 import re
 from pathlib import Path
 
-REGISTRY_VERSION = "1.1"
+REGISTRY_VERSION = "1.2"
 # Each row states the actual Notes v3 authoring and preview contract.
 # Markdown export preserves source, not a guarantee of third-party rendering.
 CAPABILITIES = (
@@ -20,13 +20,13 @@ CAPABILITIES = (
     ("tasks", "Task checkboxes", "partial", "unsupported", "Task syntax can be stored; interactive task rendering is not implemented."),
     ("tables", "Rectangular pipe tables and alignment", "supported", "supported", "Insert → Table; 1–50 data rows, 1–20 columns in structured editor; simple top-level tables."),
     ("rich-tables", "Merged cells and complex rich tables", "planned", "unsupported", "Use source for unsupported formats; rich merge/split deferred."),
-    ("links-images", "Links and images", "partial", "partial", "Sanitized links/images; relative files are not automatically imported, and custom heading anchors and sizing are not guaranteed."),
+    ("links-images", "Links and images", "partial", "partial", "Sanitized links/images; relative files are not automatically imported; linked PNG/JPEG attachments from the same document can be embedded in Formatted export. Custom heading anchors and sizing are not guaranteed."),
     ("code", "Fenced code and highlighting", "supported", "supported", "Insert → Code block; known languages highlighted locally, source is never executed."),
     ("quotes", "Block quotes and horizontal rules", "supported", "supported", "Standard Markdown."),
     ("callouts", "GFM-style callouts", "partial", "unsupported", "Source and ordinary blockquote text retained; no dedicated callout styling."),
-    ("mermaid", "Mermaid diagrams", "supported", "supported", "Insert → Mermaid; local strict renderer; invalid or unsupported diagrams retain source."),
+    ("mermaid", "Mermaid diagrams", "supported", "supported", "Insert → Mermaid; local strict renderer; Formatted export can embed raster diagrams; invalid or unsupported diagrams retain source."),
     ("graphviz", "Graphviz DOT", "supported", "unsupported", "Insert → Graphviz source; graphical renderer deferred."),
-    ("math", "Fenced display equations", "supported", "supported", "Insert → Equation; use a fenced math block with KaTeX-compatible TeX, no dollar delimiters."),
+    ("math", "Fenced display equations", "supported", "supported", "Insert → Equation; use a fenced math block with KaTeX-compatible TeX, no dollar delimiters. Formatted export can rasterize native MathML."),
     ("inline-math", "Inline and dollar-delimited mathematics", "partial", "unsupported", "Use a fenced math block for current preview."),
     ("footnotes", "Footnotes", "partial", "unsupported", "Source stored, footnote extension not enabled."),
     ("abbreviations", "Abbreviations and custom dictionaries", "planned", "unsupported", "Source markup is retained; dictionary and STE approval are separate future work."),
@@ -35,7 +35,7 @@ CAPABILITIES = (
     ("metadata", "YAML front matter", "partial", "unsupported", "Source retained; not parsed as Notes metadata."),
     ("comments-entities", "Comments and HTML entities", "partial", "partial", "Comments stripped from preview; entities generally decoded."),
     ("toc-page-breaks", "Automatic TOC and print page breaks", "planned", "unsupported", "No structured TOC or page-break output yet."),
-    ("export", "Markdown, Word, PDF and HTML export", "partial", "partial", "Markdown source, static HTML, editable Word and PDF are available; diagrams/equations are labelled source and images are text placeholders."),
+    ("export", "Markdown, Word, PDF and HTML export", "partial", "partial", "Quick exports retain source; Formatted export embeds locally rendered Mermaid and display equations and linked PNG/JPEG attachments, with A4/Letter, orientation and margins. Word/PDF support title headers and page numbers; unsupported graphics retain source/descriptions."),
 )
 SECTION_CAPS = {
     1: ("text-formatting", "strikethrough"), 2: ("text-formatting",), 3: ("lists", "tasks"),
@@ -116,7 +116,7 @@ def passages():
         f"- **{title}** — editor: {editor}; preview: {preview}. {detail}"
         for _, title, editor, preview, detail in CAPABILITIES)
     capability_text += (
-        "\n\nMarkdown export preserves source; static HTML, Word and PDF are available in the Export ribbon. Diagram and equation graphics are not rendered in these exports; source is labelled. Images are text placeholders."
+        "\n\nMarkdown export preserves source; static HTML, Word and PDF are available in the Export ribbon. Quick exports retain source; Formatted export embeds local Mermaid/display equations and linked PNG/JPEG attachments, with bounded raster rendering and source fallback. Page size, orientation and margins are configurable; Word/PDF can include title headers and page numbers."
         "\n\n### Current equation syntax\n\n"
         "````markdown\n```math\nP = V I\n```\n````"
         "\n\nUse Insert → Equation for this fenced display syntax. Dollar delimiters are not supported in preview."

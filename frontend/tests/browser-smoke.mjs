@@ -1,5 +1,6 @@
 // Run only against the isolated fixture server created by scripts/test-v3-browser.sh.
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 const executablePath=process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
 if(!executablePath)throw new Error('Set PLAYWRIGHT_CHROMIUM_EXECUTABLE to an installed Chromium/Chrome binary');
@@ -86,6 +87,29 @@ try {
    assert.ok(download.ok(), 'Export '+extension+' failed: '+download.status());
    assert.match(download.headers()['content-disposition'],new RegExp('\\.'+extension));
  }
+ await page.getByRole('button',{name:'Formatted export…',exact:true}).click();
+ const exportDialog=page.getByRole('dialog',{name:'Formatted export'});
+ await exportDialog.getByLabel('Export format').selectOption('html');
+ await exportDialog.getByLabel('Page orientation').selectOption('landscape');
+ const downloaded=page.waitForEvent('download');
+ await exportDialog.getByRole('button',{name:'Download',exact:true}).click();
+ const file=await downloaded;
+ const html=await readFile(await file.path(),'utf8');
+ assert.equal((html.match(/data:image\/png;base64,/g)||[]).length,2);
+ assert.match(html,/size:a4 landscape/);
+ assert.match(html,/graphviz source|dot source/);
+ await exportDialog.getByText('Export ready. 2 rendered technical graphics.').waitFor();
+ for(const [format,magic] of [['docx','PK'],['pdf','%PDF']]){
+   await exportDialog.getByLabel('Export format').selectOption(format);
+   await exportDialog.getByLabel('Document title in header').check();
+   await exportDialog.getByLabel('Page numbers').check();
+   const pending=page.waitForEvent('download');
+   await exportDialog.getByRole('button',{name:'Download',exact:true}).click();
+   const binary=await readFile(await (await pending).path());
+   assert.equal(binary.subarray(0,magic.length).toString(),magic);
+   await exportDialog.getByText('Export ready. 2 rendered technical graphics.').waitFor();
+ }
+ await exportDialog.getByRole('button',{name:'Close',exact:true}).click();
  await page.getByRole('button',{name:'Home',exact:true}).click();
  await page.locator('.preview table').waitFor({timeout:15000});
  await page.locator('.preview code.hljs').waitFor({timeout:20000});

@@ -6,6 +6,7 @@ The saved Markdown remains authoritative; unsupported diagrams retain labelled s
 from __future__ import annotations
 
 from collections import Counter
+import base64
 from dataclasses import dataclass, field
 from html import escape
 from html.parser import HTMLParser
@@ -26,6 +27,7 @@ FORMATS = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "pdf": "application/pdf",
 }
+GRAPHIC_NOTICE = "Export: rendered graphics are embedded where available; unsupported diagrams/equations retain source and unavailable images use text descriptions. Original Markdown is available separately."
 NOTICE = "Export: diagrams and equations are retained as source; images are represented by text. The original Markdown is available separately."
 TAGS = set("p pre code h1 h2 h3 h4 h5 h6 table thead tbody tr th td hr br blockquote ul ol li img a strong b em i div span".split())
 VOID = {"br", "hr", "img"}
@@ -40,6 +42,8 @@ class Node:
     tag: str
     attrs: dict = field(default_factory=dict)
     children: list = field(default_factory=list)
+    raster: object = None
+    raster_name: str = ""
 
     def text(self):
         return "".join(c.text() if isinstance(c, Node) else c for c in self.children)
@@ -80,9 +84,10 @@ def model(content):
     if len(content.encode("utf-8")) > MAX_SOURCE:
         raise ExportError("Saved document exceeds the 512 KiB formatted export limit. Use Markdown export.")
     # The second sanitizer deliberately excludes class/style, data URLs and
-    # arbitrary attributes. No image source survives to the rendering engines.
+    # arbitrary attributes. Image source is kept only for exact local attachment
+    # recognition; no arbitrary source is passed to any rendering engine.
     text = bleach.clean(render_markdown(content), tags=TAGS,
-                        attributes={"a": ["href"], "img": ["alt"], "code": ["class"],
+                        attributes={"a": ["href"], "img": ["alt", "src"], "code": ["class"],
                                     "td": ["align"], "th": ["align"]},
                         protocols={"http", "https", "mailto"}, strip=True)
     parser = Tree()
@@ -91,11 +96,16 @@ def model(content):
     return parser.root
 
 
-def label(n):
+def language(n):
     code = next((c for c in n.children if isinstance(c, Node) and c.tag == "code"), None)
     language = code.attrs.get("class", "").removeprefix("language-") if code else ""
     language = language if re.fullmatch(r"[\w+.-]{1,40}", language) else "text"
-    return f"{language} source" if language in {"mermaid", "math", "dot", "graphviz", "latex", "tex"} else f"Code ({language})"
+    return language
+
+
+def label(n):
+    lang = language(n)
+    return f"{lang} source" if lang in {"mermaid", "math", "dot", "graphviz", "latex", "tex"} else f"Code ({lang})"
 
 
 def target(n):
@@ -103,13 +113,56 @@ def target(n):
     return href if re.match(r"^(https?://|mailto:)", href, re.I) else ""
 
 
-def html_node(n, pdf=False):
+@dataclass(frozen=True)
+class Layout:
+    paper: str = "a4"
+    orientation: str = "portrait"
+    margin_mm: int = 20
+    running_header: bool = False
+    page_numbers: bool = False
+
+    @property
+    def dimensions(self):
+        w, h = (210, 297) if self.paper == "a4" else (215.9, 279.4)
+        return (h, w) if self.orientation == "landscape" else (w, h)
+
+
+def parse_layout(value):
+    if not isinstance(value, dict) or set(value) - {"paper", "orientation", "margin_mm", "running_header", "page_numbers"}:
+        raise ExportError("Invalid export layout.")
+    result = Layout(**value)
+    if (result.paper not in ("a4", "letter") or result.orientation not in ("portrait", "landscape")
+            or type(result.margin_mm) is not int or result.margin_mm not in (15, 20, 25)
+            or type(result.running_header) is not bool or type(result.page_numbers) is not bool):
+        raise ExportError("Invalid export layout.")
+    return result
+
+
+def graphic_caption(n):
+    return (n.attrs.get("alt") or "Image") if n.tag == "img" else language(n) + " diagram" if language(n) == "mermaid" else "Equation"
+
+
+def graphic_size(n, layout):
+    w, h = layout.dimensions
+    max_w, max_h = (w-2*layout.margin_mm)*72/25.4, (h-2*layout.margin_mm)*72/25.4*0.70
+    scale = min(max_w/n.raster.width, max_h/n.raster.height, 0.75)
+    return n.raster.width*scale, n.raster.height*scale
+
+
+def html_node(n, pdf=False, layout=Layout()):
     if isinstance(n, str):
         # MuPDF can clip otherwise unbreakable tokens. Insert visible line-break
         # opportunities for long tokens in PDF only; HTML/Word retain the source.
         if pdf:
             n = re.sub(r"\S{61,}", lambda m: " ".join(textwrap.wrap(m.group(), 60, break_on_hyphens=False)), n)
         return escape(n)
+    if n.raster:
+        src = n.raster_name if pdf else "data:image/png;base64," + base64.b64encode(n.raster.data).decode("ascii")
+        w, h = graphic_size(n, layout)
+        caption = escape(graphic_caption(n))
+        # fixed dimensions on PDF ensure graphics never exceed the content box
+        # HTML uses responsive sizing and the same maximum physical width.
+        return f'<img src="{src}" alt="{escape(graphic_caption(n), quote=True)}" style="width:{w:.2f}pt;height:{h:.2f}pt;max-width:100%"><span class="source-label"> {caption} </span>'
     if n.tag == "img":
         return escape("[Image: " + (n.attrs.get("alt") or "no description") + "]")
     if n.tag == "pre":
@@ -119,7 +172,7 @@ def html_node(n, pdf=False):
                 replace_whitespace=False, drop_whitespace=False, break_on_hyphens=False)) or ""
                 for line in raw.split("\n"))
         return f'<p class="source-label">{escape(label(n))}</p><pre>{escape(raw)}</pre>'
-    body = "".join(html_node(c, pdf) for c in n.children)
+    body = "".join(html_node(c, pdf, layout) for c in n.children)
     if n.tag == "a":
         href = target(n)
         if href:
@@ -146,13 +199,14 @@ a {color:#235e89}
 """
 
 
-def html_document(title, root):
+def html_document(title, root, layout=Layout(), enhanced=False):
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">'
-            f'<title>{escape(title)}</title><style>{CSS}body{{max-width:900px;margin:32px auto;padding:0 24px}}'
+            '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; base-uri \'none\'; form-action \'none\'">'
+            f'<title>{escape(title)}</title><style>{CSS}body{{max-width:900px;margin:32px auto;padding:0 24px}}img{{object-fit:contain;vertical-align:middle}}'
+            f'@page{{size:{layout.paper} {layout.orientation};margin:{layout.margin_mm}mm}}'
             '@media print{body{margin:0;padding:0}}</style></head><body>'
-            f'<h1>{escape(title)}</h1><p class="notice">{NOTICE}</p>{html_node(root)}</body></html>').encode()
+            f'<h1>{escape(title)}</h1><p class="notice">{GRAPHIC_NOTICE if enhanced else NOTICE}</p>{html_node(root, layout=layout)}</body></html>').encode()
 
 
 def rows_of(n):
@@ -168,21 +222,38 @@ def rows_of(n):
     return rows
 
 
-def word_document(title, root):
+def word_document(title, root, layout=Layout(), enhanced=False):
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.enum.section import WD_ORIENT
     from docx.shared import Mm, Pt
     from docx.oxml import OxmlElement
 
     doc = Document()
     section = doc.sections[0]
-    section.page_width, section.page_height = Mm(210), Mm(297)
-    section.left_margin = section.right_margin = Mm(20)
-    section.top_margin = section.bottom_margin = Mm(20)
+    section.orientation = WD_ORIENT.LANDSCAPE if layout.orientation == "landscape" else WD_ORIENT.PORTRAIT
+    section.page_width, section.page_height = map(Mm, layout.dimensions)
+    section.left_margin = section.right_margin = Mm(layout.margin_mm)
+    section.top_margin = section.bottom_margin = Mm(layout.margin_mm)
     doc.styles["Normal"].font.name = "Calibri"
     doc.styles["Normal"].font.size = Pt(11)
     doc.add_heading(title, 0)
-    doc.add_paragraph(NOTICE, style="Caption")
+    doc.add_paragraph(GRAPHIC_NOTICE if enhanced else NOTICE, style="Caption")
+    if layout.running_header:
+        section.header.paragraphs[0].text = title
+    if layout.page_numbers:
+        p = section.footer.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        p.add_run("Page ")
+        field = OxmlElement("w:fldSimple")
+        from docx.oxml.ns import qn
+        field.set(qn("w:instr"), "PAGE")
+        p._p.append(field)
+
+    def picture(p, n):
+        w, h = graphic_size(n, layout)
+        p.add_run().add_picture(BytesIO(n.raster.data), width=Pt(w), height=Pt(h))
+        p.add_run(" " + graphic_caption(n))
 
     def inline(p, item, bold=False, italic=False, mono=False):
         if isinstance(item, str):
@@ -192,7 +263,9 @@ def word_document(title, root):
                 r.font.name = "Courier New"
                 r.font.size = Pt(9)
             return
-        if item.tag == "br":
+        if item.raster:
+            picture(p, item)
+        elif item.tag == "br":
             p.add_run().add_break()
         elif item.tag == "img":
             inline(p, "[Image: " + (item.attrs.get("alt") or "no description") + "]", bold, italic)
@@ -207,7 +280,9 @@ def word_document(title, root):
             if n.strip():
                 doc.add_paragraph(n.strip())
             return
-        if n.tag in {"div", "blockquote"}:
+        if n.raster:
+            picture(doc.add_paragraph(), n)
+        elif n.tag in {"div", "blockquote"}:
             for c in n.children:
                 block(c, depth + (n.tag == "blockquote"))
         elif n.tag == "table":
@@ -257,15 +332,28 @@ def word_document(title, root):
     return out.getvalue()
 
 
-def pdf_document(title, root):
+def pdf_document(title, root, layout=Layout(), enhanced=False):
     import fitz
-    # Only internally generated HTML, no resource archive, images or raw hrefs.
-    body = f"<h1>{escape(title)}</h1><p class='notice'>{NOTICE}</p>{html_node(root, True)}"
-    story = fitz.Story(html=body, user_css=CSS)
+    # Only internally generated HTML and in-memory, normalized PNG assets.
+    body = f"<h1>{escape(title)}</h1><p class='notice'>{GRAPHIC_NOTICE if enhanced else NOTICE}</p>{html_node(root, True, layout)}"
+    archive = fitz.Archive()
+    count = 0
+    def add_assets(n):
+        nonlocal count
+        if not isinstance(n, Node):
+            return
+        if n.raster:
+            archive.add(n.raster.data, n.raster_name)
+            count += 1
+        for c in n.children:
+            add_assets(c)
+    add_assets(root)
+    story = fitz.Story(html=body, user_css=CSS, archive=archive)
     out = BytesIO()
     writer = fitz.DocumentWriter(out)
-    page = fitz.paper_rect("a4")
-    rect = page + (48, 48, -48, -48)
+    page = fitz.Rect(0, 0, *(v*72/25.4 for v in layout.dimensions))
+    margin = layout.margin_mm*72/25.4
+    rect = page + (margin, margin, -margin, -margin)
     try:
         for _ in range(MAX_PAGES):
             device = writer.begin_page(page)
@@ -289,14 +377,28 @@ def pdf_document(title, root):
         return Counter(ch for ch in unicodedata.normalize("NFKC", value) if not ch.isspace())
     with fitz.open(stream=data, filetype="pdf") as result:
         actual = characters("".join(p.get_text() for p in result))
-    if characters(expected.root.text()) - actual:
-        raise ExportError("PDF layout could not retain all text. Use Word or HTML export, or simplify the document.")
+        if characters(expected.root.text()) - actual:
+            raise ExportError("PDF layout could not retain all text. Use Word or HTML export, or simplify the document.")
+        images = [info for p in result for info in p.get_image_info()]
+        if len(images) < count or any(not (rect + (-1, -1, 1, 1)).contains(fitz.Rect(info["bbox"])) for info in images):
+            raise ExportError("PDF layout could not retain all graphics within the page. Use Word or HTML export.")
+        if layout.running_header or layout.page_numbers:
+            for idx, p in enumerate(result, 1):
+                if layout.running_header:
+                    # Bounded header; full title is retained in document body.
+                    p.insert_text((margin, margin-12), title[:65], fontsize=8)
+                if layout.page_numbers:
+                    p.insert_text((margin, page.height-margin+16), f"Page {idx} of {len(result)}", fontsize=8)
+            data = result.tobytes(garbage=3, deflate=True)
     return data
 
 
-def export_document(title, content, fmt):
+def export_document(title, content, fmt, *, layout=Layout(), assets=None, load_attachment=None):
     # XML 1.0-incompatible control characters also cannot be emitted to Word.
     if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", title + content):
         raise ExportError("Document contains unsupported control characters. Use Markdown export.")
     root = model(content)
-    return {"html": html_document, "docx": word_document, "pdf": pdf_document}[fmt](title, root)
+    if assets is not None:
+        from .export_graphics import attach_graphics
+        attach_graphics(root, assets, load_attachment or (lambda _: None))
+    return {"html": html_document, "docx": word_document, "pdf": pdf_document}[fmt](title, root, layout, assets is not None)
