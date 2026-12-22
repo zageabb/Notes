@@ -777,6 +777,7 @@ Evidence: DEV-029A implements manual and AI comparison mode; independent source/
 - [x] DEV-029G ForgeBridge exact-head CI passed at cbb76de59bb925ec6e5c871700581bedc179b18e; PR #42 merged at ca36248358e31c4105e9acb1426e38505746d0c8.
 - DEV-029H: independent combined-workflow acceptance runner on loopback, using the real Flask owner/CSRF gate, mounted path, SQLite, private recovery files and actual chunked HTTP NDJSON transport from a deterministic synthetic Ollama provider. Includes complete and stopped rewrites, explicit recovery after closing a page, stale refusal, history, selective cross-document transfer, saved revision and v2 fallback. Shared AI content normalization removes only explicit Markdown wrappers, preserving Mermaid, Python and unlabelled code fences. No schema, dependencies, container or deployment changes.
 - DEV-029H local: 11 pure Python tests (including actual loopback chunked provider and proxy checks), 16 comparison frontend unit tests, Python compilation and shell/browser runner syntax passed. Full Flask/browser run, TypeScript/Vite build and ForgeBridge exact-head CI pending; dependency installation is unavailable in this reset environment. See [comparison acceptance](docs/NOTES_COMPARISON_ACCEPTANCE.md) for the independent test procedure. Keep parent DEV-029 acceptance open until real model and UDA tests are recorded.
+- [x] DEV-029H ForgeBridge exact-head CI passed at d9400b16ce7163648040ef754245b22d86b6dd3f; PR #43 merged at 87dac35c0a44ad0bcf48c8cfb803c0127ec8db5e. Independent full-browser, live-model and UDA acceptance remains pending.
 
 
 ### DEV-030 — Notes 3 Phase 8F: combined document and generated-file plans
@@ -793,3 +794,22 @@ Evidence:
 - Local: 168 backend tests passed, 3 optional live PostgreSQL skipped; 10 new combined-plan cases cover preview/apply/undo, backup/migration, rollback, later edit and stale source refusal, output index validation, merge/split mapping and fixed payload SDK. 16 frontend tests passed; TypeScript/Vite production build and UDA manifest verification passed. Isolated browser fixtures passed mixed preview, byte review/download, approval, exact indexed receipt download link, undo and cleanup retry and prior regressions. Existing warnings remain.
 - [x] ForgeBridge exact-head CI passed at 4861b778ee4ff1bc7a40d67016b35374872d8858; PR #35 merged at 5f79f5843e4ddf6d561cd14a7ef787ad5ef6a5c4.
 - [ ] Real Podman, live PostgreSQL and deployed/UDA acceptance.
+
+
+### DEV-031 — Notes 3 Phase 3D.1: explicit inline equation preview
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: Medium
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev031-inline-equations
+Depends on: DEV-015 and DEV-029H merged.
+Integration status: targeted isolated syntax/options tests passed; actual Markdown/API, export and browser regression pending ForgeBridge/independent acceptance.
+
+Requirement: show inline mathematics in the v3 Markdown editor and comparison previews without interpreting ordinary currency as mathematics. Preserve exact stored Markdown and readable exports. Reuse the existing local KaTeX dependency and restrictions.
+
+Implementation: explicit `\(P=VI\)` inline syntax in prose, using Python Markdown inline processor after code and before escapes. Sanitized text-only span preserves the complete delimited TeX in non-JS clients, HTML, Word and PDF. Local KaTeX renders only recognised spans in the shared v3 Preview; detached-element rendering preserves source on failure. Same untrusted settings and isolated macros as fenced display equations; up to 10,000 characters per recognised formula, 100 formulas per pane, no newline or nested delimiters. Dollar syntax is intentionally not interpreted due to currency ambiguity. Unmatched/oversized delimiters follow ordinary Markdown handling; source itself is unchanged. Code blocks and inline code stay literal. Complex Markdown contexts (e.g. pipe characters in tables) follow the existing Markdown parser. v2 and formatted exports retain inline TeX as text, not native equations or embedded pictures; existing fenced display export remains supported. Capability registry v1.6 documents actual support for the AI assistant; no new packages, database, container, permissions or deployment changes.
+
+Evidence:
+- Files: notes_app/inline_math.py, services.py, knowledge.py; frontend/src/inlineMath.ts, blocks.ts, main.tsx; tests/test_inline_math.py, test_app.py, test_document_export.py, test_knowledge.py, frontend/src/inlineMath.test.ts, workspace.test.ts, frontend/tests/browser-smoke.mjs.
+- Local: 3 Python syntax tests and 2 frontend tests passed, plus 16 comparison unit checks; Python compilation and browser syntax passed. Added actual Flask Markdown rendering/sanitization, HTML/Word/PDF source retention, knowledge registry and browser render/fallback cases. The reset environment lacks installed Flask/Markdown/Node dependencies, so full API, export, build, and browser execution await ForgeBridge/independent acceptance.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Actual browser (including both comparison panes), UDA and Word/PDF visual acceptance. Dollar-delimited syntax, native/rendered inline exports, richer math editor and full renderer parity remain future work.

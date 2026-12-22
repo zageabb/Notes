@@ -265,3 +265,5 @@ import './history.test.ts';
 import './serverDraft.test.ts';
 
 import './documentComparison.test.ts';
+
+import './inlineMath.test.ts';

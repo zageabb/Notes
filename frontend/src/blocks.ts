@@ -95,7 +95,7 @@ export function blockDisplay(language:string):'mermaid'|'math'|'graphviz'|'code'
 }
 
 /** New options per equation: macro state must not leak between documents. */
-export function equationOptions(source:string){
+export function equationOptions(source:string,displayMode=true){
   if(source.length>10000)throw new Error('Equation exceeds preview limit.');
-  return {displayMode:true,trust:false,throwOnError:true,strict:'error' as const,maxExpand:1000,maxSize:20,macros:{}};
+  return {displayMode,trust:false,throwOnError:true,strict:'error' as const,maxExpand:1000,maxSize:20,macros:{}};
 }

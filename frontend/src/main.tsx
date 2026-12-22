@@ -18,6 +18,7 @@ import {DictionaryDialog,type DictionaryRef} from './DictionaryDialog';
 import {ExportDialog} from './ExportDialog';
 import {KnowledgeDialog,type KnowledgeRef} from './KnowledgeDialog';
 import {blockDisplay,equationOptions,type BlockKind} from './blocks';
+import {inlineMathSource,inlineMathLimit} from './inlineMath';
 import 'katex/dist/katex.min.css';
 import 'highlight.js/styles/github.css';
 
@@ -60,6 +61,27 @@ function Preview({content}:{content:string}) {
         setError('');
         const hl=(await import('highlight.js')).default;
         if(cancelled||!host.current)return;
+        // Render inline TeX only in server-marked, text-only spans. Use a
+        // detached element so an error cannot destroy the source fallback.
+        const equations=Array.from(host.current.querySelectorAll<HTMLElement>('span.notes-inline-equation'));
+        if(equations.length){
+          try{
+            const {default:katex}=await import('katex');
+            if(cancelled||!host.current)return;
+            for(let i=0;i<equations.length;i++){
+              const element=equations[i];
+              if(cancelled||!element.isConnected)break;
+              if(element.childElementCount||element.closest('pre,code'))continue;
+              const raw=element.textContent||'',tex=inlineMathSource(raw);
+              if(!tex||i>=inlineMathLimit){element.title='Inline equation source retained (invalid or preview limit).';continue}
+              try{
+                const rendered=document.createElement('span');
+                katex.render(tex,rendered,equationOptions(tex,false));
+                element.replaceChildren(...Array.from(rendered.childNodes));
+              }catch{element.title='Inline equation could not render. Source retained.';}
+            }
+          }catch{/* The literal source remains available if the renderer fails. */}
+        }
         const codes=Array.from(host.current.querySelectorAll<HTMLElement>('pre > code'));
         for(const code of codes){
           if(cancelled||!code.isConnected)break;

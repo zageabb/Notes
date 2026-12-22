@@ -104,3 +104,18 @@ def test_pdf_does_not_silently_clip_wide_table():
         with fitz.open(stream=payload, filetype="pdf") as d:
             text = "".join(p.get_text() for p in d)
             assert text.count("a") >= 1000 and "END" in text
+
+
+
+def test_inline_equation_exports_keep_literal_tex():
+    source = r"Power \(P=VI\). Resistance \(R=V/I\)."
+    html = export_document("Fixture", source, "html").decode()
+    assert r"\(P=VI\)" in html and r"\(R=V/I\)" in html
+    assert "katex" not in html
+    doc = Document(BytesIO(export_document("Fixture", source, "docx")))
+    text = "\n".join(p.text for p in doc.paragraphs)
+    assert source in text
+    pdf = export_document("Fixture", source, "pdf")
+    with fitz.open(stream=pdf, filetype="pdf") as doc:
+        text = "\n".join(p.get_text() for p in doc)
+        assert r"\(P=VI\)" in text and r"\(R=V/I\)" in text

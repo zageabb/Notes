@@ -43,7 +43,7 @@ try {
  await page.getByRole('button',{name:'Fixture title 0',exact:true}).waitFor({state:'hidden'});
  await page.getByRole('button',{name:'New document',exact:true}).click();
  await page.getByRole('textbox',{name:'Document title'}).fill('Browser smoke');
- await page.getByRole('textbox',{name:'Markdown source'}).fill('# Inspection\n\n| Part | Qty |\n| --- | --- |\n| Relay | 2 |\n\n```python\nprint("ok")\n```\n\n```mermaid\nflowchart LR\n A[Start] --> B[Finish]\n```\n'+Array.from({length:100},(_,i)=>'## Section '+i+'\n\nSynthetic long document paragraph.\n\n').join(''));
+ await page.getByRole('textbox',{name:'Markdown source'}).fill('# Inspection\n\nPower \\(P=VI\\). Unsupported \\(\\unknownCommand\\). Price $12 and $30. Literal `\\(not_math\\)`.\n\n| Part | Qty |\n| --- | --- |\n| Relay | 2 |\n\n```python\nprint("ok")\n```\n\n```mermaid\nflowchart LR\n A[Start] --> B[Finish]\n```\n'+Array.from({length:100},(_,i)=>'## Section '+i+'\n\nSynthetic long document paragraph.\n\n').join(''));
  // Edit only the existing table, leaving surrounding Markdown untouched.
  const beforeTableEdit=await page.getByRole('textbox',{name:'Markdown source'}).inputValue();
  await page.getByRole('button',{name:'Insert',exact:true}).click();
@@ -70,6 +70,12 @@ try {
  await blockEditor.getByLabel('Block source').fill(String.raw`\frac{V}{I}=R`);
  await blockEditor.getByRole('button',{name:'Insert block',exact:true}).click();
  await page.locator('.preview .equation .katex-display').waitFor({timeout:30000});
+ await page.locator('.preview .notes-inline-equation .katex').waitFor({timeout:30000});
+ assert.equal(await page.locator('.preview .notes-inline-equation .katex').count(),1);
+ await page.locator('.preview .notes-inline-equation[title*="Source retained"]').waitFor();
+ assert.equal(await page.locator('.preview .notes-inline-equation[title*="Source retained"]').textContent(),String.raw`\(\unknownCommand\)`);
+ assert.ok((await page.locator('.preview .rendered').textContent()).includes('$12 and $30'));
+ 
  await page.getByRole('button',{name:'Graphviz source',exact:true}).click();
  blockEditor=page.getByRole('dialog',{name:'Technical block editor'});
  await blockEditor.getByLabel('Block',{exact:true}).selectOption('-1');

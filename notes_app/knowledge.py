@@ -10,7 +10,7 @@ import hashlib
 import re
 from pathlib import Path
 
-REGISTRY_VERSION = "1.5"
+REGISTRY_VERSION = "1.6"
 # Each row states the actual Notes v3 authoring and preview contract.
 # Markdown export preserves source, not a guarantee of third-party rendering.
 CAPABILITIES = (
@@ -27,7 +27,7 @@ CAPABILITIES = (
     ("mermaid", "Mermaid diagrams", "supported", "supported", "Insert → Mermaid; local strict renderer; Formatted export can embed raster diagrams; invalid or unsupported diagrams retain source."),
     ("graphviz", "Graphviz DOT", "supported", "unsupported", "Insert → Graphviz source; graphical renderer deferred."),
     ("math", "Fenced display equations", "supported", "supported", "Insert → Equation; use a fenced math block with KaTeX-compatible TeX, no dollar delimiters. Formatted export can rasterize native MathML."),
-    ("inline-math", "Inline and dollar-delimited mathematics", "partial", "unsupported", "Use a fenced math block for current preview."),
+    ("inline-math", "Inline mathematics", "partial", "partial", r"Use \(P=VI\) in Markdown prose in Notes v3. Local KaTeX preview; up to 100 equations per pane. Dollar delimiters are not interpreted. Word, PDF, HTML and Notes v2 retain literal TeX source; use fenced math for graphical formatted export."),
     ("footnotes", "Footnotes", "partial", "unsupported", "Source stored, footnote extension not enabled."),
     ("abbreviations", "Abbreviations and custom dictionaries", "supported", "unsupported", "Review → Custom dictionary allows library/document terminology, abbreviations, POS, meanings, forms and explicit approval, JSON import/export and optional matching AI reference context. Markdown abbreviation markup is unsupported; custom approval is not STE approval. Review → STE vocabulary checks matches against an authorized, user-imported reference; no reference is shipped. Procedural/descriptive profiles add approximate sentence and paragraph lengths, possible passive voice, command/action and ambiguous sense review. An explicit AI rewrite proposal includes before/after findings and must be reviewed before applying. No compliance certification."),
     ("definitions", "Definition lists", "partial", "unsupported", "Source stored, definition-list extension not enabled."),
@@ -57,6 +57,7 @@ EXPORT_SUPPORT = {
     "mermaid": ("partial", "partial", "partial"),
     "graphviz": ("partial", "partial", "partial"),
     "math": ("partial", "partial", "partial"),
+    "inline-math": ("partial", "partial", "partial"),
     "tasks": ("partial", "partial", "partial"),
     "export": ("partial", "partial", "partial"),
     "comments-entities": ("partial", "partial", "partial"),
@@ -119,7 +120,7 @@ def passages():
         "\n\nMarkdown export preserves source; static HTML, Word and PDF are available in the Export ribbon. Quick exports retain source; Formatted export embeds local Mermaid/display equations and linked PNG/JPEG attachments, with bounded raster rendering and source fallback. Page size, orientation and margins are configurable; Word/PDF can include title headers and page numbers."
         "\n\n### Current equation syntax\n\n"
         "````markdown\n```math\nP = V I\n```\n````"
-        "\n\nUse Insert → Equation for this fenced display syntax. Dollar delimiters are not supported in preview."
+        "\n\nUse Insert → Equation for this fenced display syntax. For inline mathematics in Notes v3, use the explicit delimiters \\( and \\), for example `\\(P=VI\\)`. Dollar delimiters are not interpreted; inline equations retain source in formatted exports."
     )
     sections.append(Passage("notes-capabilities", "current", "Notes capability registry", "Current Notes capabilities",
                             REGISTRY_VERSION, capability_text, tuple(c[0] for c in CAPABILITIES)))
@@ -169,3 +170,4 @@ def knowledge_context(query):
         references.append(p.reference())
         remaining -= len(text) + 2
     return "\n\n".join(chunks), references
+

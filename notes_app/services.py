@@ -19,6 +19,7 @@ from werkzeug.utils import secure_filename
 
 from .acl import scoped_query, workspace_id
 from .rewrite_stream import normalize_content
+from .inline_math import inline_equation_extension
 from .models import Account, Attachment, Note, NoteRevision, Notebook, Section, Tag, Workspace, WorkspaceMembership, WorkspaceAccessPlanEvent, db
 
 
@@ -365,7 +366,7 @@ def search_notes_for_ai(question: str, limit: int = 12) -> list[Note]:
 def render_markdown(source: str) -> str:
     html = markdown.markdown(
         source or "",
-        extensions=["fenced_code", "tables", "sane_lists", "nl2br"],
+        extensions=["fenced_code", "tables", "sane_lists", "nl2br", inline_equation_extension()],
         extension_configs={"tables": {"use_align_attribute": True}},
     )
     allowed_tags = set(bleach.sanitizer.ALLOWED_TAGS).union({
