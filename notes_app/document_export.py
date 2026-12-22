@@ -18,6 +18,7 @@ import unicodedata
 import bleach
 
 from .services import render_markdown
+from .inline_math import inline_tex
 
 MAX_SOURCE = 512 * 1024
 MAX_NODES = 20000
@@ -83,12 +84,13 @@ class Tree(HTMLParser):
 def model(content):
     if len(content.encode("utf-8")) > MAX_SOURCE:
         raise ExportError("Saved document exceeds the 512 KiB formatted export limit. Use Markdown export.")
-    # The second sanitizer deliberately excludes class/style, data URLs and
-    # arbitrary attributes. Image source is kept only for exact local attachment
-    # recognition; no arbitrary source is passed to any rendering engine.
+    # The second sanitizer retains only the known code and equation classes,
+    # not arbitrary span classes, style, data URLs or arbitrary attributes.
+    # Image source is kept only for exact local attachment recognition; no arbitrary source is passed to any rendering engine.
     text = bleach.clean(render_markdown(content), tags=TAGS,
                         attributes={"a": ["href"], "img": ["alt", "src"], "code": ["class"],
-                                    "td": ["align"], "th": ["align"]},
+                                    "td": ["align"], "th": ["align"],
+                                    "span": lambda tag, name, value: name == "class" and value == "notes-inline-equation"},
                         protocols={"http", "https", "mailto"}, strip=True)
     parser = Tree()
     parser.feed(text)
@@ -138,14 +140,29 @@ def parse_layout(value):
     return result
 
 
+def inline_equation(n):
+    """Only a text-only, explicitly delimited equation span is renderable."""
+    if n.tag != "span" or n.attrs.get("class") != "notes-inline-equation" or not all(isinstance(c, str) for c in n.children):
+        return None
+    return inline_tex(n.text())
+
+
 def graphic_caption(n):
+    if inline_equation(n) is not None:
+        return n.text()
     return (n.attrs.get("alt") or "Image") if n.tag == "img" else language(n) + " diagram" if language(n) == "mermaid" else "Equation"
 
 
 def graphic_size(n, layout):
     w, h = layout.dimensions
     max_w, max_h = (w-2*layout.margin_mm)*72/25.4, (h-2*layout.margin_mm)*72/25.4*0.70
-    scale = min(max_w/n.raster.width, max_h/n.raster.height, 0.75)
+    if inline_equation(n) is not None:
+        # The local renderer uses 24 px TeX with up to 2x supersampling.
+        # Keep inline equations close to the normal 11 pt body size; bound
+        # tall and very wide equations without enlarging low-resolution art.
+        scale = min(0.25, min(max_w * 0.5, 160) / n.raster.width, 32 / n.raster.height)
+    else:
+        scale = min(max_w/n.raster.width, max_h/n.raster.height, 0.75)
     return n.raster.width*scale, n.raster.height*scale
 
 
@@ -162,7 +179,10 @@ def html_node(n, pdf=False, layout=Layout()):
         caption = escape(graphic_caption(n))
         # fixed dimensions on PDF ensure graphics never exceed the content box
         # HTML uses responsive sizing and the same maximum physical width.
-        return f'<img src="{src}" alt="{escape(graphic_caption(n), quote=True)}" style="width:{w:.2f}pt;height:{h:.2f}pt;max-width:100%"><span class="source-label"> {caption} </span>'
+        image = f'<img src="{src}" alt="{escape(graphic_caption(n), quote=True)}" style="width:{w:.2f}pt;height:{h:.2f}pt;max-width:100%">'
+        if inline_equation(n) is not None:
+            return image  # no visible block caption within prose
+        return image + f'<span class="source-label"> {caption} </span>'
     if n.tag == "img":
         return escape("[Image: " + (n.attrs.get("alt") or "no description") + "]")
     if n.tag == "pre":
@@ -252,8 +272,11 @@ def word_document(title, root, layout=Layout(), enhanced=False):
 
     def picture(p, n):
         w, h = graphic_size(n, layout)
-        p.add_run().add_picture(BytesIO(n.raster.data), width=Pt(w), height=Pt(h))
-        p.add_run(" " + graphic_caption(n))
+        shape = p.add_run().add_picture(BytesIO(n.raster.data), width=Pt(w), height=Pt(h))
+        if inline_equation(n) is not None:
+            shape._inline.docPr.set("descr", n.text())
+        else:
+            p.add_run(" " + graphic_caption(n))
 
     def inline(p, item, bold=False, italic=False, mono=False):
         if isinstance(item, str):
@@ -402,3 +425,4 @@ def export_document(title, content, fmt, *, layout=Layout(), assets=None, load_a
         from .export_graphics import attach_graphics
         attach_graphics(root, assets, load_attachment or (lambda _: None))
     return {"html": html_document, "docx": word_document, "pdf": pdf_document}[fmt](title, root, layout, assets is not None)
+

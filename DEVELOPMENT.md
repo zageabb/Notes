@@ -811,5 +811,24 @@ Implementation: explicit `\(P=VI\)` inline syntax in prose, using Python Markdow
 Evidence:
 - Files: notes_app/inline_math.py, services.py, knowledge.py; frontend/src/inlineMath.ts, blocks.ts, main.tsx; tests/test_inline_math.py, test_app.py, test_document_export.py, test_knowledge.py, frontend/src/inlineMath.test.ts, workspace.test.ts, frontend/tests/browser-smoke.mjs.
 - Local: 3 Python syntax tests and 2 frontend tests passed, plus 16 comparison unit checks; Python compilation and browser syntax passed. Added actual Flask Markdown rendering/sanitization, HTML/Word/PDF source retention, knowledge registry and browser render/fallback cases. The reset environment lacks installed Flask/Markdown/Node dependencies, so full API, export, build, and browser execution await ForgeBridge/independent acceptance.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed at db89f5837720a97999ee8bedb009afed89e4b8f9; PR #44 merged at 63b90aac97c78148decc5aeac332ffb4d07cdd8c.
 - [ ] Actual browser (including both comparison panes), UDA and Word/PDF visual acceptance. Dollar-delimited syntax, native/rendered inline exports, richer math editor and full renderer parity remain future work.
+
+
+### DEV-032 — Notes 3 Phase 4A.3.1: rendered inline equations in formatted export
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: Medium
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev032-inline-equation-export
+Depends on: DEV-018 and DEV-031 merged.
+Integration status: isolated real DOCX/PDF generation and HTML layout tests passed on synthetic parsed trees; full API, renderer/browser and independent UDA/Word/PDF visual acceptance pending.
+
+Requirement: preserve inline math in formatted Word, PDF and HTML outputs without requiring a fenced display block. Continue using existing local renderer, revision-bound export approval and resource limits.
+
+Implementation: preserve only the exact inline-equation class through the export sanitizer, recognise text-only spans with bounded explicit TeX delimiters, and append inline candidates after existing technical blocks and own-attachment candidates. Prior graphic indexes/priority stay stable; only remaining slots in the existing 16-graphic cap are used for inline equations. Manifest sends exact formula text (without wrapper) and marks inline-math kind. Existing local KaTeX/native MathML raster path uses inline mode, reduced padding and a 420×96 CSS-pixel readability bound; failed rendering requires confirmation of source fallback. Server validates and normalizes received PNGs through unchanged asset/revision guards. Embed small inline pictures in sentences without block captions; exact delimited TeX is HTML alt text and Word picture description. PDF contains raster graphics, not selectable/native or guaranteed accessible equations; Markdown remains authoritative. Oversized, failed, omitted or disabled graphics retain literal source. Quick exports and v2 remain source-based. Shared pre-existing asset byte/count limits, no external fetch, no persistence, no AI calls, no new dependencies, container, permission or deployment changes. Capability registry v1.7 describes scope.
+
+Evidence:
+- Files: notes_app/inline_math.py, document_export.py, export_graphics.py, knowledge.py; frontend/src/exportGraphics.ts, ExportDialog.tsx; tests/test_inline_export.py, test_export_graphics.py, test_knowledge.py; frontend/tests/browser-smoke.mjs.
+- Local: 3 synthetic-tree unit/integration cases passed using real image validation, Word and PDF generation and HTML output, plus 3 Python inline syntax and 18 focused TypeScript tests, Python compilation and JS/TS syntax. The reset environment lacks installed Flask, Markdown, Bleach and frontend dependencies; pure tree tests isolated those imports, and did not exercise the Markdown parser, API or actual browser renderer. Added real API manifest, exact revision, quick/enhanced export and browser cancellation/approval/failure regressions for ForgeBridge/independent acceptance.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Full browser rasterization, actual Word/PDF visual layout and UDA acceptance. Native editable equations, exact baseline fidelity, complex tables and full Markdown parity remain future work.

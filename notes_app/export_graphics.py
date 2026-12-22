@@ -10,7 +10,7 @@ import json
 import re
 from dataclasses import dataclass
 
-from .document_export import ExportError, Node, model, language
+from .document_export import ExportError, Node, model, language, inline_equation
 
 MAX_ASSETS = 16
 MAX_IMAGE_BYTES = 4 * 1024 * 1024
@@ -60,24 +60,30 @@ def revision_token(note_id, title, content, updated_at):
 
 
 def candidates(root):
-    result = {}
+    # Preserve the old indexes and priority for block diagrams and attachments.
+    # Inline equations consume only the remaining shared graphic slots.
+    primary, inline = [], []
     def walk(n):
         if not isinstance(n, Node):
             return
         if n.tag == "pre" and language(n) in {"mermaid", "math", "latex", "tex"}:
-            result[str(len(result))] = (n, "mermaid" if language(n) == "mermaid" else "math")
+            primary.append((n, "mermaid" if language(n) == "mermaid" else "math"))
+        elif n.tag in {"pre", "code"}:
+            return
         elif n.tag == "img" and re.fullmatch(r"/?attachments/[1-9][0-9]{0,15}", n.attrs.get("src", "")):
-            result[str(len(result))] = (n, "attachment")
+            primary.append((n, "attachment"))
+        elif inline_equation(n) is not None:
+            inline.append((n, "inline-math"))
         else:
             for child in n.children:
                 walk(child)
     walk(root)
-    return result
+    return {str(index): entry for index, entry in enumerate(primary + inline)}
 
 
 def manifest(content):
     nodes = candidates(model(content))
-    return ([{"id": key, "kind": kind, "source": n.text()}
+    return ([{"id": key, "kind": kind, "source": inline_equation(n) if kind == "inline-math" else n.text()}
              for key, (n, kind) in list(nodes.items())[:MAX_ASSETS] if kind != "attachment"],
             max(0, len(nodes)-MAX_ASSETS))
 
@@ -118,3 +124,4 @@ def attach_graphics(root, assets, load_attachment):
             n.raster = raster
             n.raster_name = f"graphic-{key}.png"
     return root
+

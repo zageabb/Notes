@@ -1,6 +1,6 @@
 import {equationOptions} from './blocks';
 
-export type ExportBlock={id:string;kind:'mermaid'|'math';source:string};
+export type ExportBlock={id:string;kind:'mermaid'|'math'|'inline-math';source:string};
 type Mermaid=typeof import('mermaid').default;
 let sequence=0;
 
@@ -46,7 +46,9 @@ export async function renderExportBlock(block:ExportBlock,loadMermaid:()=>Promis
   const {default:katex}=await import('katex');
   // Use the existing safe KaTeX parser, then native browser MathML for raster
   // rendering with no embedded fonts, CSS or external resources.
-  const math=katex.renderToString(block.source,{...equationOptions(block.source),output:'mathml'});
+  const inline=block.kind==='inline-math';
+  const padding=inline?4:12;
+  const math=katex.renderToString(block.source,{...equationOptions(block.source,!inline),output:'mathml'});
   const clean=purify.sanitize(math,{USE_PROFILES:{mathMl:true},FORBID_TAGS:['annotation','annotation-xml']});
   const holder=document.createElement('div');
   holder.style.cssText='position:fixed;left:-10000px;top:0;display:inline-block;width:max-content;font-size:24px;font-family:serif;color:#111;background:#fff';
@@ -55,11 +57,15 @@ export async function renderExportBlock(block:ExportBlock,loadMermaid:()=>Promis
     const element=holder.querySelector('math');
     if(!element)throw new Error('No equation was rendered.');
     const bounds=element.getBoundingClientRect();
-    const width=Math.ceil(bounds.width)+24,height=Math.ceil(bounds.height)+24;
+    const width=Math.ceil(bounds.width)+2*padding,height=Math.ceil(bounds.height)+2*padding;
+    // Avoid unreadably small inline graphics; explicit source fallback is
+    // preferable to squeezing a very large formula into a sentence.
+    if(inline&&(width>420||height>96))throw new Error('Inline equation is too large for readable export. Use a fenced equation.');
     const native=element.cloneNode(true) as Element;
     native.setAttribute('xmlns','http://www.w3.org/1998/Math/MathML');
     const markup=new XMLSerializer().serializeToString(native);
-    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'"><foreignObject width="'+width+'" height="'+height+'"><div xmlns="http://www.w3.org/1999/xhtml" style="padding:12px;font-size:24px;font-family:serif;color:#111;background:#fff">'+markup+'</div></foreignObject></svg>';
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'"><foreignObject width="'+width+'" height="'+height+'"><div xmlns="http://www.w3.org/1999/xhtml" style="padding:'+padding+'px;font-size:24px;font-family:serif;color:#111;background:#fff">'+markup+'</div></foreignObject></svg>';
     return await raster(svg,width,height);
   }finally{holder.remove();}
 }
+

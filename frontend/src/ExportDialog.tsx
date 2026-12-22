@@ -20,10 +20,10 @@ export function ExportDialog({note,onClose,loadMermaid}:{note:Note;onClose:()=>v
         for(const [i,block] of manifest.blocks.entries()){
           setStatus('Rendering graphic '+(i+1)+' of '+manifest.blocks.length+'…');
           try{assets[block.id]=await renderExportBlock(block,loadMermaid)}
-          catch{failures.push(block.kind+' block '+(i+1))}
+          catch{failures.push(block.kind+' '+(i+1))}
         }
       }
-      if(failures.length&&!window.confirm('Could not render '+failures.join(', ')+'. Continue with labelled source for those blocks?')){setStatus('Export cancelled.');return}
+      if(failures.length&&!window.confirm('Could not render '+failures.join(', ')+'. Continue with source text for those graphics?')){setStatus('Export cancelled.');return}
       setStatus('Building '+format.toUpperCase()+'…');
       const response=await fetch(url('api/v3/export/'+note.id+'/'+format),{method:'POST',headers:{'Content-Type':'application/json','X-Notes-Request':'1'},body:JSON.stringify({revision:manifest.revision,assets,layout:{paper,orientation,margin_mm:margin,running_header:format!=='html'&&header,page_numbers:format!=='html'&&numbers}})});
       if(!response.ok){const data=await response.json().catch(()=>null);throw new Error(data?.error||'Export failed ('+response.status+')')}
@@ -43,10 +43,11 @@ export function ExportDialog({note,onClose,loadMermaid}:{note:Note;onClose:()=>v
       <label>Margins<select aria-label="Page margins" disabled={busy} value={margin} onChange={e=>setMargin(Number(e.target.value))}>{[15,20,25].map(n=><option key={n} value={n}>{n} mm</option>)}</select></label>
       <label className="workspace-confirm"><input type="checkbox" disabled={busy||format==='html'} checked={format!=='html'&&header} onChange={e=>setHeader(e.target.checked)}/>Document title in header</label>
       <label className="workspace-confirm"><input type="checkbox" disabled={busy||format==='html'} checked={format!=='html'&&numbers} onChange={e=>setNumbers(e.target.checked)}/>Page numbers</label>
-      <label className="workspace-confirm"><input type="checkbox" disabled={busy} checked={graphics} onChange={e=>setGraphics(e.target.checked)}/>Render Mermaid and display equations</label>
-      <p className="import-hint">PNG/JPEG images linked from this document’s attachments are embedded automatically, within the first 16 eligible graphics (4 MiB each, 12 MiB combined). Unsupported or unavailable blocks retain source or image descriptions. No external images are downloaded.</p>
+      <label className="workspace-confirm"><input type="checkbox" disabled={busy} checked={graphics} onChange={e=>setGraphics(e.target.checked)}/>Render Mermaid and equations (display and inline)</label>
+      <p className="import-hint">PNG/JPEG images linked from this document’s attachments are embedded automatically, within 16 eligible graphics (blocks and attachments first) (4 MiB each, 12 MiB combined). Unsupported or unavailable blocks retain source or image descriptions. No external images are downloaded.</p>
       {status&&<p role="status">{status}</p>}{error&&<p role="alert" className="notice">{error}</p>}
       <div className="actions"><button type="submit" className="primary" disabled={busy}>{busy?'Exporting…':'Download'}</button><button type="button" disabled={busy} onClick={onClose}>Close</button></div>
     </form>
   </dialog>
 }
+

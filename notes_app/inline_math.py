@@ -8,6 +8,16 @@ INLINE_PATTERN = r"(?<!\\)\\\((?P<tex>(?:[^\\\r\n]|\\[^()\r\n]){1,10000})\\\)"
 INLINE_RE = re.compile(INLINE_PATTERN)
 
 
+def inline_tex(source):
+    """Return complete, bounded TeX from a literal delimited equation."""
+    if not isinstance(source, str) or len(source) > MAX_EQUATION + 4:
+        return None
+    match = INLINE_RE.fullmatch(source)
+    if match and match.group("tex").strip():
+        return match.group("tex")
+    return None
+
+
 def inline_equation_extension():
     from xml.etree.ElementTree import Element
 
@@ -19,8 +29,7 @@ def inline_equation_extension():
         ANCESTOR_EXCLUDES = ("code", "pre")
 
         def handleMatch(self, match, data):
-            tex = match.group("tex")
-            if not tex.strip() or len(tex) > MAX_EQUATION:
+            if inline_tex(match.group(0)) is None:
                 return None, None, None
             node = Element("span", {"class": "notes-inline-equation"})
             # Keep the complete literal source for non-JS clients and exports.

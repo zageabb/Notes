@@ -81,3 +81,27 @@ def test_export_rejects_untrusted_or_oversized_graphics(tmp_path):
     for invalid in ({"paper":"bad"},{"margin_mm":True},{"running_header":"yes"},{"orientation":[]},{"extra":1}):
         with pytest.raises(ExportError):
             parse_layout(invalid)
+
+
+
+def test_inline_manifest_export_and_revision(tmp_path):
+    c = fixture_client(tmp_path)
+    source = r"Power \(P=VI\), resistance \(R=V/I\). Literal `\(not_math\)`." + "\n\n" + SOURCE
+    note = c.post("/api/notes", json={"title": "Fixture", "content": source}).json["id"]
+    m = c.get(f"/api/v3/export/{note}/manifest").json
+    assert [(b["id"], b["kind"]) for b in m["blocks"]] == [
+        ("0", "mermaid"), ("1", "math"), ("2", "inline-math"), ("3", "inline-math")
+    ]
+    assert [b["source"] for b in m["blocks"][2:]] == ["P=VI", "R=V/I"]
+    req = {"revision": m["revision"], "layout": {}, "assets": {"2": base64.b64encode(sample_png()).decode()}}
+    enhanced = c.post(f"/api/v3/export/{note}/html", json=req)
+    assert enhanced.status_code == 200
+    assert enhanced.text.count("data:image/png;base64,") == 1
+    assert r'alt="\(P=VI\)"' in enhanced.text
+    assert r"\(R=V/I\)" in enhanced.text and r"\(not_math\)" in enhanced.text
+    quick = c.get(f"/export/note/{note}.html")
+    assert quick.status_code == 200
+    assert r"\(P=VI\)" in quick.text and "data:image/png;base64," not in quick.text
+    assert c.get(f"/api/notes/{note}").json["content"] == source
+    assert c.patch(f"/api/notes/{note}", json={"content": source + "\nchanged"}).status_code == 200
+    assert c.post(f"/api/v3/export/{note}/html", json=req).status_code == 409

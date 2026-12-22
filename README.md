@@ -213,8 +213,8 @@ The browser uses local Mermaid and KaTeX/native MathML to produce PNG graphics;
 if rendering fails, confirm the labelled source fallback. PNG/JPEG images
 linked to the same document's attachments (e.g. `![Panel](attachments/42)`)
 are embedded by the server; use **Insert image** beside an uploaded image to
-create that link in the draft, then save. No remote URL is fetched. Only the
-first 16 eligible graphics are considered; each bounded to 4 MiB, 2400 px,
+create that link in the draft, then save. No remote URL is fetched. Only 16 eligible graphics are considered (display blocks and linked attachments
+first, inline equations second); each bounded to 4 MiB, 2400 px,
 4 megapixels, with a 12 MiB aggregate normalized graphic limit. Unsupported,
 oversized or missing images retain descriptions. Large requests are rejected.
 Word tables remain editable; diagrams and equations are raster pictures, not
@@ -454,4 +454,8 @@ Use the [comparison acceptance procedure](docs/NOTES_COMPARISON_ACCEPTANCE.md) t
 
 In Notes v3 Markdown prose, write `\(P=VI\)` or `\(\frac{V}{I}=R\)` for a locally rendered inline equation. This works in the normal Preview and both comparison previews. Source remains editable and unchanged. Dollar signs remain ordinary text (for example prices), so dollar-delimited mathematics is not interpreted. Inline code and fenced code remain literal. The preview is limited to 100 inline equations per pane and 10,000 characters per formula. Recognised equations that fail to render retain their literal source; unmatched or oversized syntax follows normal Markdown parsing.
 
-Notes v2, Word, PDF and static HTML retain the inline delimited TeX as readable text, not native or rendered equations. Use a fenced `math` block for graphical formatted export. The AI capability registry documents these limitations.
+Notes v2 and quick Word, PDF and HTML exports retain inline delimited TeX as readable text. The AI capability registry documents these limitations.
+
+### Formatted inline equation export (DEV-032)
+
+Choose **Export → Formatted export…** and leave **Render Mermaid and equations (display and inline)** enabled. Notes can embed small equation PNGs within prose in HTML, Word and PDF. HTML alternative text and Word picture descriptions retain the literal delimited TeX; output is not a native editable equation. Existing display graphics and linked attachments take priority in the shared 16-graphic limit. Failed or oversized inline equations retain source after confirmation, and omitted or disabled graphics retain source. A fenced `math` block is preferable for large equations. No new service or container is required.
