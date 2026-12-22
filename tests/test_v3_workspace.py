@@ -149,3 +149,13 @@ def test_markdown_import_rolls_back_failed_commit(tmp_path, monkeypatch):
     assert 'No files were imported' in response.json['error']
     with app.app_context():
         assert Note.query.count()==0
+
+
+def test_markdown_table_alignment_is_rendered_without_arbitrary_styles():
+    from notes_app.services import render_markdown
+    html = render_markdown("| Left | Middle | Right |\n| :--- | :---: | ---: |\n| x | y | z |")
+    assert '<th align="left">Left</th>' in html
+    assert '<th align="center">Middle</th>' in html
+    assert '<td align="right">z</td>' in html
+    unsafe = render_markdown('<table><tr><td align="evil" style="position:fixed" onclick="alert(1)">test</td></tr></table>')
+    assert 'align="evil"' not in unsafe and 'style=' not in unsafe and 'onclick=' not in unsafe

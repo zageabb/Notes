@@ -94,3 +94,48 @@ test('recursive section paths and destination choices exclude self and descendan
   assert.equal(sectionOptions(sections,2,1)[0].id,5);
   assert.ok(sectionPath([{...sections[0],parent_id:1}],1).length===1);
 });
+
+import {findTables,newTable,tableMarkdown,insertTable,replaceTable} from './tables.ts';
+test('table editor detects simple rows, alignments and inline Markdown without splitting code or escaped pipes',()=>{
+  const src=['# Before','','|  Part  | Qty |','| :--- | ---: |','| **A** \\| B | `x|y` |','','# After'].join('\r\n');
+  const [b]=findTables(src);
+  assert.deepEqual(b.grid,{headers:['Part','Qty'],rows:[['**A** \\| B','`x|y`']],align:['left','right']});
+  assert.equal(replaceTable(src,b,b.grid),src);
+  const grid={...b.grid,rows:[['**A** \\| B','3'],['New','4']]};
+  const result=replaceTable(src,b,grid);
+  assert.equal(result.slice(0,b.start),src.slice(0,b.start));
+  assert.ok(result.endsWith(src.slice(b.end)));
+  assert.deepEqual(findTables(result)[0].grid,grid);
+  assert.ok(!result.replaceAll('\r\n','').includes('\n'));
+  assert.throws(()=>replaceTable(src.replace('Part','Different'),b,grid),/changed/);
+});
+test('table editor leaves unsupported regions and malformed tables untouched',()=>{
+  const valid='| A | B |\n| --- | --- |\n| 1 | 2 |';
+  for(const src of ['````text\n\n'+valid+'\n\n````','~~~\n\n'+valid+'\n\n~~~','---\n\n'+valid+'\n\n---','<div>\n\n'+valid+'\n\n</div>','> '+valid.replaceAll('\n','\n> '),'    '+valid.replaceAll('\n','\n    '),valid.replace('| 1 | 2 |','| 1 |'),valid.replace('| 1 | 2 |','| `unfinished | 2 |'),valid+'\nparagraph']){
+    assert.deepEqual(findTables(src),[],src);
+  }
+  assert.equal(findTables('```text\n\n'+valid+'\n\n```\n\n'+valid).length,1);
+  assert.equal(findTables(valid+'\n\n'+valid).length,2);
+});
+test('table editor validates single-line cell values and dimensions',()=>{
+  const grid=newTable(1,2);
+  assert.deepEqual(findTables(tableMarkdown(grid))[0].grid,grid);
+  assert.throws(()=>newTable(51,2));
+  assert.throws(()=>newTable(1,21));
+  assert.throws(()=>tableMarkdown({...grid,rows:[['bad|pipe','']]}),/literal pipe/);
+  assert.throws(()=>tableMarkdown({...grid,rows:[['multi\nline','']]}),/single-line/);
+  assert.throws(()=>tableMarkdown({...grid,rows:[['bad']]}),/dimensions/);
+  assert.doesNotThrow(()=>tableMarkdown({...grid,rows:[['good\\|pipe','`x|y`']]}));
+});
+test('table insertion preserves surrounding source and refuses selected text, split lines or fenced locations',()=>{
+  const grid=newTable(1,2);
+  const src='Before\n\nAfter';
+  const inserted=insertTable(src,8,8,grid);
+  assert.ok(inserted.startsWith('Before\n\n'));
+  assert.ok(inserted.endsWith('\n\nAfter'));
+  assert.equal(findTables(inserted).length,1);
+  assert.throws(()=>insertTable(src,0,3,grid),/selecting text/);
+  assert.throws(()=>insertTable(src,2,2,grid),/start or end/);
+  assert.throws(()=>insertTable('```\n\n\n```',5,5,grid),/outside code/);
+  assert.equal(findTables(insertTable('',0,0,grid)).length,1);
+});

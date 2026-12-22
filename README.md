@@ -151,3 +151,14 @@ After explicit private workspace adoption, the owner can plan, amend or withdraw
 future member roles in the Private workspace dialog. Changes are audited and
 included in workspace backup. This does not invite or authenticate other users;
 the owner gate remains in force. See the [identity design](docs/NOTES_V3_IDENTITY.md).
+
+### Phase 3A: structured Markdown tables
+
+Choose **Insert → Table**. The table editor allows you to insert a new simple
+pipe table or select an existing one by its source line; edit headers and cells,
+add/remove rows and columns, and set column alignment. Apply changes to the
+draft, then save the document normally. No change to stored document format.
+The editor supports explicit rectangular top-level pipe tables with 1–50 data
+rows and 1–20 columns, including escaped pipes and matched inline code spans.
+Unsupported or ambiguous structures remain in source mode. Merged cells,
+rich tables and Word/PDF export are later work.

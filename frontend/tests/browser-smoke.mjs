@@ -33,6 +33,19 @@ try {
  await page.getByRole('button',{name:'New document',exact:true}).click();
  await page.getByRole('textbox',{name:'Document title'}).fill('Browser smoke');
  await page.getByRole('textbox',{name:'Markdown source'}).fill('# Inspection\n\n| Part | Qty |\n| --- | --- |\n| Relay | 2 |\n\n```python\nprint("ok")\n```\n\n```mermaid\nflowchart LR\n A[Start] --> B[Finish]\n```\n'+Array.from({length:100},(_,i)=>'## Section '+i+'\n\nSynthetic long document paragraph.\n\n').join(''));
+ // Edit only the existing table, leaving surrounding Markdown untouched.
+ const beforeTableEdit=await page.getByRole('textbox',{name:'Markdown source'}).inputValue();
+ await page.getByRole('button',{name:'Insert',exact:true}).click();
+ await page.getByRole('button',{name:'Table',exact:true}).click();
+ const tableEditor=page.getByRole('dialog',{name:'Table editor'});
+ await tableEditor.getByLabel('Table',{exact:true}).selectOption('0');
+ await tableEditor.getByLabel('Row 1 column 2',{exact:true}).fill('3');
+ await tableEditor.getByRole('button',{name:'Add row',exact:true}).click();
+ await tableEditor.getByLabel('Row 2 column 1',{exact:true}).fill('Fuse');
+ await tableEditor.getByLabel('Row 2 column 2',{exact:true}).fill('4');
+ await tableEditor.getByRole('button',{name:'Apply table changes'}).click();
+ assert.equal(await page.getByRole('textbox',{name:'Markdown source'}).inputValue(),beforeTableEdit.replace('| Relay | 2 |','| Relay | 3 |\n| Fuse | 4 |'));
+ await page.getByRole('button',{name:'Home',exact:true}).click();
  await page.getByRole('button',{name:'Save',exact:true}).click();
  await page.getByRole('status').getByText('Saved',{exact:true}).waitFor({timeout:10000});
  await page.locator('.preview table').waitFor({timeout:15000});

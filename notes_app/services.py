@@ -363,6 +363,7 @@ def render_markdown(source: str) -> str:
     html = markdown.markdown(
         source or "",
         extensions=["fenced_code", "tables", "sane_lists", "nl2br"],
+        extension_configs={"tables": {"use_align_attribute": True}},
     )
     allowed_tags = set(bleach.sanitizer.ALLOWED_TAGS).union({
         "p", "pre", "code", "h1", "h2", "h3", "h4", "h5", "h6", "table", "thead", "tbody", "tr", "th", "td",
@@ -376,6 +377,8 @@ def render_markdown(source: str) -> str:
         "img": ["src", "alt", "title"],
         "div": ["class"],
         "span": ["class"],
+        "th": lambda tag, name, value: name == "align" and value in {"left", "center", "right"},
+        "td": lambda tag, name, value: name == "align" and value in {"left", "center", "right"},
     }
     return bleach.clean(
         html,
