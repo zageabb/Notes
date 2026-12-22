@@ -295,3 +295,22 @@ one approval. Merge and split return the same type of output reference;
 selected existing documents can also be updated and receive files. Review
 and approve all operations together. Undo is conditional on unchanged
 affected documents and exact generated files. See [generated files](docs/generated-files.md).
+
+### AI document comparison (DEV-029A)
+
+Select a saved document and choose **Compare**, or use **Improve wording**, an
+explicit **Rewrite in Compare** instruction, or a chat request that starts
+with "rewrite". The original and the proposed document use separate source
+and rendered Markdown panes, with Mermaid, tables and equations. Resize
+the panes, turn sync scroll on or off, or open the full-screen comparison.
+Edit the proposed Markdown and choose **Refine comparison** to send the
+current draft and instruction to the configured model. Rewrites are limited
+to 18,000 characters of original and draft text and 4,000 instruction
+characters. STE proposals retain their evidence and are read-only until
+review and application. AI responses are proposals, not saved changes.
+Select **Apply to draft**, then save normally to create a recovery revision
+with the original attachments and metadata intact. Discard abandons the
+comparison. Changing view in the same document retains the proposal; leaving
+the document prompts before discard. This increment does not persist document
+drafts in browser storage or provide streaming, partial change acceptance,
+heading-based alignment or Save as new.
