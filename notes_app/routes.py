@@ -7,6 +7,7 @@ from pathlib import Path
 from flask import Blueprint, abort, current_app, g, jsonify, render_template, request, send_file, send_from_directory
 from sqlalchemy.exc import SQLAlchemyError
 
+from .acl import scoped_query, scoped_get
 from .models import Attachment, Note, NoteRevision, Notebook, Section, Tag, db
 from .sections import (SectionError, append_position, begin_structure_write, descendants, destination, identifier, invalid, move_section, reorder_section, section_dict, section_name)
 from .workspaces import WorkspaceError, bootstrap_private_workspace, private_workspace_id, private_workspace_status
@@ -32,7 +33,7 @@ bp = Blueprint("notes", __name__)
 
 
 def _note_or_404(note_id: int) -> Note:
-    note = db.session.get(Note, note_id)
+    note = scoped_get(Note, note_id)
     if not note:
         abort(404)
     return note
@@ -41,8 +42,8 @@ def _note_or_404(note_id: int) -> Note:
 @bp.get("/")
 def index():
     notes = search_notes(view="all", limit=200)
-    notebooks = Notebook.query.order_by(Notebook.name.asc()).all()
-    tags = Tag.query.order_by(Tag.name.asc()).all()
+    notebooks = scoped_query(Notebook).order_by(Notebook.name.asc()).all()
+    tags = scoped_query(Tag).order_by(Tag.name.asc()).all()
     selected = notes[0] if notes else None
     local_mermaid = None
     if current_app.config["NOTES_AUTH_MODE"] == "uda-owner":
@@ -87,7 +88,7 @@ def navigation_v3():
         return jsonify({"error": "Invalid navigation cursor."}), 400
     page_size = 250
     rows = (
-        db.session.query(Note.id, Note.title, Note.notebook_id, Note.section_id, Note.updated_at)
+        scoped_query(Note).with_entities(Note.id, Note.title, Note.notebook_id, Note.section_id, Note.updated_at)
         .filter(Note.id > after_id, Note.deleted_at.is_(None), Note.archived.is_(False))
         .order_by(Note.id.asc())
         .limit(page_size + 1)
@@ -106,12 +107,12 @@ def navigation_v3():
 
 @bp.get("/api/notebooks")
 def list_notebooks():
-    return jsonify([{"id": n.id, "name": n.name} for n in Notebook.query.order_by(Notebook.name).all()])
+    return jsonify([{"id": n.id, "name": n.name} for n in scoped_query(Notebook).order_by(Notebook.name).all()])
 
 
 @bp.get("/api/v3/sections")
 def list_sections():
-    return jsonify([section_dict(s) for s in Section.query.order_by(Section.position, Section.id).all()])
+    return jsonify([section_dict(s) for s in scoped_query(Section).order_by(Section.position, Section.id).all()])
 
 
 @bp.post("/api/v3/sections")
@@ -132,7 +133,7 @@ def create_section():
 @bp.patch("/api/v3/sections/<int:section_id>")
 def change_section(section_id):
     begin_structure_write()
-    section = db.session.get(Section, section_id)
+    section = scoped_get(Section, section_id)
     if not section:
         abort(404)
     data = request.get_json(silent=True) or {}
@@ -152,10 +153,10 @@ def change_section(section_id):
 @bp.delete("/api/v3/sections/<int:section_id>")
 def delete_section(section_id):
     begin_structure_write()
-    section = db.session.get(Section, section_id)
+    section = scoped_get(Section, section_id)
     if not section:
         abort(404)
-    if Section.query.filter_by(parent_id=section_id).first() or Note.query.filter_by(section_id=section_id).first():
+    if scoped_query(Section).filter_by(parent_id=section_id).first() or scoped_query(Note).filter_by(section_id=section_id).first():
         return jsonify(error="Section is not empty. Move its documents (including Archive/Trash) and subsections first."), 409
     db.session.delete(section)
     db.session.commit()
@@ -219,7 +220,7 @@ def create_note():
     try:
         notebook_id = data.get("notebook_id")
         if notebook_id is None:
-            notebook_id = Notebook.query.filter_by(name="Inbox").first().id
+            notebook_id = scoped_query(Notebook).filter_by(name="Inbox").first().id
         notebook_id, section_id = destination(notebook_id, data.get("section_id"))
     except SectionError as exc:
         return invalid(exc)
@@ -276,9 +277,9 @@ def import_markdown_v3():
         for value in (raw_notebook, raw_section):
             if value and (not value.isascii() or not value.isdecimal() or len(value) > 19):
                 raise SectionError("Invalid import destination.")
-        notebook_id = int(raw_notebook) if raw_notebook else Notebook.query.filter_by(name="Inbox").first().id
+        notebook_id = int(raw_notebook) if raw_notebook else scoped_query(Notebook).filter_by(name="Inbox").first().id
         notebook_id, section_id = destination(notebook_id, int(raw_section) if raw_section else None)
-        notebook = db.session.get(Notebook, notebook_id)
+        notebook = scoped_get(Notebook, notebook_id)
     except SectionError as exc:
         return invalid(exc)
 
@@ -391,7 +392,7 @@ def search():
     section_ids = None
     if "section" in request.args:
         section_id = request.args.get("section", type=int)
-        section = db.session.get(Section, section_id) if section_id else None
+        section = scoped_get(Section, section_id) if section_id else None
         if not section or (notebook_id and section.notebook_id != notebook_id):
             return jsonify(error="Search section is unavailable."), 400
         notebook_id, section_ids = section.notebook_id, list(descendants(section.id))
@@ -402,23 +403,23 @@ def search():
 @bp.delete("/api/notebooks/<int:notebook_id>")
 def delete_notebook(notebook_id: int):
     begin_structure_write()
-    notebook = db.session.get(Notebook, notebook_id)
+    notebook = scoped_get(Notebook, notebook_id)
     if not notebook:
         abort(404)
     if notebook.name.lower() == "inbox":
         return jsonify({"error": "Inbox cannot be deleted."}), 409
 
-    inbox = Notebook.query.filter(db.func.lower(Notebook.name) == "inbox").first()
+    inbox = scoped_query(Notebook).filter(db.func.lower(Notebook.name) == "inbox").first()
     if not inbox:
         inbox = Notebook(name="Inbox", workspace_id=private_workspace_id())
         db.session.add(inbox)
         db.session.flush()
 
-    moved_count = Note.query.filter_by(notebook_id=notebook.id).count()
+    moved_count = scoped_query(Note).filter_by(notebook_id=notebook.id).count()
     # Preserve section hierarchy when the legacy v2 notebook deletion moves documents.
-    for section in Section.query.filter_by(notebook_id=notebook.id, parent_id=None).all():
+    for section in scoped_query(Section).filter_by(notebook_id=notebook.id, parent_id=None).all():
         move_section(section, inbox.id, None)
-    moved_notes = Note.query.filter_by(notebook_id=notebook.id).update(
+    moved_notes = scoped_query(Note).filter_by(notebook_id=notebook.id).update(
         {"notebook_id": inbox.id, "updated_at": datetime.utcnow()},
         synchronize_session=False,
     )
@@ -434,7 +435,7 @@ def delete_notebook(notebook_id: int):
 @bp.patch("/api/notebooks/<int:notebook_id>")
 def rename_notebook(notebook_id):
     begin_structure_write()
-    notebook = db.session.get(Notebook, notebook_id)
+    notebook = scoped_get(Notebook, notebook_id)
     if not notebook:
         abort(404)
     if notebook.name.lower() == "inbox":
@@ -444,7 +445,7 @@ def rename_notebook(notebook_id):
         name = section_name(data.get("name"))
     except SectionError as exc:
         return invalid(exc)
-    existing = Notebook.query.filter(db.func.lower(Notebook.name) == name.lower(), Notebook.id != notebook.id).first()
+    existing = scoped_query(Notebook).filter(db.func.lower(Notebook.name) == name.lower(), Notebook.id != notebook.id).first()
     if existing:
         return jsonify(error="A notebook with this name already exists."), 409
     notebook.name = name
@@ -459,7 +460,7 @@ def create_notebook():
     name = str(data.get("name") or "").strip()[:120]
     if not name:
         return jsonify({"error": "Notebook name is required."}), 400
-    existing = Notebook.query.filter(db.func.lower(Notebook.name) == name.lower()).first()
+    existing = scoped_query(Notebook).filter(db.func.lower(Notebook.name) == name.lower()).first()
     if existing:
         return jsonify({"id": existing.id, "name": existing.name})
     notebook = Notebook(name=name, workspace_id=private_workspace_id())
@@ -488,7 +489,7 @@ def upload_attachment(note_id: int):
 
 @bp.get("/attachments/<int:attachment_id>")
 def attachment_file(attachment_id: int):
-    attachment = db.session.get(Attachment, attachment_id)
+    attachment = scoped_get(Attachment, attachment_id)
     if not attachment:
         abort(404)
     path = Path(current_app.config["UPLOAD_FOLDER"]) / attachment.stored_name
@@ -505,7 +506,7 @@ def attachment_file(attachment_id: int):
 @bp.delete("/api/attachments/<int:attachment_id>")
 def delete_attachment(attachment_id: int):
     begin_structure_write()
-    attachment = db.session.get(Attachment, attachment_id)
+    attachment = scoped_get(Attachment, attachment_id)
     if not attachment:
         abort(404)
     delete_attachment_file(attachment)
@@ -524,7 +525,7 @@ def markdown_preview():
 def versions(note_id: int):
     _note_or_404(note_id)
     rows = (
-        NoteRevision.query.filter_by(note_id=note_id)
+        scoped_query(NoteRevision).filter_by(note_id=note_id)
         .order_by(NoteRevision.created_at.desc())
         .limit(100)
         .all()
@@ -545,15 +546,15 @@ def versions(note_id: int):
 def restore_version(note_id: int, revision_id: int):
     begin_structure_write()
     note = _note_or_404(note_id)
-    revision = db.session.get(NoteRevision, revision_id)
+    revision = scoped_get(NoteRevision, revision_id)
     if not revision or revision.note_id != note.id:
         abort(404)
     snapshot_note(note, force=True)
     note.title = revision.title
     note.content = revision.content
-    if revision.notebook_id and db.session.get(Notebook, revision.notebook_id):
+    if revision.notebook_id and scoped_get(Notebook, revision.notebook_id):
         note.notebook_id = revision.notebook_id
-        section = db.session.get(Section, revision.section_id) if revision.section_id else None
+        section = scoped_get(Section, revision.section_id) if revision.section_id else None
         note.section_id = section.id if section and section.notebook_id == note.notebook_id else None
     note.tags = get_or_create_tags([
         x.strip()
@@ -628,12 +629,12 @@ def ai_chat():
     question = str(data.get("message") or "").strip()
     if not question:
         return jsonify({"error": "Message is required."}), 400
-    note = db.session.get(Note, data.get("note_id")) if data.get("note_id") else None
+    note = _note_or_404(data["note_id"]) if data.get("note_id") else None
     scope = "all" if data.get("scope") == "all" else "current"
     if data.get("scope") == "section":
         try:
             section_id = identifier(data.get("section_id"), "section")
-            section = db.session.get(Section, section_id)
+            section = scoped_get(Section, section_id)
             if not section:
                 raise SectionError("Select an existing section.")
         except SectionError as exc:
@@ -662,7 +663,7 @@ def ai_chat():
 @bp.post("/api/ai/skill")
 def ai_skill():
     data = request.get_json(silent=True) or {}
-    note = db.session.get(Note, data.get("note_id")) if data.get("note_id") else None
+    note = scoped_get(Note, data.get("note_id")) if data.get("note_id") else None
     if not note:
         return jsonify({"error": "Select a note first."}), 400
     try:

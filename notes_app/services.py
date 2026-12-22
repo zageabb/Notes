@@ -17,6 +17,7 @@ from flask import current_app
 from sqlalchemy import text, literal_column, func
 from werkzeug.utils import secure_filename
 
+from .acl import scoped_query, workspace_id
 from .models import Account, Attachment, Note, NoteRevision, Notebook, Section, Tag, Workspace, WorkspaceMembership, db
 
 
@@ -211,7 +212,7 @@ def get_or_create_tags(names: Iterable[str]) -> list[Tag]:
 
 
 def snapshot_note(note: Note, force: bool = False) -> None:
-    latest = NoteRevision.query.filter_by(note_id=note.id).order_by(NoteRevision.created_at.desc()).first()
+    latest = scoped_query(NoteRevision).filter_by(note_id=note.id).order_by(NoteRevision.created_at.desc()).first()
     if not force and latest and datetime.utcnow() - latest.created_at < timedelta(minutes=5):
         return
     db.session.add(NoteRevision(
@@ -226,7 +227,7 @@ def snapshot_note(note: Note, force: bool = False) -> None:
 
 def search_notes(query: str = "", notebook_id: int | None = None, view: str = "all", limit: int = 100, section_ids: list[int] | None = None) -> list[Note]:
     q = (query or "").strip()
-    base = Note.query
+    base = scoped_query(Note)
     if view == "trash":
         base = base.filter(Note.deleted_at.isnot(None))
     else:
@@ -263,8 +264,11 @@ def search_notes(query: str = "", notebook_id: int | None = None, view: str = "a
             match = " AND ".join(f'"{t.replace(chr(34), "")}"*' for t in tokens)
             try:
                 rows = db.session.execute(
-                    text("SELECT rowid FROM note_fts WHERE note_fts MATCH :match ORDER BY rank LIMIT :limit"),
-                    {"match": match, "limit": limit},
+                    text("SELECT rowid FROM note_fts WHERE note_fts MATCH :match "
+                         "AND (:workspace IS NULL OR rowid IN (SELECT n.id FROM note n "
+                         "JOIN notebook b ON b.id=n.notebook_id WHERE b.workspace_id=:workspace)) "
+                         "ORDER BY rank LIMIT :limit"),
+                    {"match": match, "limit": limit, "workspace": workspace_id()},
                 ).all()
                 ids = [int(row[0]) for row in rows]
             except Exception:
@@ -588,15 +592,15 @@ def run_skill(note: Note, skill_name: str, instruction: str = "") -> dict:
 
 def build_backup_zip() -> io.BytesIO:
     buffer = io.BytesIO()
-    notes = Note.query.order_by(Note.id).all()
+    notes = scoped_query(Note).order_by(Note.id).all()
     payload = {
         "format": "notes-v2-backup",
         "created_at": datetime.utcnow().isoformat() + "Z",
-        "notebooks": [{"id": n.id, "name": n.name, "workspace_id": n.workspace_id} for n in Notebook.query.order_by(Notebook.id).all()],
+        "notebooks": [{"id": n.id, "name": n.name, "workspace_id": n.workspace_id} for n in scoped_query(Notebook).order_by(Notebook.id).all()],
         "workspaces": [{"id": w.id, "name": w.name, "owner_id": w.owner_id} for w in Workspace.query.order_by(Workspace.id).all()],
         "accounts": [{"id": a.id, "principal": a.principal} for a in Account.query.order_by(Account.id).all()],
         "memberships": [{"workspace_id": m.workspace_id, "account_id": m.account_id, "role": m.role} for m in WorkspaceMembership.query.order_by(WorkspaceMembership.workspace_id, WorkspaceMembership.account_id).all()],
-        "sections": [{"id": s.id, "notebook_id": s.notebook_id, "parent_id": s.parent_id, "name": s.name, "position": s.position} for s in Section.query.order_by(Section.id).all()],
+        "sections": [{"id": s.id, "notebook_id": s.notebook_id, "parent_id": s.parent_id, "name": s.name, "position": s.position} for s in scoped_query(Section).order_by(Section.id).all()],
         "notes": [note_to_dict(n, include_content=True) for n in notes],
         "revisions": [
             {
@@ -608,13 +612,13 @@ def build_backup_zip() -> io.BytesIO:
                 "tags_csv": r.tags_csv,
                 "created_at": r.created_at.isoformat(),
             }
-            for r in NoteRevision.query.order_by(NoteRevision.id).all()
+            for r in scoped_query(NoteRevision).order_by(NoteRevision.id).all()
         ],
     }
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("notes.json", json.dumps(payload, indent=2, ensure_ascii=False))
         upload_root = Path(current_app.config["UPLOAD_FOLDER"])
-        for attachment in Attachment.query.order_by(Attachment.id).all():
+        for attachment in scoped_query(Attachment).order_by(Attachment.id).all():
             path = upload_root / attachment.stored_name
             if path.exists():
                 archive.write(path, f"attachments/{attachment.stored_name}")

@@ -117,3 +117,95 @@ def test_failed_provisioning_rolls_back(tmp_path, monkeypatch):
         assert not Workspace.query.count() and not Account.query.count() and not WorkspaceMembership.query.count()
         assert all(n.workspace_id is None for n in Notebook.query.all())
     assert c.post(URL, json={"confirm": True}, headers=HEADERS).status_code == 201
+
+
+def test_endpoint_policy_default_deny(tmp_path):
+    from notes_app.acl import permits, ENDPOINT_CAPABILITY
+    app = create_app(config(tmp_path))
+    endpoints = {r.endpoint for r in app.url_map.iter_rules()} - {"notes.health"}
+    assert set(ENDPOINT_CAPABILITY) == endpoints
+    assert all(permits("owner", endpoint) for endpoint in endpoints)
+    assert not permits("owner", "notes.future_unreviewed_route")
+    assert not permits("unknown", "notes.get_note")
+    for role in ("reviewer", "viewer"):
+        assert permits(role, "notes.get_note")
+        assert not permits(role, "notes.update_note")
+        assert not permits(role, "notes.ai_chat")
+    assert permits("editor", "notes.update_note")
+    assert not permits("editor", "notes.delete_notebook")
+    assert permits("admin", "notes.delete_notebook")
+    for role in ("admin", "editor", "reviewer", "viewer"):
+        for endpoint in ("static", "notes.index", "notes.export_backup", "notes.ai_settings_save", "notes.purge_note"):
+            assert not permits(role, endpoint)
+    app.add_url_rule("/unreviewed", "notes.future_unreviewed_route", lambda: "private")
+    assert app.test_client().get("/unreviewed", headers=HEADERS).status_code == 403
+
+
+def test_scoped_owner_api_excludes_unassigned_data(tmp_path, monkeypatch):
+    from notes_app.models import Attachment, NoteRevision, Section, Tag
+    from pathlib import Path
+    app = create_app(config(tmp_path))
+    c = app.test_client()
+    assert c.post(URL, json={"confirm": True}, headers=HEADERS).status_code == 201
+    nb = c.post("/api/notebooks", json={"name": "Visible"}, headers=HEADERS).json["id"]
+    sec = c.post("/api/v3/sections", json={"name": "Visible section", "notebook_id": nb}, headers=HEADERS).json["id"]
+    nid = c.post("/api/notes", json={"title": "common visible", "notebook_id": nb, "section_id": sec}, headers=HEADERS).json["id"]
+    # Inject an unassigned subtree after startup. No other identities are admitted.
+    with app.app_context():
+        hidden = Notebook(name="unassigned secret notebook")
+        db.session.add(hidden)
+        db.session.flush()
+        hs = Section(name="secret section", notebook_id=hidden.id)
+        db.session.add(hs)
+        db.session.flush()
+        hn = Note(title="common secret", content="private canary", notebook_id=hidden.id, section_id=hs.id)
+        hn.tags = [Tag(name="private canary tag")]
+        db.session.add(hn)
+        db.session.flush()
+        ha = Attachment(note_id=hn.id, original_name="secret.txt", stored_name="secret-fixture.txt",
+                        extracted_text="private canary attachment")
+        hr = NoteRevision(note_id=hn.id, title="secret history", content="private canary", notebook_id=hidden.id)
+        db.session.add_all([ha, hr])
+        db.session.commit()
+        hnb, hsid, hnote, hatt, hrev = hidden.id, hs.id, hn.id, ha.id, hr.id
+        (Path(app.config["UPLOAD_FOLDER"]) / ha.stored_name).write_text("private canary file")
+    def call(method, path, **kwargs):
+        return c.open(path, method=method, headers=HEADERS, **kwargs)
+    assert hnb not in [n["id"] for n in call("GET", "/api/notebooks").json]
+    assert hsid not in [s["id"] for s in call("GET", "/api/v3/sections").json]
+    assert [n["id"] for n in call("GET", "/api/v3/navigation").json["items"]] == [nid]
+    assert "private canary" not in call("GET", "/").text
+    assert [n["id"] for n in call("GET", "/api/search?q=common").json] == [nid]
+    assert not call("GET", "/api/search?q=canary").json
+    assert not call("GET", f"/api/search?notebook={hnb}").json
+    assert call("GET", f"/api/search?section={hsid}").status_code == 400
+    for method, path in [
+        ("GET", f"/api/notes/{hnote}"), ("PATCH", f"/api/notes/{hnote}"),
+        ("POST", f"/api/notes/{hnote}/trash"), ("POST", f"/api/notes/{hnote}/archive"),
+        ("POST", f"/api/notes/{hnote}/restore"), ("DELETE", f"/api/notes/{hnote}"),
+        ("GET", f"/api/notes/{hnote}/versions"), ("GET", f"/export/note/{hnote}.md"),
+        ("POST", f"/api/notes/{hnote}/attachments"), ("GET", f"/attachments/{hatt}"),
+        ("DELETE", f"/api/attachments/{hatt}"), ("PATCH", f"/api/v3/sections/{hsid}"),
+        ("DELETE", f"/api/v3/sections/{hsid}"), ("PATCH", f"/api/notebooks/{hnb}"),
+        ("DELETE", f"/api/notebooks/{hnb}"), ("POST", f"/api/notes/{nid}/versions/{hrev}/restore"),
+    ]:
+        assert call(method, path).status_code == 404, (method, path)
+    assert call("PATCH", f"/api/notes/{nid}", json={"notebook_id": hnb}).status_code == 400
+    assert call("PATCH", f"/api/v3/sections/{sec}", json={"notebook_id": hnb}).status_code == 400
+    assert call("POST", "/api/notes", json={"notebook_id": hnb}).status_code == 400
+    prompts = []
+    monkeypatch.setattr("notes_app.routes.ollama_generate", lambda prompt, **kw: prompts.append(prompt) or "answer")
+    assert call("POST", "/api/ai/chat", json={"message": "common", "note_id": hnote}).status_code == 404
+    assert call("POST", "/api/ai/chat", json={"message": "common", "scope": "section", "section_id": hsid}).status_code == 400
+    assert call("POST", "/api/ai/skill", json={"note_id": hnote, "skill": "summarise"}).status_code == 400
+    assert call("POST", "/api/ai/chat", json={"message": "common", "scope": "all"}).status_code == 200
+    assert len(prompts) == 1 and "private canary" not in prompts[0] and "common visible" in prompts[0]
+    with zipfile.ZipFile(BytesIO(call("GET", "/export/backup.zip").data)) as archive:
+        assert "private canary" not in archive.read("notes.json").decode()
+        assert "attachments/secret-fixture.txt" not in archive.namelist()
+    new = call("POST", "/api/notebooks", json={"name": "New location"}).json["id"]
+    assert call("PATCH", f"/api/v3/sections/{sec}", json={"notebook_id": new, "parent_id": None}).status_code == 200
+    assert call("GET", f"/api/notes/{nid}").json["notebook_id"] == new
+    with app.app_context():
+        assert db.session.get(Note, hnote).notebook_id == hnb
+        assert db.session.get(Attachment, hatt) is not None
