@@ -130,3 +130,18 @@ html,body,#notes-workspace{height:100%;width:100%;overflow:hidden}
 .access-plan-audit{margin:8px 0;padding-left:20px;max-height:180px;overflow:auto}
 .access-plan-audit li{margin:6px 0;font-size:12px;overflow-wrap:anywhere}
 .access-plan-audit small{display:block}
+
+.table-editor{width:min(950px,calc(100vw - 32px));display:flex;flex-direction:column;gap:12px}
+.table-editor:not([open]){display:none}
+.table-edit-scroll{overflow:auto;max-height:50vh;border:1px solid var(--line);border-radius:6px}
+.table-edit-grid{border-collapse:collapse;width:max-content;min-width:100%}
+.table-edit-grid th,.table-edit-grid td{padding:6px;border:1px solid var(--line);vertical-align:top}
+.table-edit-grid thead th{background:var(--panel);position:sticky;top:0;z-index:1}
+.table-edit-grid th:first-child{min-width:56px;text-align:center}
+.table-edit-grid input{min-width:145px;width:100%}
+.table-edit-grid th select,.table-edit-grid th button{margin-top:4px}
+.table-edit-grid th button{font-size:11px}
+.table-edit-grid tbody th button{display:block;margin:4px auto}
+.rendered th[align="right"],.rendered td[align="right"]{text-align:right}
+.rendered th[align="center"],.rendered td[align="center"]{text-align:center}
+.rendered th[align="left"],.rendered td[align="left"]{text-align:left}

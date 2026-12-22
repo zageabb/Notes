@@ -438,7 +438,7 @@ Priority: High
 Owner/Agent: ChatGPT
 Branch: notes-v3-phase2b3b1-access-plan
 Depends on: DEV-012 merged.
-Integration status: local implementation passed; exact-head CI and independent acceptance pending.
+Integration status: PR #19 merged; independent acceptance pending.
 
 Requirement: prepare future user roles, change/withdraw planned access and retain an attributable history without granting access before independent security and storage acceptance.
 
@@ -447,6 +447,25 @@ Implementation: owner-only GET/POST access-plan API and React private-workspace 
 Evidence:
 - Files: notes_app/access_plan.py, acl.py, models.py, routes.py, services.py, postgres_schema.py, migrate_postgres.py; frontend/src/main.tsx, style.css; tests/test_workspaces.py, test_postgresql_live.py.
 - Local: 50 backend tests passed, three live PostgreSQL tests skipped; stage/change/withdraw, stale event rejection, owner protection, CSRF, non-owner denial, no admission, failed commit rollback, database restart, ZIP audit and offline migration, additive SQLite upgrade. Eight frontend tests and TypeScript/Vite production build passed, existing chunk-size warning.
-- [ ] Exact-head ForgeBridge CI and merge approval.
+- [x] ForgeBridge exact-head CI passed at f3f2c6f696f63292675853b9a81830e2d2074062; PR #19 merged at b6b25031eb7512b89143785ef6780f51bb389967.
 - [ ] Independent browser acceptance and live PostgreSQL tests, including additive table upgrade; no live changes made.
-- [ ] Workspace-aware settings/naming, legacy asset isolation, active membership admission/revocation and sharing ACL with full end-to-end tests; no non-owner access until approved.
+- [ ] DEFERRED at user request: workspace-aware settings/naming, legacy asset isolation, active membership admission/revocation and sharing ACL; no non-owner access until approved.
+
+### DEV-014 — Notes 3 Phase 3A: structured Markdown table editor
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase3a-table-editor
+Depends on: DEV-013 merged; full multiuser activation deferred by user.
+Integration status: implementation/local regression; ForgeBridge and independent browser acceptance pending.
+
+Requirement: enable practical interactive creation and editing of tables while preserving Markdown source, other document blocks and the v2 fallback. No new document model, dependency or database migration yet.
+
+Implementation: conservative top-level pipe-table adapter with exact source offsets, explicit table selection or cursor-targeted insertion, editable header/data cells, column alignments, add/remove rows and columns, single-line Markdown including escaped pipes and matched inline-code spans. Reject malformed/ragged/unsupported tables, code fences, front matter and ambiguous raw HTML documents. Preserve unchanged source byte-for-byte at adapter string level (including CRLF), and replace only chosen table. Insertion at a line boundary outside unsupported regions; preview-only mode defaults to append. Table editor is a draft operation bound to current note ID and exact source, never silently saves. Backend Markdown preview permits safe table alignment attributes, no arbitrary styling. Rich merged cells and general WYSIWYG/AST/export remain future phases.
+
+Evidence:
+- Files: frontend/src/tables.ts, TableEditor.tsx, main.tsx, style.css, workspace.test.ts, frontend/tests/browser-smoke.mjs, notes_app/services.py, tests/test_v3_workspace.py.
+- Local: 12 frontend tests, 51 backend tests passed; 3 optional live PostgreSQL tests skipped. Source preservation, code/fence/HTML/ragged rejection, stale block, dimensions/alignment and sanitization covered. TypeScript/Vite build and UDA manifest verification; browser smoke extended, actual browser acceptance pending.
+- [ ] Exact-head ForgeBridge CI and merge approval.
+- [ ] Independent browser acceptance at root and UDA prefix; create/edit/save/reopen, preview and v2 fallback.
+- [ ] Later Phase 3 increments: code/diagram/equation editing, rich-mode/model and export parity, Knowledge reference.
