@@ -46,5 +46,4 @@ No new dependencies, production container changes or v2 routing changes.
 - POST /api/v3/scripts/library/recommend — instruction and confirm_send.
 - Existing preview endpoints accept optional saved_script containing id/version.
 
-Generated file and attachment promotion remains Phase 8D, separate from this
-catalogue; real isolated runner acceptance is still required.
+Phase 8D adds [generated file attachments](generated-files.md). Real isolated runner acceptance is still required.

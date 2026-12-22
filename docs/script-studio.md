@@ -92,4 +92,4 @@ on the selected model; test before use on important documents.
 Phase 8B implements an opt-in rootless Podman runtime for general Python,
 imports and staged selected document values, with separate containment and
 explicit approval. It is disabled until independently accepted. See
-[isolated runner](isolated-python.md). The Phase 8C script catalogue supports both runtimes. Generated file/attachment promotion remains future work. The bounded runtime and v2 remain unchanged; no new dependencies or CI image changes.
+[isolated runner](isolated-python.md). The Phase 8C script catalogue supports both runtimes. Phase 8D adds [generated file attachments](generated-files.md) for the isolated runtime. The bounded runtime and v2 remain unchanged; no new dependencies or CI image changes.

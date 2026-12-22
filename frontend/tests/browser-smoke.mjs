@@ -1,6 +1,7 @@
 // Run only against the isolated fixture server created by scripts/test-v3-browser.sh.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import { chromium } from 'playwright-core';
 const executablePath=process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
 if(!executablePath)throw new Error('Set PLAYWRIGHT_CHROMIUM_EXECUTABLE to an installed Chromium/Chrome binary');
@@ -207,6 +208,54 @@ try {
  await studio.getByRole('button',{name:'Undo approved batch'}).click();
  await studio.getByText('Plan · undone',{exact:true}).waitFor();
  await studio.getByRole('button',{name:'Close',exact:true}).click();
+ // Simulate only the isolated runner response in the browser: host API file
+ // promotion and authorization are tested independently in Python.
+ const fileContent=Buffer.from('Generated browser file');
+ const fileDigest=createHash('sha256').update(fileContent).digest('hex');
+ const filePlanId='a'.repeat(32), planDigest='b'.repeat(64);
+ await page.route('**/api/v3/scripts/isolated/status',route=>route.fulfill({json:{configured:true,runtime:'notes-podman-python-1',image:'sha256:'+'a'.repeat(64)}}));
+ let appliedFile=false, selectedFileId;
+ await page.route('**/api/v3/scripts/isolated/preview',route=>{
+   const req=route.request().postDataJSON();
+   assert.equal(req.confirm_preview,true);
+   assert.ok(req.note_ids.length);
+   selectedFileId=req.note_ids[0];
+   return route.fulfill({json:{id:filePlanId,digest:planDigest,status:'pending',result:[],created_at:new Date().toISOString(),expires_at:new Date(Date.now()+1200000).toISOString(),plan:{
+     snapshot:{destination:null,sources:{[selectedFileId]:{id:selectedFileId,title:'File destination',content:'',location:{notebook_id:inbox.id,section_id:null,path:[{id:inbox.id,name:'Inbox'}]}}}},
+     operations:[{action:'attach',note_id:selectedFileId,filename:'generated.txt',size_bytes:fileContent.length,sha256:fileDigest,data_base64:fileContent.toString('base64')}]
+   }}});
+ });
+ await page.route('**/api/v3/ai/plans/'+filePlanId+'/apply',route=>{
+   assert.deepEqual(route.request().postDataJSON(),{digest:planDigest,confirm:true});appliedFile=true;
+   return route.fulfill({json:{id:filePlanId,digest:planDigest,status:'applied',created_at:new Date().toISOString(),expires_at:new Date(Date.now()+1200000).toISOString(),can_undo:false,result:[{action:'attach',note_id:selectedFileId,title:'File destination',attachment_id:123456,filename:'generated.txt',sha256:fileDigest,size_bytes:fileContent.length}]}});
+ });
+ await page.getByRole('button',{name:'Python Script Studio',exact:true}).click();
+ const fileStudio=page.getByRole('dialog',{name:'Python Script Studio'});
+ await fileStudio.getByLabel('Execution runtime').selectOption('isolated');
+ await fileStudio.getByLabel('Python script',{exact:true}).fill('attach(documents[0]["id"],"generated.txt","Generated browser file")');
+ await fileStudio.getByLabel('I approve executing this general-purpose Python script in the configured isolated container using the selected saved documents to generate a preview.').check();
+ await fileStudio.getByRole('button',{name:'Run script preview'}).click();
+ await fileStudio.getByText('1. Attach file · generated.txt',{exact:true}).waitFor();
+ await fileStudio.getByText('Review file text',{exact:true}).click();
+ await fileStudio.getByText('Generated browser file',{exact:true}).waitFor();
+ assert.equal(await fileStudio.getByRole('button',{name:'Apply approved plan'}).isDisabled(),true);
+ const pendingDownload=page.waitForEvent('download');
+ await fileStudio.getByRole('button',{name:'Download file for review'}).click();
+ const fileDownload=await pendingDownload;
+ assert.equal(fileDownload.suggestedFilename(),'generated.txt');
+ assert.deepEqual(await readFile(await fileDownload.path()),fileContent);
+ assert.equal(appliedFile,false);
+ await fileStudio.getByLabel('I reviewed all operations and approve applying this exact plan to the library.').check();
+ await fileStudio.getByRole('button',{name:'Apply approved plan'}).click();
+ await fileStudio.getByText('Plan · applied',{exact:true}).waitFor();
+ await fileStudio.getByRole('link',{name:'generated.txt',exact:true}).waitFor();
+ assert.equal(appliedFile,true);
+ await fileStudio.getByText(/To reverse a file plan/).waitFor();
+ await fileStudio.getByRole('button',{name:'Close',exact:true}).click();
+ await page.unroute('**/api/v3/scripts/isolated/status');
+ await page.unroute('**/api/v3/scripts/isolated/preview');
+ await page.unroute('**/api/v3/ai/plans/'+filePlanId+'/apply');
+
 
 
 
@@ -390,5 +439,5 @@ try {
  await page.getByRole('textbox',{name:'Document title'}).waitFor();
  assert.equal(await page.getByRole('textbox',{name:'Document title'}).inputValue(),'Browser smoke');
  assert.deepEqual(errors,[]);
- console.log('PASS browser Python Script Studio, atomic AI operation plan, STE vocabulary and writing-rule review, approved rewrite proposal, dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
+ console.log('PASS browser generated file review/download and mocked approval; Python Script Studio, atomic AI operation plan, STE vocabulary and writing-rule review, approved rewrite proposal, dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
 } finally {await browser.close()}

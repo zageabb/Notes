@@ -79,8 +79,9 @@
 - [ ] AI document operations and approval-bound revisions.
 - [ ] Phase 8A: bounded Python-syntax Script Studio and SDK, preview/approval/undo; independent acceptance pending.
 - [ ] Phase 8B: optional isolated general-purpose Python runner, selected-document staging and expanded SDK; real rootless Podman acceptance and enablement pending.
-- [ ] Phase 8C: persistent script catalogue/versioning and metadata-only AI recommendations — DEV-026, CI/acceptance pending.
-- [ ] Phase 8D: staged generated file/attachment workflows, after independent runner acceptance.
+- [ ] Phase 8C: persistent script catalogue/versioning and metadata-only AI recommendations — DEV-026, CI passed and merged; independent acceptance pending.
+- [ ] Phase 8D: generated file plans for selected documents — DEV-027, CI and independent runtime acceptance pending.
+- [ ] Larger file outputs, combined document/attachment plans and automatic attachment recovery.
 - [ ] Sharing and comments; optional real-time co-authoring.
 - [ ] Independent compatibility, migration and rollback acceptance before promotion.
 

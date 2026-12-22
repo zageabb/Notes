@@ -1,4 +1,5 @@
 """Trusted bootstrap sent to the approved Python image, never run by Flask."""
+import base64
 import contextlib
 import json
 import os
@@ -74,8 +75,16 @@ def main():
         def split(source_id, title, content):
             add({"action": "split", "source_ids": [source_id], "title": title, "content": content})
 
+        def attach(note_id, filename, data):
+            if isinstance(data, str):
+                data = data.encode("utf-8")
+            if not isinstance(data, bytes) or not 1 <= len(data) <= 131072:
+                raise ValueError("Invalid generated file size or data")
+            add({"action": "attach", "note_id": note_id, "filename": filename,
+                 "data_base64": base64.b64encode(data).decode("ascii")})
+
         namespace = {"__name__": "__notes_script__", "documents": documents,
-                     "create": create, "update": update, "merge": merge, "split": split}
+                     "create": create, "update": update, "merge": merge, "split": split, "attach": attach}
         # Arbitrary Python only executes inside the verified container.
         # Stdout is the untrusted JSON proposal channel; ordinary prints go
         # to the separately bounded stderr channel.
