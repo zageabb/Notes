@@ -15,7 +15,7 @@ from werkzeug.serving import make_server
 from notes_app import create_app
 # Synthetic model response for the isolated operation-plan test only.
 import notes_app.ai_operations as operations
-operations.ollama_generate = lambda *args, **kwargs: '{"operations":[{"action":"create","title":"AI operation browser fixture","content":"Synthetic generated document"}]}'
+operations.ollama_generate = lambda prompt, **kwargs: '{"operations":[{"action":"section_create","name":"AI browser section"}]}' if 'Create synthetic section.' in prompt else '{"operations":[{"action":"create","title":"AI operation browser fixture","content":"Synthetic generated document"}]}'
 root=Path(os.environ["NOTES_TEST_FIXTURE"])
 app=create_app({"TESTING":True,"SQLALCHEMY_DATABASE_URI":f"sqlite:///{root / 'notes.db'}","UPLOAD_FOLDER":str(root / "uploads")})
 server=make_server("127.0.0.1",0,app)

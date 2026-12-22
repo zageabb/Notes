@@ -144,7 +144,7 @@ try {
  await operations.getByLabel('Operation destination').selectOption(String(inbox.id)+':');
  await operations.getByLabel('Operation instructions').fill('Create a synthetic fixture document.');
  assert.equal(await operations.getByRole('button',{name:'Generate operation plan'}).isDisabled(),true);
- await operations.getByLabel('I approve sending the selected saved document bodies, destination and instructions to the configured AI.').check();
+ await operations.getByLabel('I approve sending the selected saved document bodies, selected section tree structure and document titles/status (including archived/Trash), destination and instructions to the configured AI.').check();
  await operations.getByRole('button',{name:'Generate operation plan'}).click();
  await operations.getByText('Plan · pending',{exact:true}).waitFor();
  await operations.getByText('Synthetic generated document',{exact:true}).waitFor();
@@ -154,10 +154,25 @@ try {
  await operations.getByLabel('I reviewed all operations and approve applying this exact plan to the library.').check();
  await operations.getByRole('button',{name:'Apply approved plan'}).click();
  await operations.getByText('Plan · applied',{exact:true}).waitFor();
- await operations.getByText(/Created AI operation browser fixture/).waitFor();
- await operations.getByRole('button',{name:'Close',exact:true}).click();
+ await operations.getByText(/create · AI operation browser fixture/).waitFor();
  const afterPlan=await page.request.get(origin+'/api/search?q=AI%20operation%20browser%20fixture');
  assert.equal((await afterPlan.json()).length,1);
+ assert.equal(await operations.getByRole('button',{name:'Undo approved batch'}).isDisabled(),true);
+ await operations.getByLabel('I approve undoing this entire batch.').check();
+ await operations.getByRole('button',{name:'Undo approved batch'}).click();
+ await operations.getByText('Plan · undone',{exact:true}).waitFor();
+ assert.equal((await (await page.request.get(origin+'/api/search?q=AI%20operation%20browser%20fixture')).json()).length,0);
+ await operations.getByRole('button',{name:'New plan'}).click();
+ await operations.getByLabel('Operation instructions').fill('Create synthetic section.');
+ await operations.getByLabel(/I approve sending the selected saved document bodies/).check();
+ await operations.getByRole('button',{name:'Generate operation plan'}).click();
+ await operations.getByText('Plan · pending',{exact:true}).waitFor();
+ await operations.getByText(/Create section · AI browser section/).waitFor();
+ await operations.getByLabel('I reviewed all operations and approve applying this exact plan to the library.').check();
+ await operations.getByRole('button',{name:'Apply approved plan'}).click();
+ await operations.getByText('Plan · applied',{exact:true}).waitFor();
+ await operations.getByText(/section create · AI browser section/).waitFor();
+ await operations.getByRole('button',{name:'Close',exact:true}).click();
 
 
  await page.getByRole('button',{name:'Export',exact:true}).click();
