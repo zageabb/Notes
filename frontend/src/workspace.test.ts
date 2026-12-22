@@ -263,3 +263,5 @@ import './rewriteStream.test.ts';
 import './history.test.ts';
 
 import './serverDraft.test.ts';
+
+import './documentComparison.test.ts';
