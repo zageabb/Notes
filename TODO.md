@@ -67,7 +67,9 @@
 - [ ] Phase 3A: structured Markdown table editor — DEV-014, CI passed and merged; independent acceptance pending.
 - [ ] Phase 3B: technical block editor, local equation preview and Graphviz source — DEV-015, CI passed and merged; independent acceptance pending.
 - [ ] Structured rich editor, graphical Graphviz rendering, inline math and format adapters; rich table merge/split remain later.
-- [ ] Phase 3C.1: packaged Knowledge Library and built-in reference context — DEV-016, CI/acceptance pending.
+- [ ] Phase 3C.1: packaged Knowledge Library and built-in reference context — DEV-016, CI passed and merged; independent acceptance pending.
+- [ ] Phase 4A.1: saved-document HTML, DOCX and PDF export — DEV-017; CI/acceptance pending.
+- [ ] Phase 4A.2: graphical diagram/equation/image export, layout templates, and detailed output parity.
 - [ ] DEV-004: complete Markdown fixture and preview/export parity.
 - [ ] DEV-005: searchable built-in and custom Knowledge Library, scoped versioned articles, contextual help and citation-backed AI retrieval.
 - [ ] STE checker with custom dictionaries and abbreviation management.

@@ -189,3 +189,16 @@ chat and skills. Links labelled References supplied identify the actual
 reference material included in the model prompt; they do not certify its
 answer. Existing proposals still require approval. Custom articles,
 dictionary management and full export parity remain future phases.
+
+### Phase 4A.1: formatted document exports
+
+Save your document, open **Export**, then choose Markdown, HTML, Word or PDF.
+HTML is standalone static content, Word has editable simple tables, and PDF uses
+A4 pagination. The existing Markdown endpoint and ZIP backup remain unchanged.
+No AI or network rendering is used. Code, diagrams and equations remain
+labelled source in formatted exports; image alt-text placeholders are emitted
+instead of embedding or downloading images. HTML links are clickable; Word/PDF
+include absolute link addresses as text. Formatted export is limited to 512 KiB
+source; extremely complex content or PDF layout loss returns an explicit error.
+Use Markdown for exact source. Templates and graphical export parity follow in
+a later phase. No new dependencies or database migrations are required.

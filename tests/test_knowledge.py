@@ -13,7 +13,9 @@ def test_seed_and_runtime_registry_are_versioned():
     assert by_id["math"]["preview"] == "supported"
     assert by_id["inline-math"]["preview"] == "unsupported"
     assert by_id["graphviz"]["preview"] == "unsupported"
-    assert all(c["word_export"] == "planned" and c["pdf_export"] == "planned" for c in by_id.values())
+    assert by_id["tables"]["word_export"] == "supported"
+    assert by_id["mermaid"]["pdf_export"] == "partial"
+    assert by_id["export"]["html_export"] == "partial"
     assert all(cap in by_id for p in refs for cap in p.capability_ids)
 
 

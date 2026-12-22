@@ -495,7 +495,7 @@ Priority: High
 Owner/Agent: ChatGPT
 Branch: notes-v3-phase3c-knowledge
 Depends on: DEV-015 merged; DEV-004/005 planned reference seed.
-Integration status: local implementation passed; exact-head ForgeBridge and independent browser/model acceptance pending.
+Integration status: PR #22 merged at f4e9d09e32ea3cd3cd9e2654f69144372045bf19; independent browser/model acceptance pending.
 
 Requirement: authoritative built-in reference accessible without AI/internet, shared runtime capability registry and bounded cited AI reference context; explicitly distinguish current preview/authoring support from generic Markdown syntax and future export formats.
 
@@ -504,6 +504,24 @@ Implementation: fixed packaged cheat sheet (original committed seed unchanged), 
 Evidence:
 - Files: notes_app/knowledge.py, routes.py, acl.py, services.py; frontend/src/KnowledgeDialog.tsx, main.tsx, style.css, frontend/tests/browser-smoke.mjs; tests/test_knowledge.py. Existing docs/knowledge/markdown-cheat-sheet.md seed blob SHA unchanged (9770f91fe703500b48b59841e0c013915d491109).
 - Local: 56 backend tests passed, 3 live PostgreSQL tests skipped; versioned registry, ranked lookup, exact citation sources, knowledge-only private-note exclusion, opt-out, missing source, proposal-no-mutation and owner gate. 16 frontend tests, TypeScript/Vite production build and 65-asset UDA manifest passed; extended browser smoke syntax checked, no browser binary available.
-- [ ] ForgeBridge CI and merge approval.
+- [x] ForgeBridge exact-head CI passed at 7b22afb5479d61a2749d443538057fc60859ccd8; PR #22 merged at f4e9d09e32ea3cd3cd9e2654f69144372045bf19.
 - [ ] Independent browser acceptance, real-model citations and rewrite review; no claim of model citation correctness.
 - [ ] Later DEV-004/005: full fixture/export parity, custom curated knowledge and version management, dictionary/STE integration, eventual multiuser scope.
+
+### DEV-017 — Notes 3 Phase 4A.1: offline formatted document export
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase4a-export
+Depends on: DEV-016 merged.
+Integration status: local validation passed; exact-head ForgeBridge and independent output acceptance pending.
+
+Requirement: useful saved-document HTML, editable Word and multi-page PDF downloads while preserving Markdown as the authoritative source. No dependency, schema, CI container, deployment or v2 route change.
+
+Implementation: read-only scoped GET endpoints for .html/.docx/.pdf, existing Markdown/backup unchanged. Existing Markdown parser plus stricter export sanitizer and bounded tree; standalone static HTML with restrictive CSP, no remote image loads; real editable DOCX tables with header rows, alignment and inline emphasis; A4 Word and PDF with margins, headings, basic lists, code and pagination. Code remains text; Mermaid, Graphviz and equations are labelled source, images shown as alt-text placeholders; PDF/Word links are visible text, HTML absolute HTTP(S)/mailto links clickable. No external fetch, subprocess, AI or file access by document content. Formatted exports limited to 512 KiB source, 20k parsed elements, depth 32, Word tables to 20 columns/4000 cells and PDF to 200 pages. PDF explicitly rejects detected character loss rather than returning silently clipped output; this is a conservative guard, not visual parity proof. Browser Export links require saved documents. Capability registry updated to v1.1. No templates, rich table merge, rendered diagrams, equations, image embedding, actual Word visual acceptance or full Markdown fidelity yet.
+
+Evidence:
+- Files: notes_app/document_export.py, routes.py, acl.py, knowledge.py; frontend/src/main.tsx, TableEditor.tsx, BlockEditor.tsx, frontend/tests/browser-smoke.mjs; tests/test_document_export.py, test_knowledge.py, test_workspaces.py.
+- Local: 62 backend tests passed, 3 optional live PostgreSQL skipped; actual DOCX reopened and editable table checked, PDF opened/text checked and pagination/clipping guard, HTML security, scoped route regression, source unchanged. 16 frontend tests, TypeScript/Vite build, 65 UDA assets verified. Isolated Chromium browser smoke passed (including built-in Knowledge, table/block editor, all three formatted export links and responses, long document, import, recursive sections, v2 fallback); explicit accessible labels and ambiguous search test selector corrected.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent output visual/fidelity, UDA deployment and Word application acceptance; rendered diagram/equation/image adapters and document templates follow.

@@ -21,7 +21,7 @@ export function TableEditor({source,start,end,onApply,onClose}:Props){
   }
   return <dialog className="import-dialog table-editor" ref={dialog} aria-label="Table editor" onCancel={e=>{e.preventDefault();onClose()}}>
     <h2>Table editor</h2>
-    <label>Table<select value={choice} onChange={e=>select(Number(e.target.value))}><option value={-1}>Create new table</option>{blocks.map((block,i)=><option value={i} key={block.start}>Line {block.line}: {block.grid.headers.join(' / ').slice(0,100)}</option>)}</select></label>
+    <label>Table<select aria-label="Table" value={choice} onChange={e=>select(Number(e.target.value))}><option value={-1}>Create new table</option>{blocks.map((block,i)=><option value={i} key={block.start}>Line {block.line}: {block.grid.headers.join(' / ').slice(0,100)}</option>)}</select></label>
     {choice<0&&<label className="workspace-confirm"><input type="checkbox" checked={append} onChange={e=>setAppend(e.target.checked)}/>Insert at end of document instead of cursor.</label>}
     <p className="import-hint">Edit Markdown directly in each cell. Use \| for a literal pipe outside inline code. Changes stay in the document draft until you save.</p>
     <div className="actions"><button type="button" disabled={grid.rows.length>=50} onClick={()=>setGrid(g=>({...g,rows:[...g.rows,Array(g.headers.length).fill('')]}))}>Add row</button><button type="button" disabled={grid.headers.length>=20} onClick={addColumn}>Add column</button></div>
