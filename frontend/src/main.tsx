@@ -4,6 +4,8 @@ import {api, draftFor,proposalMatches,sameDraft,comparisonCheckpoint,restoreComp
 import './style.css';
 import {streamRewrite} from './rewriteStream';
 import {HistoryDialog} from './HistoryDialog';
+import {ServerDraftDialog} from './ServerDraftDialog';
+import {restoreServerDraft} from './serverDraft';
 import {historicalProposal} from './history';
 import {compareMarkdown,selectedMarkdown,headingAnchors,alignedScroll} from './comparison';
 import {TableEditor} from './TableEditor';
@@ -277,7 +279,7 @@ function Workspace(){
   const {mode,dark}=layout;
   const patchLayout=(patch:Partial<LayoutPreferences>)=>setLayout(l=>({...l,...patch}));
   const setMode=(m:LayoutPreferences['mode'])=>patchLayout({mode:m});
-  const [importOpen,setImportOpen]=useState(false),[exportOpen,setExportOpen]=useState(false),[historyOpen,setHistoryOpen]=useState(false);
+  const [importOpen,setImportOpen]=useState(false),[exportOpen,setExportOpen]=useState(false),[historyOpen,setHistoryOpen]=useState(false),[serverDraftOpen,setServerDraftOpen]=useState(false);
   const [workspaceState,setWorkspaceState]=useState<PrivateWorkspaceState|null>(null),[workspaceOpen,setWorkspaceOpen]=useState(false);
   const [sections,setSections]=useState<Section[]>([]),[selectedSection,setSelectedSection]=useState<number|null>(null),[searchScope,setSearchScope]=useState('all');
   useEffect(()=>{if(folder===null&&searchScope!=='all')setSearchScope('all');else if(selectedSection===null&&searchScope==='section')setSearchScope('all')},[folder,selectedSection,searchScope]);
@@ -365,7 +367,7 @@ function Workspace(){
   useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light'},[dark]);
   useEffect(()=>{const guard=(e:BeforeUnloadEvent)=>{if(dirty||proposal&&!recovery){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard)},[dirty,proposal,recovery]);
   const allowLeave=()=>{if(aiBusy)return false;if(!dirty&&!proposal)return true;if(!window.confirm('Discard unsaved changes and any comparison proposal for this document?'))return false;clearCheckpoint();return true};
-  function populate(n:Note,reveal=true){setHistoryOpen(false);if(recoveryChecked.current)clearCheckpoint();skillSequence.current++;if(streamController.current){streamController.current.abort();streamController.current=null;setStreaming(false);setAiBusy(false)}setNote(n);setDraft(draftFor(n));setProposal(null);setForceRevision(false);setStatus('Opened '+n.title);setFolder(n.notebook_id);setSelectedSection(n.section_id??null);setLayout(l=>({...l,mode:l.mode==='compare'?'split':l.mode,lastNote:n.id,expandedSections:reveal?[...new Set([...l.expandedSections,...sectionPath(sections,n.section_id).map(p=>p.id)])]:l.expandedSections,expanded:reveal&&n.notebook_id!==null?[...new Set([...l.expanded,n.notebook_id])]:l.expanded}));if(reveal&&n.notebook_id===null)setUnassignedOpen(true)}
+  function populate(n:Note,reveal=true){setHistoryOpen(false);setServerDraftOpen(false);if(recoveryChecked.current)clearCheckpoint();skillSequence.current++;if(streamController.current){streamController.current.abort();streamController.current=null;setStreaming(false);setAiBusy(false)}setNote(n);setDraft(draftFor(n));setProposal(null);setForceRevision(false);setStatus('Opened '+n.title);setFolder(n.notebook_id);setSelectedSection(n.section_id??null);setLayout(l=>({...l,mode:l.mode==='compare'?'split':l.mode,lastNote:n.id,expandedSections:reveal?[...new Set([...l.expandedSections,...sectionPath(sections,n.section_id).map(p=>p.id)])]:l.expandedSections,expanded:reveal&&n.notebook_id!==null?[...new Set([...l.expanded,n.notebook_id])]:l.expanded}));if(reveal&&n.notebook_id===null)setUnassignedOpen(true)}
   useEffect(()=>{
     const id=layout.lastNote;
     if(id===null)return;
@@ -520,7 +522,7 @@ function Workspace(){
       {ribbon==='Insert'&&<><button disabled={!editable} onClick={()=>openTechnicalEditor()}>Table</button><button disabled={!editable} onClick={()=>openTechnicalEditor('code')}>Code block</button><button disabled={!editable} onClick={()=>openTechnicalEditor('mermaid')}>Mermaid</button><button disabled={!editable} onClick={()=>openTechnicalEditor('math')}>Equation</button><button disabled={!editable} onClick={()=>openTechnicalEditor('graphviz')}>Graphviz source</button><label className={'button '+(!editable?'disabled':'')}>Attach file<input type="file" disabled={!editable} hidden onChange={e=>{const f=e.target.files?.[0];if(f)void attach(f);e.target.value=''}}/></label></>}
       {ribbon==='Review'&&<><button onClick={()=>setRight(true)}>AI review</button><button disabled={busy||dirty||aiBusy} onClick={()=>setOperationsOpen("ai")}>AI document operations</button><button disabled={busy||dirty||aiBusy} onClick={()=>setOperationsOpen("script")}>Python Script Studio</button><button onClick={()=>setDictionaryOpen(true)}>Custom dictionary</button><button onClick={()=>setSteOpen(true)}>STE vocabulary check</button></>}
       {ribbon==='Export'&&<>{[['md','Markdown'],['html','HTML'],['docx','Word'],['pdf','PDF']].map(([ext,label])=><a key={ext} className={'button '+(!note||dirty||busy?'disabled':'')} aria-disabled={!note||dirty||busy} href={note&&!dirty&&!busy?url('export/note/'+note.id+'.'+ext):undefined}>Export {label}</a>)}<button className="primary" disabled={!note||dirty||busy} onClick={()=>setExportOpen(true)}>Formatted export…</button><a className="button" href={url('export/backup.zip')}>Backup ZIP</a><span>{dirty?'Save before exporting.':'Use Formatted export for graphics and page layout.'}</span></>}
-      <button disabled={!note||dirty||busy||aiBusy||note.deleted} onClick={()=>setHistoryOpen(true)}>Document history</button><div className="mode" aria-label="Editor mode">{(['source','split','preview','compare'] as const).map(x=><button key={x} className={mode===x?'active':''} aria-pressed={mode===x} disabled={x==='compare'&&(!note||dirty||note.deleted)||aiBusy} onClick={()=>{if(x==='compare'&&proposal?.kind!=='content'){if(proposal&&!window.confirm('Replace the existing proposal?'))return;if(!note)return;setProposal({noteId:note.id,baseVersion:note.updated_at,base:{...draft},kind:'content',value:draft.content})}setMode(x)}}>{x}</button>)}</div>{mode==='split'&&<button className={layout.sync?'active sync-toggle':'sync-toggle'} aria-pressed={layout.sync} onClick={()=>patchLayout({sync:!layout.sync})}>Sync scroll</button>}
+      <button disabled={!note||dirty||busy||aiBusy||note.deleted} onClick={()=>setHistoryOpen(true)}>Document history</button>{identity?.startsWith('["uda-owner",')&&<button disabled={!note||dirty||busy||aiBusy||note.deleted} onClick={()=>setServerDraftOpen(true)}>Server draft recovery</button>}<div className="mode" aria-label="Editor mode">{(['source','split','preview','compare'] as const).map(x=><button key={x} className={mode===x?'active':''} aria-pressed={mode===x} disabled={x==='compare'&&(!note||dirty||note.deleted)||aiBusy} onClick={()=>{if(x==='compare'&&proposal?.kind!=='content'){if(proposal&&!window.confirm('Replace the existing proposal?'))return;if(!note)return;setProposal({noteId:note.id,baseVersion:note.updated_at,base:{...draft},kind:'content',value:draft.content})}setMode(x)}}>{x}</button>)}</div>{mode==='split'&&<button className={layout.sync?'active sync-toggle':'sync-toggle'} aria-pressed={layout.sync} onClick={()=>patchLayout({sync:!layout.sync})}>Sync scroll</button>}
     </div>
     <div className="workarea">
     {left&&<><aside className="navigation" aria-label="Document navigation">
@@ -559,6 +561,14 @@ function Workspace(){
     {sectionMenu&&<div className="modal"><section role="dialog" aria-label="Section actions"><h2>{sectionMenu.name}</h2><div className="section-actions"><button onClick={()=>{setSectionMenu(null);void newSection(sectionMenu.notebook_id,sectionMenu.id)}}>New subsection</button><button onClick={()=>startMove(sectionTarget(sectionMenu))}>Move to…</button><button onClick={()=>sectionAction(sectionMenu,'rename')}>Rename</button><button onClick={()=>sectionAction(sectionMenu,'up')}>Move up</button><button onClick={()=>sectionAction(sectionMenu,'down')}>Move down</button><button onClick={()=>sectionAction(sectionMenu,'delete')}>Delete empty section</button><button onClick={()=>setSectionMenu(null)}>Close</button></div></section></div>}
     {move&&<MoveDialog target={move.target} initial={move.dest} notebooks={notebooks} sections={sections} onClose={()=>setMove(null)} onMove={dest=>performMove(move.target,dest)}/>}
     {workspaceOpen&&workspaceState&&<PrivateWorkspaceDialog state={workspaceState} onChange={setWorkspaceState} onClose={()=>setWorkspaceOpen(false)}/>}
+    {serverDraftOpen&&note&&<ServerDraftDialog note={note} draft={draft} proposal={proposal} onClose={()=>setServerDraftOpen(false)} onRecover={state=>{
+      if(busy||aiBusy)throw new Error('Wait for the current operation to finish.');
+      const next=restoreServerDraft(note,draft,state);
+      if(proposal&&!window.confirm('Replace the open comparison with the saved server recovery draft?'))return;
+      clearCheckpoint();setProposal(next);setSteReviewed(false);setMode('compare');setServerDraftOpen(false);
+      if(mobile)setMobilePanel(null);
+      setStatus('Server draft recovered. Review and approve before applying or saving.');
+    }}/>}
     {historyOpen&&note&&<HistoryDialog note={note} onClose={()=>setHistoryOpen(false)} onCompare={(detail,id)=>{
       if(busy||aiBusy)throw new Error('Wait for the current operation to finish.');
       const next=historicalProposal(note,draft,detail,id);

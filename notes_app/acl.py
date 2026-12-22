@@ -20,7 +20,7 @@ ROUTE_CAPABILITIES = {
     "organize": "create_section change_section delete_section delete_notebook rename_notebook create_notebook",
     "purge": "purge_note",
     "ai": "ai_chat ai_skill ai_rewrite_stream",
-    "owner": "index workspace_bootstrap ai_settings_get ai_settings_save ai_models ai_test export_backup access_plan_get access_plan_change ste_import script_preview script_draft script_runner_status script_isolated_preview script_library_list script_library_detail script_library_create script_library_update script_library_recommend ai_plan_create ai_plan_list ai_plan_get ai_plan_file ai_plan_apply ai_plan_undo ai_plan_discard",
+    "owner": "index server_comparison_draft workspace_bootstrap ai_settings_get ai_settings_save ai_models ai_test export_backup access_plan_get access_plan_change ste_import script_preview script_draft script_runner_status script_isolated_preview script_library_list script_library_detail script_library_create script_library_update script_library_recommend ai_plan_create ai_plan_list ai_plan_get ai_plan_file ai_plan_apply ai_plan_undo ai_plan_discard",
 }
 ENDPOINT_CAPABILITY = {
     f"notes.{name}": capability

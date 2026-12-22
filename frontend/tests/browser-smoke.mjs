@@ -618,5 +618,53 @@ try {
  assert.ok(snapshots.some(r=>r.content===currentBody));
  assert.deepEqual(recoveryErrors,[]);
  await recoveryPage.close();
+ // The smoke server is legacy; synthetic verified identity and recovery transport
+ // exercise the UI across browser closure. Actual owner/scope/restart is tested by Flask.
+ const serverContext=await browser.newContext({viewport:{width:1440,height:900}});
+ let serverRecovery={status:'none'};
+ await serverContext.route('**/api/v3/identity',route=>route.fulfill({json:{mode:'uda-owner',principal:'fixture@example.test',multiuser:false}}));
+ await serverContext.route(/\/api\/v3\/notes\/\d+\/comparison-draft\?/,route=>{
+   const req=route.request();
+   if(req.method()==='PUT'){
+     const data=req.postDataJSON(),id=Number(new URL(req.url()).pathname.split('/').at(-2));
+     assert.equal(data.expected_token,null);
+     serverRecovery={status:'ready',note_id:id,base_version:data.expected_updated_at,token:'fixture-token',saved_at:Math.floor(Date.now()/1000),content:data.content,incomplete:data.incomplete,history_revision:data.history_revision};
+   }else if(req.method()==='DELETE'){assert.equal(req.postDataJSON().token,'fixture-token');serverRecovery={status:'none'}}
+   return route.fulfill({json:serverRecovery});
+ });
+ let serverPage=await serverContext.newPage();
+ const serverNote=await (await serverPage.request.post(origin+'/api/notes',{data:{title:'Server recovery fixture',content:'Saved original',notebook_id:inbox.id}})).json();
+ await serverPage.goto(origin+'/v3');
+ await serverPage.getByRole('button',{name:/^Inbox/}).click();
+ await serverPage.getByRole('button',{name:'Server recovery fixture',exact:true}).click();
+ await serverPage.getByRole('button',{name:'compare',exact:true}).click();
+ let serverCompare=serverPage.getByRole('region',{name:'Document comparison'});
+ await serverCompare.getByRole('region',{name:'Proposed draft',exact:true}).getByRole('button',{name:'source',exact:true}).click();
+ await serverCompare.getByRole('textbox',{name:'Proposed draft Markdown'}).fill('Saved server draft');
+ await serverPage.getByRole('button',{name:'Server draft recovery',exact:true}).click();
+ let serverDialog=serverPage.getByRole('dialog',{name:'Server draft recovery'});
+ await serverDialog.getByRole('button',{name:'Save recovery draft'}).click();
+ await serverDialog.getByText(/Recovery copy saved/).waitFor();
+ await serverDialog.getByRole('button',{name:'Close',exact:true}).click();
+ await serverPage.close();
+ serverPage=await serverContext.newPage();
+ await serverPage.goto(origin+'/v3');
+ await serverPage.waitForFunction(()=>document.querySelector('[aria-label="Document title"]')?.value==='Server recovery fixture');
+ await serverPage.getByRole('button',{name:'Server draft recovery',exact:true}).click();
+ serverDialog=serverPage.getByRole('dialog',{name:'Server draft recovery'});
+ await serverDialog.getByRole('button',{name:'Recover draft'}).click();
+ serverCompare=serverPage.getByRole('region',{name:'Document comparison'});
+ await serverCompare.getByRole('region',{name:'Proposed draft',exact:true}).getByRole('button',{name:'source',exact:true}).click();
+ assert.equal(await serverCompare.getByRole('textbox',{name:'Proposed draft Markdown'}).inputValue(),'Saved server draft');
+ assert.deepEqual(await (await serverPage.request.get(origin+'/api/notes/'+serverNote.id)).json(),serverNote);
+ await serverPage.getByRole('button',{name:'Server draft recovery',exact:true}).click();
+ serverDialog=serverPage.getByRole('dialog',{name:'Server draft recovery'});
+ serverPage.once('dialog',d=>d.accept());
+ await serverDialog.getByRole('button',{name:'Delete server draft'}).click();
+ await serverDialog.getByText('No server recovery copy.').waitFor();
+ await serverDialog.getByRole('button',{name:'Close',exact:true}).click();
+ assert.equal(await serverCompare.getByRole('textbox',{name:'Proposed draft Markdown'}).inputValue(),'Saved server draft');
+ await serverContext.close();
+
  console.log('PASS browser comparison change selection and heading alignment, reload recovery, save as new, generated file review/download and mocked approval/undo/cleanup; Python Script Studio, atomic AI operation plan, STE vocabulary and writing-rule review, approved rewrite proposal, dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
 } finally {await browser.close()}

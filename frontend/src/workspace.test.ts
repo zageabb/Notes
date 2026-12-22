@@ -261,3 +261,5 @@ test('heading scrolling aligns unique ordered anchors in both directions, with p
 import './rewriteStream.test.ts';
 
 import './history.test.ts';
+
+import './serverDraft.test.ts';

@@ -87,8 +87,9 @@
 - [ ] DEV-029B: Save as new and opt-in tab-local recovery — CI passed and merged; independent acceptance pending.
 - [ ] DEV-029C: selective line-level changes and heading alignment — CI passed and merged; independent acceptance pending.
 - [ ] DEV-029D: live streaming rewrite, stop and partial draft review — CI passed and merged; independent acceptance pending.
-- [ ] DEV-029E: historical comparisons and selective content recovery — frontend unit checks passed; full CI and independent acceptance pending.
-- [ ] DEV-029F onward: optional durable server recovery and comparison of different documents.
+- [ ] DEV-029E: historical comparisons and selective content recovery — CI passed and merged; independent acceptance pending.
+- [ ] DEV-029F: explicit server draft recovery — storage and frontend unit checks passed; full CI and independent acceptance pending.
+- [ ] DEV-029G onward: comparison of different documents.
 - [ ] Larger file outputs and file restore/redo.
 - [ ] Sharing and comments; optional real-time co-authoring.
 - [ ] Independent compatibility, migration and rollback acceptance before promotion.

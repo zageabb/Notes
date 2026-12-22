@@ -263,6 +263,57 @@ def create_note():
     return jsonify(note_to_dict(note)), 201
 
 
+def _server_drafts():
+    from .draft_store import DraftStore, namespace
+    root = Path(current_app.config.get("NOTES_COMPARISON_DRAFT_DIR", Path(current_app.instance_path) / "comparison-drafts"))
+    # Database namespace prevents separate libraries using the same instance directory
+    # from sharing records. No connection credentials are written to the recovery file.
+    return DraftStore(root / namespace(db.engine.url.render_as_string(hide_password=True)))
+
+
+@bp.route("/api/v3/notes/<int:note_id>/comparison-draft", methods=["GET", "PUT", "DELETE"])
+def server_comparison_draft(note_id):
+    from .draft_store import DraftError, namespace, validate_payload
+    from .acl import workspace_id
+    principal = getattr(g, "notes_principal", None)
+    if current_app.config["NOTES_AUTH_MODE"] != "uda-owner" or not principal or getattr(g, "notes_role", None) != "owner":
+        return jsonify(error="Server recovery requires verified UDA owner access."), 403
+    try:
+        if request.method not in {"GET", "HEAD"}:
+            begin_structure_write()
+        note = _note_or_404(note_id)
+        version = note.updated_at.isoformat()
+        created_at = note.created_at.isoformat()
+        owner = namespace(principal, workspace_id())
+        store = _server_drafts()
+        if note.deleted_at is not None:
+            raise DraftError("Document is in Trash. Restore it before using recovery.", 409)
+        if request.method in {"GET", "HEAD"}:
+            if request.args.get("expected_updated_at") != version:
+                raise DraftError("Document changed. Reload before using recovery.", 409)
+            result = store.status(note.id, owner, version, created_at)
+        elif request.method == "PUT":
+            data = validate_payload(request.get_json(silent=True))
+            if data["history_revision"] is not None and not scoped_query(NoteRevision).filter_by(id=data["history_revision"], note_id=note.id).first():
+                raise DraftError("Historical revision is unavailable.", 409)
+            result = store.save(note.id, owner, version, created_at, data)
+            db.session.commit()
+        else:
+            data = request.get_json(silent=True)
+            if not isinstance(data, dict) or set(data) != {"token", "expected_updated_at"} or data["expected_updated_at"] != version:
+                raise DraftError("Document changed. Reload before deleting recovery.", 409)
+            store.delete(note.id, owner, data["token"])
+            db.session.commit()
+            result = {"status": "none"}
+        return _history_response(result)
+    except DraftError as exc:
+        db.session.rollback()
+        return jsonify(error=str(exc)), exc.status
+    except OSError:
+        db.session.rollback()
+        return jsonify(error="Server recovery storage is unavailable. Keep your comparison open."), 503
+
+
 @bp.post("/api/v3/notes/<int:note_id>/comparison-copy")
 def save_comparison_copy(note_id: int):
     """Create a new note from an approved draft without changing its source."""
@@ -441,6 +492,13 @@ def purge_note(note_id: int):
     note = _note_or_404(note_id)
     if note.deleted_at is None:
         return jsonify({"error": "Move the note to Trash before permanent deletion."}), 409
+    # The user explicitly approved permanent deletion. Remove private recovery
+    # before deleting attachments or note records, and fail closed on storage errors.
+    try:
+        _server_drafts().path(note.id).unlink(missing_ok=True)
+    except OSError:
+        db.session.rollback()
+        return jsonify(error="Could not remove server recovery. Permanent deletion was not started."), 503
     for attachment in note.attachments:
         delete_attachment_file(attachment)
     DictionaryEntry.query.filter_by(note_id=note.id).delete(synchronize_session=False)
