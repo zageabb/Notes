@@ -158,3 +158,28 @@ rebind/revocation policy and server-enforced role permissions for every v2/v3
 route, background operation, file and AI context before admitting members.
 Cross-workspace moves require both source and target authorization, preserving
 the section subtree and owner audit. Multiuser remains false throughout 2B.1.
+
+
+#### Phase 2B.3A — enforce workspace query boundaries while owner-only
+
+The verified owner request binds the adopted workspace ID server-side. Client
+identifiers do not select a workspace. Notebook ownership constrains sections,
+notes, note-derived attachments/revisions and visible tag lists. Scoped lookups
+are used for reads, edits, section and notebook operations, AI retrieval and
+document exports. SQLite FTS filters workspace before its ranking limit.
+Legacy/unadopted owner requests retain their existing behavior.
+
+The provisional capability policy explicitly maps each current route; a new
+unmapped endpoint is denied by default in owner mode. Owner has all capabilities;
+admin can read/edit/organize/use AI, editor can read/edit/use AI, reviewer and
+viewer can read. Permanent purge, legacy v2 shell/static assets, workspace
+adoption, global AI settings/model discovery and ZIP backup remain owner-only.
+Review comments and role-specific interfaces are not implemented. The owner gate
+still denies every other principal; the policy is not a multiuser entry point.
+
+The ZIP contains visible document records and associated files; ownership
+metadata remains administrative and global in the single-owner design. A full
+offline database and file backup is still required for recovery. Global notebook
+and tag naming, settings, legacy image ownership, account lifecycle, invitations,
+role changes/revocation, cross-workspace transfer and auditing require further
+work before enabling other users. No schema change or production activation.

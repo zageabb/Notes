@@ -10,6 +10,7 @@ from flask import Flask, g, jsonify, request
 from sqlalchemy import text
 
 from .models import db
+from .acl import permits
 
 
 def normalize_owner(value: str) -> str:
@@ -78,13 +79,17 @@ def install_access_control(app: Flask) -> None:
         # not keep access after the actual owner adopts the library.
         with db.engine.connect() as conn:
             provisioned = conn.execute(text(
-                "SELECT w.owner_id, a.principal, m.role FROM notes_workspace w "
+                "SELECT w.id AS workspace_id, w.owner_id, a.principal, m.role FROM notes_workspace w "
                 "LEFT JOIN notes_account a ON w.owner_id=a.id "
                 "LEFT JOIN notes_workspace_membership m ON m.workspace_id=w.id AND m.account_id=a.id"
             )).all()
         if provisioned and (len(provisioned) != 1 or provisioned[0].principal != principal or provisioned[0].role != "owner"):
             return jsonify(error="Workspace owner verification failed."), 403
         g.notes_principal = principal
+        g.notes_workspace_id = provisioned[0].workspace_id if provisioned else None
+        g.notes_role = "owner"
+        if request.endpoint is not None and not permits(g.notes_role, request.endpoint):
+            return jsonify(error="Notes endpoint is not authorized."), 403
 
         # Even a read-like model discovery call can contact a remote server.
         if request.method not in {"GET", "HEAD", "OPTIONS"} or request.endpoint == "notes.ai_models":

@@ -4,6 +4,7 @@ from datetime import datetime
 from flask import jsonify
 from sqlalchemy import text
 
+from .acl import scoped_query, scoped_get
 from .models import Note, Notebook, Section, db
 
 
@@ -33,11 +34,11 @@ def identifier(value, label, nullable=False):
 def destination(notebook_id, section_id):
     notebook_id = identifier(notebook_id, "notebook")
     section_id = identifier(section_id, "section", nullable=True)
-    notebook = db.session.get(Notebook, notebook_id)
+    notebook = scoped_get(Notebook, notebook_id)
     if not notebook:
         raise SectionError("Destination notebook is unavailable.")
     if section_id is not None:
-        section = db.session.get(Section, section_id)
+        section = scoped_get(Section, section_id)
         if not section or section.notebook_id != notebook_id:
             raise SectionError("Destination section is not in this notebook.")
     return notebook_id, section_id
@@ -55,7 +56,7 @@ def section_name(value):
 
 def descendants(section_id):
     """Iterative traversal; no fixed depth or recursive Python/SQL call stack."""
-    rows = db.session.query(Section.id, Section.parent_id).all()
+    rows = scoped_query(Section).with_entities(Section.id, Section.parent_id).all()
     children = {}
     for child, parent in rows:
         children.setdefault(parent, []).append(child)
@@ -70,7 +71,7 @@ def descendants(section_id):
 
 
 def siblings(notebook_id, parent_id):
-    return Section.query.filter_by(notebook_id=notebook_id, parent_id=parent_id).order_by(Section.position, Section.id).all()
+    return scoped_query(Section).filter_by(notebook_id=notebook_id, parent_id=parent_id).order_by(Section.position, Section.id).all()
 
 
 def append_position(notebook_id, parent_id):
@@ -87,8 +88,8 @@ def move_section(section, notebook_id, parent_id):
     position = append_position(notebook_id, parent_id)
     # Also update trashed/archived documents; retain IDs, files and revision records.
     if notebook_id != section.notebook_id:
-        Section.query.filter(Section.id.in_(ids)).update({Section.notebook_id: notebook_id}, synchronize_session="fetch")
-    Note.query.filter(Note.section_id.in_(ids)).update(
+        scoped_query(Section).filter(Section.id.in_(ids)).update({Section.notebook_id: notebook_id}, synchronize_session="fetch")
+    scoped_query(Note).filter(Note.section_id.in_(ids)).update(
         {Note.notebook_id: notebook_id, Note.updated_at: datetime.utcnow()}, synchronize_session="fetch")
     section.parent_id = parent_id
     section.position = position

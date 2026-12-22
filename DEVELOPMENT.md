@@ -398,7 +398,7 @@ Owner/Agent: ChatGPT
 Branch: notes-v3-phase2b2-postgresql
 Depends on: DEV-010 merged; PostgreSQL cutover before multiuser ACL.
 Can run in parallel with: DiagramBridge separate repository; no overlapping Notes persistence.
-Integration status: isolated implementation, real PostgreSQL validation and CI image/plan acceptance pending.
+Integration status: PR #17 merged; real PostgreSQL validation and CI image/plan acceptance pending.
 
 Requirement: retain SQLite and support PostgreSQL preferentially for future multiuser server. Non-destructive SQLite-to-PostgreSQL copy preserving all IDs, sections, attachments, versions, tags and workspace ownership.
 
@@ -407,7 +407,27 @@ Implementation: dialect-specific startup schema and search, BIGINT identity mode
 Evidence:
 - Files: notes_app/models.py, sections.py, services.py, routes.py, __init__.py, postgres_schema.py, migrate_postgres.py, requirements-postgresql.txt, scripts/test-postgresql.sh, tests/test_postgres_migration.py, tests/test_postgresql_live.py.
 - Local: 45 backend tests passed, two live PostgreSQL tests skipped (no PostgreSQL server or psycopg in this environment); migration dry-run validation, incompatible source rejection, SQLite regression and PostgreSQL DDL compilation passed. Shell syntax and Python compile passed. Existing frontend unchanged.
-- [ ] ForgeBridge SQLite exact-head CI and explicit merge approval.
+- [x] ForgeBridge SQLite exact-head CI passed at c3d45f5041c0704a92043b619e1f854d427e329f; PR #17 merged at f521fa3d16f096f675e0b61121bb9cb231993275.
 - [ ] Independent real PostgreSQL server tests; prepare and approve dedicated offline integration image, no production access.
 - [ ] Current backup, isolated production-copy rehearsal and separate approved cutover/rollback acceptance.
-- [ ] Phase 2B.3 workspace ACL before admitting other accounts.
+- [ ] Phase 2B.3 workspace ACL before admitting other accounts (DEV-012).
+
+
+### DEV-012 — Notes 3 Phase 2B.3A: workspace query and route permission foundation
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase2b3a-acl
+Depends on: DEV-010/011 merged; independent owner-mode and PostgreSQL acceptance before multiuser activation.
+Integration status: implementation and local regression passed; ForgeBridge pending.
+
+Requirement: bind current verified owner to the adopted workspace on each request; explicitly authorize known endpoints and constrain document/section/notebook lookups, lists, mutations, attachments, search, AI context and document exports before any additional users are admitted.
+
+Implementation: central provisional role capability matrix, default-deny unknown routes in UDA owner mode; request-local workspace scope via notebook ownership, inherited for attachments and revisions, scoped tags displayed in v2. SQLite FTS applies workspace predicate before rank limit; PostgreSQL uses scoped ORM base. Destination checks reject out-of-scope IDs, including revision restore locations. Owner-only legacy static files, global AI settings and backup; backup document records and files restricted to visible library. No new user admission, invitations, role assignment or cross-workspace moves. Legacy and authenticated pre-adoption behavior retained. No schema, frontend, dependency, CI container or production changes. See docs/NOTES_V3_IDENTITY.md.
+
+Evidence:
+- Files: notes_app/acl.py, access.py, routes.py, sections.py, services.py, tests/test_workspaces.py.
+- Local: 47 backend tests passed, two live PostgreSQL tests skipped. Route policy coverage/default-deny, role matrix, synthetic post-adoption unassigned-subtree isolation across read/write/search/AI/export/attachments/revisions, authorized moves, existing owner and legacy regression.
+- [ ] ForgeBridge exact-head CI and review/merge.
+- [ ] Independent real proxy and PostgreSQL acceptance.
+- [ ] Per-workspace naming/settings, asset isolation, membership administration, sharing/revocation, audit and end-to-end role acceptance in subsequent phases. No multiuser admission until those pass.
