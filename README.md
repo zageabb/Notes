@@ -248,3 +248,7 @@ Phase 6A checker uses a separately imported reference.
 ### Phase 6A: STE vocabulary review
 
 Open **Review → STE vocabulary check** to check the current Markdown body against a locally imported, user-authorized reference and the scoped custom dictionary. No normative vocabulary is shipped. Findings are lexical, not certification; optional AI context remains opt-in and changes require approval. See [reference format and limits](docs/ste-reference.md).
+
+### Phase 6B: writing review and approval-bound STE rewrite
+
+Select a procedural or descriptive profile to inspect approximate length and contextual review findings alongside vocabulary. Explicitly request an AI rewrite of the saved body; compare original and proposed Markdown and before/after findings, acknowledge review, apply to draft and save separately. The checker is not a complete implementation of ASD-STE100 and cannot certify compliance. See [writing review limits](docs/ste-reference.md#phase-6b-writing-profiles-and-ai-rewrite).

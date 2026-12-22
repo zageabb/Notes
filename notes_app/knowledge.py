@@ -10,7 +10,7 @@ import hashlib
 import re
 from pathlib import Path
 
-REGISTRY_VERSION = "1.4"
+REGISTRY_VERSION = "1.5"
 # Each row states the actual Notes v3 authoring and preview contract.
 # Markdown export preserves source, not a guarantee of third-party rendering.
 CAPABILITIES = (
@@ -29,7 +29,7 @@ CAPABILITIES = (
     ("math", "Fenced display equations", "supported", "supported", "Insert → Equation; use a fenced math block with KaTeX-compatible TeX, no dollar delimiters. Formatted export can rasterize native MathML."),
     ("inline-math", "Inline and dollar-delimited mathematics", "partial", "unsupported", "Use a fenced math block for current preview."),
     ("footnotes", "Footnotes", "partial", "unsupported", "Source stored, footnote extension not enabled."),
-    ("abbreviations", "Abbreviations and custom dictionaries", "supported", "unsupported", "Review → Custom dictionary allows library/document terminology, abbreviations, POS, meanings, forms and explicit approval, JSON import/export and optional matching AI reference context. Markdown abbreviation markup is unsupported; custom approval is not STE approval. Review → STE vocabulary checks matches against an authorized, user-imported reference; no reference is shipped. Lexical matches do not verify grammar, meaning or compliance."),
+    ("abbreviations", "Abbreviations and custom dictionaries", "supported", "unsupported", "Review → Custom dictionary allows library/document terminology, abbreviations, POS, meanings, forms and explicit approval, JSON import/export and optional matching AI reference context. Markdown abbreviation markup is unsupported; custom approval is not STE approval. Review → STE vocabulary checks matches against an authorized, user-imported reference; no reference is shipped. Procedural/descriptive profiles add approximate sentence and paragraph lengths, possible passive voice, command/action and ambiguous sense review. An explicit AI rewrite proposal includes before/after findings and must be reviewed before applying. No compliance certification."),
     ("definitions", "Definition lists", "partial", "unsupported", "Source stored, definition-list extension not enabled."),
     ("collapsible", "Collapsible HTML sections", "partial", "unsupported", "Details/summary elements are not supported by the sanitizer."),
     ("metadata", "YAML front matter", "partial", "unsupported", "Source retained; not parsed as Notes metadata."),

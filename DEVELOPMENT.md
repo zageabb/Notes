@@ -569,7 +569,7 @@ Priority: High
 Owner/Agent: ChatGPT
 Branch: notes-v3-phase6a-ste
 Depends on: DEV-019 merged.
-Integration status: local implementation validated; ForgeBridge exact-head CI pending.
+Integration status: PR #26 merged at 7978d2f7931479944b937b03b60341080815ac65 after exact-head ForgeBridge success.
 
 Requirement: deterministic lexical evidence against user-authorized imported vocabulary, distinct from approved custom terminology. Use the findings in optional AI review without allowing silent edits, and retain v2 and existing storage.
 
@@ -578,5 +578,23 @@ Implementation: additive private notes_ste_reference table with scope, issue/sou
 Evidence:
 - Files: notes_app/ste.py, models.py, postgres_schema.py, migrate_postgres.py, workspaces.py, routes.py, acl.py, services.py, knowledge.py; frontend/src/SteDialog.tsx, main.tsx, style.css, frontend/tests/browser-smoke.mjs; tests/test_ste.py, test_postgresql_live.py; docs/ste-reference.md.
 - Local: 75 backend passed, 3 optional live PostgreSQL skipped; import/validation/version, exact lexical classifications and UTF-16 positions, Markdown exclusions, owner adoption, backup and migration, scoped dictionary, nonmutation and AI opt-in. 16 frontend tests, TypeScript/Vite production build, 65 manifest assets verified. Isolated Chromium smoke passed synthetic reference import, report and exact source selection, plus earlier dictionary, graphical export, navigation and v2 behavior.
-- [ ] ForgeBridge exact-head CI and merge.
+- [x] ForgeBridge exact-head CI passed at eef34c9631fb0fa99e70bc5989fdfde212bd813b; PR #26 merged.
 - [ ] Independent authorized real reference import, technical author review, live PostgreSQL and UDA acceptance; Phase 6B grammar/writing rules/contextual meaning and proposed correction review.
+
+### DEV-021 — Notes 3 Phase 6B: writing-rule review and approval-bound STE rewrite
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase6b-ste-review
+Depends on: DEV-020 merged.
+Integration status: local implementation validated; ForgeBridge exact-head CI pending.
+
+Requirement: distinguish deterministic measurable review aids from unresolved language judgments, add procedural/descriptive writing profiles, and give the AI assistant a review-first rewrite operation without changing storage, dependencies, owner security, v2 fallback or deployment.
+
+Implementation: optional profile on existing scoped STE check API; legacy lexical-only callers unchanged. Approximate sentence/paragraph metrics using public Issue 9 numerical targets (5.1, 6.3, 6.6); conservative Markdown syntax masking, headings/table separation, independent simple list items, common abbreviation and decimal boundary handling. Possible passive voice, procedural first-word nonverb and second-action candidates based on imported POS, multiple sense/meaning evidence; all labelled review aids, not grammatical classification or certification. Exact UTF-16 locations, excerpts, counted findings and explicit 1,000-result cap. No full standard or dictionary bundled. Review dialog selects profile and toggles vocabulary/writing findings with source navigation. Dedicated AI skill requires explicit consent, current saved revision, nonempty body ≤18,000 chars (no silently truncated body); bounded matched lexical evidence and writing findings, no other notes or attachments. Before/after checks use one reference/custom snapshot, warn about numeric/excluded-Markdown changes, absence of reference and substantial word loss. Proposal displays original and revised body and findings; separate acknowledgement before apply, then save to commit revision. No model writes or automatic changes. No schema, dependency, CI container or deployment change.
+
+Evidence:
+- Files: notes_app/ste_rules.py, ste.py, routes.py, services.py, knowledge.py; frontend/src/SteDialog.tsx, main.tsx, workspace.ts, style.css, frontend/tests/browser-smoke.mjs; tests/test_ste_rules.py; docs/ste-reference.md.
+- Local: 81 backend passed, 3 optional live PostgreSQL skipped; profile limits, source positions, syntax exclusions, sense and language candidates, legacy endpoint, invalid profiles, scope, stale/consent checks, model input isolation and nonmutation, numeric and protected syntax warnings, long-input refusal. 16 frontend tests, TypeScript/Vite production build, 65 UDA assets verified. Isolated Chromium smoke passed writing and lexical review, synthetic AI proposal, consent, disabled apply until acknowledgement, draft application and existing v2/export/navigation regression.
+- [ ] ForgeBridge exact-head CI and merge.
+- [ ] Independent real-model, authorized reference and technical-author acceptance. Full normative word-count, writing-rule coverage, contextual POS/semantic judgment and mixed-profile block review remain future work.

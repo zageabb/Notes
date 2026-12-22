@@ -58,3 +58,48 @@ The assistant cannot modify the reference or document automatically; its
 rewrite proposal must be reviewed and applied using the current approval flow.
 AI is not needed for local checking. Phase 6B will add writing-rule checks and
 contextual review; independent technical-author acceptance remains required.
+
+## Phase 6B: writing profiles and AI rewrite
+
+Choose **Procedural** or **Descriptive** in Review → STE vocabulary check.
+The same source snapshot supplies lexical and writing findings, with
+independent tabs and exact source selections. The writing profile is selected
+by the author; the application does not infer it for mixed documents.
+
+The initial review aids use the public Issue 9 numerical targets in
+[ASD-STE100, Part 1, sections 5 and 6](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf):
+20/25 words for procedural/descriptive sentences, respectively, and six
+sentences per descriptive paragraph (5.1, 6.3, 6.6). The application uses an
+approximate token and sentence counter, **not** the complete standard's word
+counting method. Ordinary punctuation, common abbreviations, decimal numbers,
+paragraph breaks and simple list items are handled heuristically. Headings
+and detected pipe tables retain vocabulary review but are excluded from
+writing metrics. Unusual Markdown, nested lists, continuation lines, technical
+notations and abbreviations can produce false positives or omissions.
+The 1,000-result display limit is explicit, with total counts retained.
+
+The contextual checks flag possible passive constructions, procedural opening
+words with only non-verb imported senses, possible second actions after
+"and" where the imported dictionary lists a verb, and multiple imported
+POS/meaning senses. They are **review candidates**, not confirmed rule
+violations or contextual POS tagging. The full rules and authoritative
+dictionary are not bundled. No safety-critical content or semantic equivalence
+is certified. Use the authorized standard and a qualified technical reviewer.
+
+For AI assistance, explicitly approve sending the saved body and matching
+reference evidence to the configured AI, then request **Propose STE rewrite**.
+This dedicated route rejects stale source or deleted notes and refuses bodies
+over 18,000 characters rather than sending a truncated document. It sends
+only the current body, bounded matching lexical evidence (up to 60 distinct
+matches / 12,000 characters), and up to 30 writing findings. No attachments,
+other notes or entire reference pack are included. The model produces a
+complete Markdown proposal; before/after checks use the same reference and
+custom-term snapshot. Numeric changes and detected excluded-Markdown changes
+are flagged, but these are not a complete integrity check.
+
+Inspect the original and proposed body, findings and warnings. Explicitly
+acknowledge the review and apply to the draft; save separately to commit a
+revision. The proposal is bound to the original note revision and draft.
+Rejecting it leaves content unchanged. The model has no direct write access.
+The local checker works without a model or network. Real model outputs and
+authorized-reference acceptance remain independent tests.

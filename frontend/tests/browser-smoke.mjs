@@ -105,13 +105,39 @@ try {
  await ste.getByLabel('I am authorized to store and use this reference',{exact:false}).check();
  await ste.getByRole('button',{name:'Import reference',exact:true}).click();
  await ste.getByText('Synthetic browser fixture',{exact:true}).waitFor();
+ await ste.getByLabel('Writing profile').selectOption('descriptive');
  await ste.getByRole('button',{name:'Check current document'}).click();
+ await ste.getByRole('button',{name:/Writing-rule findings/}).click();
+ await ste.getByRole('heading',{name:'Writing review · descriptive'}).waitFor();
+ await ste.getByText(/target 25 words per sentence/).waitFor();
+ await ste.getByRole('button',{name:'Vocabulary findings',exact:true}).click();
  await ste.getByRole('button',{name:'Listed as not allowed: 1',exact:true}).click();
  await ste.getByText('Alternatives: Example',{exact:true}).waitFor();
  await ste.getByRole('button',{name:/Line /}).click();
  const selected=await page.getByRole('textbox',{name:'Markdown source'}).evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd));
  assert.equal(selected,'Relay');
  await page.getByRole('button',{name:'split',exact:true}).click();
+ const original=await page.getByRole('textbox',{name:'Markdown source'}).inputValue();
+ await page.route('**/api/ai/skill',route=>{
+   const data=route.request().postDataJSON();
+   assert.equal(data.skill,'ste_rewrite');assert.equal(data.ste_confirm,true);assert.equal(data.ste_mode,'procedural');assert.ok(data.expected_updated_at);
+   return route.fulfill({json:{kind:'content',value:'Synthetic rewritten body.',ste_comparison:{profile:'procedural',reference:{issue:'Synthetic browser fixture',version:1,digest:'fixture'},before:{vocabulary:{listed_not_allowed:1},writing:{'5.1':1},words:10,source_digest:'before'},after:{vocabulary:{listed_allowed:1},writing:{},words:3,source_digest:'after'},warnings:['Verify numeric text.'],compliance_verified:false}}});
+ });
+ await page.getByRole('button',{name:'STE vocabulary check',exact:true}).click();
+ const rewrite=page.getByRole('dialog',{name:'STE vocabulary review'});
+ assert.equal(await rewrite.getByRole('button',{name:'Propose STE rewrite'}).isDisabled(),true);
+ await rewrite.getByLabel('I approve sending this document and matching reference evidence to the configured AI.').check();
+ await rewrite.getByRole('button',{name:'Propose STE rewrite'}).click();
+ await page.getByText('STE rewrite evidence',{exact:true}).waitFor();
+ assert.equal(await page.getByRole('textbox',{name:'Markdown source'}).inputValue(),original);
+ const applyRewrite=page.getByRole('button',{name:'Apply to draft',exact:true});
+ assert.equal(await applyRewrite.isDisabled(),true);
+ await page.getByText('Verify numeric text.',{exact:true}).waitFor();
+ await page.getByLabel('I reviewed the original and proposal, including technical meaning, facts and warnings.').check();
+ await applyRewrite.click();
+ assert.equal(await page.getByRole('textbox',{name:'Markdown source'}).inputValue(),'Synthetic rewritten body.');
+ await page.getByRole('textbox',{name:'Markdown source'}).fill(original);
+ await page.unroute('**/api/ai/skill');
 
  await page.getByRole('button',{name:'Export',exact:true}).click();
  for (const [name,extension] of [['HTML','html'],['Word','docx'],['PDF','pdf']]) {
@@ -293,5 +319,5 @@ try {
  await page.getByRole('textbox',{name:'Document title'}).waitFor();
  assert.equal(await page.getByRole('textbox',{name:'Document title'}).inputValue(),'Browser smoke');
  assert.deepEqual(errors,[]);
- console.log('PASS browser STE vocabulary review, dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
+ console.log('PASS browser STE vocabulary and writing-rule review, approved rewrite proposal, dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
 } finally {await browser.close()}
