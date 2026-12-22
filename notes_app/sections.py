@@ -12,8 +12,14 @@ class SectionError(ValueError):
 
 
 def begin_structure_write():
-    # SQLite: serialize hierarchy validation and mutations across simultaneous requests.
-    db.session.execute(text("BEGIN IMMEDIATE"))
+    # Serialize structure validation and write transactions using DB-native locks.
+    # A conservative single library lock is intentional until workspace ACLs land.
+    if db.engine.dialect.name == "sqlite":
+        db.session.execute(text("BEGIN IMMEDIATE"))
+    elif db.engine.dialect.name == "postgresql":
+        db.session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": 7834205310})
+    else:
+        raise RuntimeError("Unsupported Notes database backend.")
 
 
 def identifier(value, label, nullable=False):

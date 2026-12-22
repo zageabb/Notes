@@ -5,6 +5,7 @@ from pathlib import Path
 
 from flask import Flask
 from werkzeug.middleware.proxy_fix import ProxyFix
+from sqlalchemy.engine import make_url
 
 from .access import install_access_control
 from .models import db
@@ -41,6 +42,14 @@ def create_app(test_config: dict | None = None) -> Flask:
     if test_config:
         app.config.update(test_config)
 
+    database_url = make_url(app.config["SQLALCHEMY_DATABASE_URI"])
+    if database_url.get_backend_name() not in {"sqlite", "postgresql"}:
+        raise ValueError("Notes supports SQLite and PostgreSQL only.")
+    if database_url.get_backend_name() == "postgresql":
+        # Explicit psycopg 3 dialect avoids the implicit psycopg2 default.
+        if database_url.drivername != "postgresql+psycopg":
+            raise ValueError("Use postgresql+psycopg:// with the optional PostgreSQL dependency profile.")
+        app.config.setdefault("SQLALCHEMY_ENGINE_OPTIONS", {"pool_pre_ping": True})
     db.init_app(app)
 
     from .routes import bp

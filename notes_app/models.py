@@ -6,50 +6,54 @@ from flask_sqlalchemy import SQLAlchemy
 
 db = SQLAlchemy()
 
+# SQLite INTEGER PRIMARY KEY retains its original rowid/autoincrement behaviour;
+# PostgreSQL BIGINT preserves the full range of existing SQLite identifiers.
+id_type = db.BigInteger().with_variant(db.Integer(), 'sqlite')
+
 note_tags = db.Table(
     "note_tags",
-    db.Column("note_id", db.Integer, db.ForeignKey("note.id", ondelete="CASCADE"), primary_key=True),
-    db.Column("tag_id", db.Integer, db.ForeignKey("tag.id", ondelete="CASCADE"), primary_key=True),
+    db.Column("note_id", id_type, db.ForeignKey("note.id", ondelete="CASCADE"), primary_key=True),
+    db.Column("tag_id", id_type, db.ForeignKey("tag.id", ondelete="CASCADE"), primary_key=True),
 )
 
 
 class Account(db.Model):
     """Stable local identifier for a verified UDA identity, never a password store."""
     __tablename__ = "notes_account"
-    id = db.Column(db.Integer, primary_key=True)
+    id = db.Column(id_type, primary_key=True)
     principal = db.Column(db.String(254), nullable=False, unique=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 
 class Workspace(db.Model):
     __tablename__ = "notes_workspace"
-    id = db.Column(db.Integer, primary_key=True)
+    id = db.Column(id_type, primary_key=True)
     name = db.Column(db.String(120), nullable=False)
-    owner_id = db.Column(db.Integer, db.ForeignKey("notes_account.id"), nullable=False)
+    owner_id = db.Column(id_type, db.ForeignKey("notes_account.id"), nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 
 class WorkspaceMembership(db.Model):
     __tablename__ = "notes_workspace_membership"
-    workspace_id = db.Column(db.Integer, db.ForeignKey("notes_workspace.id"), primary_key=True)
-    account_id = db.Column(db.Integer, db.ForeignKey("notes_account.id"), primary_key=True)
+    workspace_id = db.Column(id_type, db.ForeignKey("notes_workspace.id"), primary_key=True)
+    account_id = db.Column(id_type, db.ForeignKey("notes_account.id"), primary_key=True)
     role = db.Column(db.String(16), nullable=False)
     __table_args__ = (db.CheckConstraint("role IN ('owner','admin','editor','reviewer','viewer')", name="workspace_membership_role"),)
 
 
 class Notebook(db.Model):
     __tablename__ = "notebook"
-    id = db.Column(db.Integer, primary_key=True)
+    id = db.Column(id_type, primary_key=True)
     name = db.Column(db.String(120), nullable=False, unique=True)
-    workspace_id = db.Column(db.Integer, db.ForeignKey("notes_workspace.id"), nullable=True, index=True)
+    workspace_id = db.Column(id_type, db.ForeignKey("notes_workspace.id"), nullable=True, index=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 
 class Section(db.Model):
     __tablename__ = "section"
-    id = db.Column(db.Integer, primary_key=True)
-    notebook_id = db.Column(db.Integer, db.ForeignKey("notebook.id"), nullable=False, index=True)
-    parent_id = db.Column(db.Integer, db.ForeignKey("section.id"), nullable=True, index=True)
+    id = db.Column(id_type, primary_key=True)
+    notebook_id = db.Column(id_type, db.ForeignKey("notebook.id"), nullable=False, index=True)
+    parent_id = db.Column(id_type, db.ForeignKey("section.id"), nullable=True, index=True)
     name = db.Column(db.String(120), nullable=False)
     position = db.Column(db.Integer, nullable=False, default=0)
     __table_args__ = {"sqlite_autoincrement": True}
@@ -57,18 +61,18 @@ class Section(db.Model):
 
 class Tag(db.Model):
     __tablename__ = "tag"
-    id = db.Column(db.Integer, primary_key=True)
+    id = db.Column(id_type, primary_key=True)
     name = db.Column(db.String(80), nullable=False, unique=True, index=True)
 
 
 class Note(db.Model):
     __tablename__ = "note"
-    id = db.Column(db.Integer, primary_key=True)
+    id = db.Column(id_type, primary_key=True)
     title = db.Column(db.String(200), nullable=False, default="Untitled")
     content = db.Column(db.Text, nullable=False, default="")
     image = db.Column(db.String(200))  # legacy v1 image field retained for compatibility
-    notebook_id = db.Column(db.Integer, db.ForeignKey("notebook.id"), nullable=True, index=True)
-    section_id = db.Column(db.Integer, db.ForeignKey("section.id"), nullable=True, index=True)
+    notebook_id = db.Column(id_type, db.ForeignKey("notebook.id"), nullable=True, index=True)
+    section_id = db.Column(id_type, db.ForeignKey("section.id"), nullable=True, index=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
     pinned = db.Column(db.Boolean, nullable=False, default=False)
@@ -85,8 +89,8 @@ class Note(db.Model):
 
 class Attachment(db.Model):
     __tablename__ = "attachment"
-    id = db.Column(db.Integer, primary_key=True)
-    note_id = db.Column(db.Integer, db.ForeignKey("note.id", ondelete="CASCADE"), nullable=False, index=True)
+    id = db.Column(id_type, primary_key=True)
+    note_id = db.Column(id_type, db.ForeignKey("note.id", ondelete="CASCADE"), nullable=False, index=True)
     original_name = db.Column(db.String(255), nullable=False)
     stored_name = db.Column(db.String(255), nullable=False, unique=True)
     mime_type = db.Column(db.String(160), nullable=True)
@@ -97,12 +101,12 @@ class Attachment(db.Model):
 
 class NoteRevision(db.Model):
     __tablename__ = "note_revision"
-    id = db.Column(db.Integer, primary_key=True)
-    note_id = db.Column(db.Integer, db.ForeignKey("note.id", ondelete="CASCADE"), nullable=False, index=True)
+    id = db.Column(id_type, primary_key=True)
+    note_id = db.Column(id_type, db.ForeignKey("note.id", ondelete="CASCADE"), nullable=False, index=True)
     title = db.Column(db.String(200), nullable=False)
     content = db.Column(db.Text, nullable=False)
-    notebook_id = db.Column(db.Integer, nullable=True)
-    section_id = db.Column(db.Integer, nullable=True)
+    notebook_id = db.Column(id_type, nullable=True)
+    section_id = db.Column(id_type, nullable=True)
     tags_csv = db.Column(db.Text, nullable=False, default="")
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
 

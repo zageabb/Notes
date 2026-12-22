@@ -340,6 +340,7 @@ def update_note(note_id: int):
 
 @bp.post("/api/notes/<int:note_id>/archive")
 def archive_note(note_id: int):
+    begin_structure_write()
     note = _note_or_404(note_id)
     snapshot_note(note, force=True)
     note.archived = bool((request.get_json(silent=True) or {}).get("archived", True))
@@ -350,6 +351,7 @@ def archive_note(note_id: int):
 
 @bp.post("/api/notes/<int:note_id>/trash")
 def trash_note(note_id: int):
+    begin_structure_write()
     note = _note_or_404(note_id)
     snapshot_note(note, force=True)
     note.deleted_at = datetime.utcnow()
@@ -359,6 +361,7 @@ def trash_note(note_id: int):
 
 @bp.post("/api/notes/<int:note_id>/restore")
 def restore_note(note_id: int):
+    begin_structure_write()
     note = _note_or_404(note_id)
     note.deleted_at = None
     note.archived = False
@@ -369,6 +372,7 @@ def restore_note(note_id: int):
 
 @bp.delete("/api/notes/<int:note_id>")
 def purge_note(note_id: int):
+    begin_structure_write()
     note = _note_or_404(note_id)
     if note.deleted_at is None:
         return jsonify({"error": "Move the note to Trash before permanent deletion."}), 409
@@ -466,6 +470,7 @@ def create_notebook():
 
 @bp.post("/api/notes/<int:note_id>/attachments")
 def upload_attachment(note_id: int):
+    begin_structure_write()
     note = _note_or_404(note_id)
     file = request.files.get("file")
     if not file or not file.filename:
@@ -499,6 +504,7 @@ def attachment_file(attachment_id: int):
 
 @bp.delete("/api/attachments/<int:attachment_id>")
 def delete_attachment(attachment_id: int):
+    begin_structure_write()
     attachment = db.session.get(Attachment, attachment_id)
     if not attachment:
         abort(404)

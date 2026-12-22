@@ -140,3 +140,7 @@ Create sections beneath notebooks or other sections in Notes v3. Use ellipsis/ri
 ## Phase 2B.1: private owner workspace
 
 When UDA owner mode has been activated and independently verified, Notes v3 exposes **Set up workspace** for the configured owner only. Confirm a verified current backup to adopt the library into one private workspace; ownership survives restart and prevents legacy unauthenticated fallback. No additional accounts or sharing are enabled. Default legacy installations only receive additive empty ownership tables. Follow [identity prerequisites and recovery](docs/NOTES_V3_IDENTITY.md) before provisioning or deployment.
+
+## Phase 2B.2: PostgreSQL compatibility
+
+SQLite remains the default. Install the separate optional driver profile and follow [PostgreSQL migration and rehearsal](docs/NOTES_POSTGRESQL.md) to validate a backup and explicitly copy into an empty test database. Do not change the production database URI until real PostgreSQL validation, backup and cutover approval are complete.

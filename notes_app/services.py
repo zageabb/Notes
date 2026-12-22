@@ -14,7 +14,7 @@ import bleach
 import markdown
 import requests
 from flask import current_app
-from sqlalchemy import text
+from sqlalchemy import text, literal_column, func
 from werkzeug.utils import secure_filename
 
 from .models import Account, Attachment, Note, NoteRevision, Notebook, Section, Tag, Workspace, WorkspaceMembership, db
@@ -71,7 +71,37 @@ def ensure_runtime_dirs() -> None:
 
 
 def migrate_database() -> None:
-    """Add v2 fields non-destructively to the old v1 SQLite database."""
+    """Create a new PostgreSQL schema or migrate SQLite additively."""
+    dialect = db.engine.dialect.name
+    if dialect == "postgresql":
+        from .postgres_schema import initialise_postgres
+        initialise_postgres(db.engine)
+        current_app.config["FTS5_AVAILABLE"] = False
+        current_app.config["PG_SEARCH_AVAILABLE"] = True
+    elif dialect == "sqlite":
+        migrate_sqlite()
+    else:
+        raise RuntimeError("Notes supports SQLite and PostgreSQL only.")
+
+    # Serialise Inbox creation and ownership checks on PostgreSQL. SQLite's
+    # migration already owns its schema update; bootstrap stays compatible.
+    if dialect == "postgresql":
+        from .sections import begin_structure_write
+        begin_structure_write()
+    if Workspace.query.first() is not None or Account.query.first() is not None or WorkspaceMembership.query.first() is not None:
+        db.session.commit()
+        return
+    inbox = Notebook.query.filter_by(name="Inbox").first()
+    if inbox is None:
+        inbox = Notebook(name="Inbox")
+        db.session.add(inbox)
+        db.session.flush()
+    Note.query.filter(Note.notebook_id.is_(None)).update({Note.notebook_id: inbox.id}, synchronize_session=False)
+    db.session.commit()
+
+
+def migrate_sqlite() -> None:
+    """Add v2/v3 fields non-destructively to an old SQLite database."""
     db.create_all()
     engine = db.engine
     with engine.begin() as conn:
@@ -125,16 +155,6 @@ def migrate_database() -> None:
         except Exception:
             current_app.config["FTS5_AVAILABLE"] = False
 
-    if Workspace.query.first() is not None or Account.query.first() is not None or WorkspaceMembership.query.first() is not None:
-        # A provisioned instance must already be consistent; never silently assign orphan data.
-        return
-    inbox = Notebook.query.filter_by(name="Inbox").first()
-    if inbox is None:
-        inbox = Notebook(name="Inbox")
-        db.session.add(inbox)
-        db.session.commit()
-    Note.query.filter(Note.notebook_id.is_(None)).update({Note.notebook_id: inbox.id}, synchronize_session=False)
-    db.session.commit()
 
 
 def note_to_dict(note: Note, include_content: bool = True) -> dict:
@@ -227,6 +247,14 @@ def search_notes(query: str = "", notebook_id: int | None = None, view: str = "a
 
     if not q:
         return base.order_by(Note.pinned.desc(), Note.updated_at.desc()).limit(limit).all()
+
+    if current_app.config.get("PG_SEARCH_AVAILABLE"):
+        # The explicit constant regconfig and expression match the GIN index.
+        vector = literal_column("to_tsvector('simple'::regconfig, note.title || ' ' || note.content)")
+        terms = func.plainto_tsquery(literal_column("'simple'::regconfig"), q)
+        matches = base.filter(vector.op("@@")(terms)).order_by(func.ts_rank(vector, terms).desc(), Note.id).limit(limit).all()
+        if matches:
+            return matches
 
     ids: list[int] = []
     if current_app.config.get("FTS5_AVAILABLE") and section_ids is None and not notebook_id:
