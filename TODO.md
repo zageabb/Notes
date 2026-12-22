@@ -82,7 +82,7 @@
 - [ ] Phase 8C: persistent script catalogue/versioning and metadata-only AI recommendations — DEV-026, CI passed and merged; independent acceptance pending.
 - [ ] Phase 8D: generated file plans for selected documents — DEV-027, CI passed and merged; independent runtime acceptance pending.
 - [ ] Phase 8E: generated file receipt-bound undo and retryable cleanup — DEV-028, CI passed and merged; independent acceptance pending.
-- [ ] Phase 8F: combined document/attachment plans — DEV-029, CI and independent acceptance pending.
+- [ ] Phase 8F: combined document/attachment plans — DEV-030, CI and independent acceptance pending.
 - [ ] Larger file outputs and file restore/redo.
 - [ ] Sharing and comments; optional real-time co-authoring.
 - [ ] Independent compatibility, migration and rollback acceptance before promotion.

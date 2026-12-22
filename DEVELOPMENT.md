@@ -722,7 +722,42 @@ Evidence:
 - [ ] Independent real Podman, live PostgreSQL and deployed/UDA acceptance.
 - [ ] Future: larger output, combined document/file plans, file restore/redo and native binary validation/extraction.
 
-### DEV-029 — Notes 3 Phase 8F: combined document and generated-file plans
+
+### DEV-029 — Notes 3: AI document comparison workspace
+Status: 🔵 PLANNED
+Priority: High
+Owner/Agent: Unassigned
+Branch: To be assigned
+Depends on: Existing v3 editor, preview, AI proposals and revision controls.
+Can run in parallel with: Unrelated backend work; coordinate changes to the workspace and AI interface.
+Integration status: Not started.
+
+Requirements:
+- Add Compare as a third document view alongside Editor and Preview.
+- When the user asks the AI to rewrite or modify a document, open Compare automatically. Show the original on the left and the AI draft on the right. Show progress in the draft panel as the AI generates text, where the model interface supports streaming.
+- Keep the original read-only. Let the user edit the draft. Give each panel independent Markdown source and rendered preview controls. Support simultaneous previews, including Mermaid, tables and other supported Markdown.
+- Add a sync-scroll control. Align corresponding headings and paragraphs where possible, with proportional scrolling as a fallback. Prevent scroll feedback loops. Let the user resize the panels and use a full-screen comparison.
+- Add optional change highlighting for additions, deletions and modifications. Permit acceptance of individual changes or sections.
+- Keep instructions, questions and explanations in the AI sidebar. Do not put the full rewritten document in the sidebar. Apply subsequent rewrite instructions to the current draft.
+- Retain the draft when the user changes views. Provide draft recovery after interruption or reload. Bind each draft to the source document ID and revision. Prevent application to a different or stale document.
+- Provide Apply changes, Save as new and Discard controls. Require explicit approval before changing the original. Create a recovery revision before applying changes. Preserve attachments and metadata.
+- Make Compare available independently of the AI assistant. Plan later support for comparison of historical revisions and different documents.
+- Use existing STE guidance when the user requests it. Reuse the existing editor, renderer, proposal and revision controls. Preserve v2 access and existing data. Do not change the database engine, CI container or deployment configuration for this feature without separate approval.
+
+Acceptance:
+- [ ] Rewrite opens Compare and displays the draft in the document workspace, not the chat sidebar.
+- [ ] Both panels render Markdown and Mermaid correctly; independent source/preview controls, resizing and full-screen mode work.
+- [ ] Sync scroll works in both directions with different document lengths, inserted sections and diagrams; independent scrolling works when disabled.
+- [ ] Manual draft edits, repeated AI instructions, view changes and interrupted generation preserve the correct draft.
+- [ ] Change highlighting and partial acceptance preserve unselected content.
+- [ ] Apply, Save as new and Discard require the correct user action; stale revisions and cross-document application are blocked; recovery revision is verified.
+- [ ] Existing editor, preview, AI, STE, export and v2 workflows pass regression tests.
+- [ ] ForgeBridge CI, independent browser acceptance at root and UDA subpath, and user acceptance are recorded.
+
+Evidence: Planning entry only. No implementation, application tests, container update or deployment performed.
+
+
+### DEV-030 — Notes 3 Phase 8F: combined document and generated-file plans
 Status: ⏳ AWAITING ACCEPTANCE
 Priority: High
 Owner/Agent: ChatGPT
