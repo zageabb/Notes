@@ -137,6 +137,9 @@ try {
  const applyRewrite=page.getByRole('button',{name:'Apply to draft',exact:true});
  assert.equal(await applyRewrite.isDisabled(),true);
  await page.getByText('Verify numeric text.',{exact:true}).waitFor();
+ await comparison.getByRole('button',{name:'Changes',exact:true}).click();
+ assert.equal(await comparison.getByRole('button',{name:'Use selected changes'}).isDisabled(),true);
+ await comparison.getByRole('button',{name:'Back to comparison'}).click();
  await page.getByLabel('I reviewed the original and proposal, including technical meaning, facts and warnings.').check();
  await applyRewrite.click();
  assert.equal(await page.getByRole('textbox',{name:'Markdown source'}).inputValue(),'Synthetic rewritten body.');
@@ -388,6 +391,19 @@ try {
  await page.waitForFunction(()=>{const e=document.querySelector('[aria-label="Proposed draft preview"]');return e.scrollTop/(e.scrollHeight-e.clientHeight)>.55});
  await rightCompare.evaluate(el=>el.scrollTop=(el.scrollHeight-el.clientHeight)*.25);
  await page.waitForFunction(()=>{const e=document.querySelector('[aria-label="Original preview"]');return e.scrollTop/(e.scrollHeight-e.clientHeight)<.3});
+ // Insert a large section above a shared heading, then verify actual heading alignment.
+ await manual.getByRole('region',{name:'Proposed draft',exact:true}).getByRole('button',{name:'source',exact:true}).click();
+ const proposalSource=manual.getByRole('textbox',{name:'Proposed draft Markdown'});
+ const unchangedDraft=await proposalSource.inputValue();
+ await proposalSource.fill(unchangedDraft.replace('## Section 30','## Inserted comparison section\n\n'+('Inserted paragraph for alignment.\n\n'.repeat(40))+'## Section 30'));
+ await manual.getByRole('region',{name:'Proposed draft',exact:true}).getByRole('button',{name:'preview',exact:true}).click();
+ await rightCompare.getByRole('heading',{name:'Inserted comparison section',exact:true}).waitFor();
+ await rightCompare.locator('.diagram svg').waitFor();
+ await leftCompare.evaluate(el=>{const h=[...el.querySelectorAll('h2')].find(h=>h.textContent==='Section 30');el.scrollTop=h.getBoundingClientRect().top-el.getBoundingClientRect().top+el.scrollTop});
+ // Rendered font/diagram layout can settle by a few pixels; align within one text line.
+ await page.waitForFunction(()=>{const el=document.querySelector('[aria-label="Proposed draft preview"]');const h=[...el.querySelectorAll('h2')].find(h=>h.textContent==='Section 30');return Math.abs(h.getBoundingClientRect().top-el.getBoundingClientRect().top)<12});
+ await rightCompare.evaluate(el=>{const h=[...el.querySelectorAll('h2')].find(h=>h.textContent==='Section 50');el.scrollTop=h.getBoundingClientRect().top-el.getBoundingClientRect().top+el.scrollTop});
+ await page.waitForFunction(()=>{const el=document.querySelector('[aria-label="Original preview"]');const h=[...el.querySelectorAll('h2')].find(h=>h.textContent==='Section 50');return Math.abs(h.getBoundingClientRect().top-el.getBoundingClientRect().top)<12});
  await manual.getByRole('button',{name:'Sync scroll',exact:true}).click();
  await manual.getByRole('button',{name:'Discard comparison',exact:true}).click();
  const nav=page.getByRole('complementary',{name:'Document navigation'});
@@ -508,14 +524,14 @@ try {
  // Isolated second browser context: real save-as-new and opt-in tab reload recovery.
  const recoveryPage=await browser.newPage({viewport:{width:1440,height:900}});
  const recoveryErrors=[];recoveryPage.on('pageerror',e=>recoveryErrors.push(e.message));
- const sourceNote=await (await recoveryPage.request.post(origin+'/api/notes',{data:{title:'Recovery source',content:'# Original recovery text',notebook_id:inbox.id,tags:['recovery fixture']}})).json();
+ const sourceNote=await (await recoveryPage.request.post(origin+'/api/notes',{data:{title:'Recovery source',content:'# Original recovery text\n\nKeep unchanged.\n\nOriginal ending.',notebook_id:inbox.id,tags:['recovery fixture']}})).json();
  await recoveryPage.goto(origin+'/v3');
  await recoveryPage.getByRole('button',{name:/^Inbox/}).click();
  await recoveryPage.getByRole('button',{name:'Recovery source',exact:true}).click();
  await recoveryPage.getByRole('button',{name:'compare',exact:true}).click();
  const recoveryComparison=recoveryPage.getByRole('region',{name:'Document comparison'});
  await recoveryComparison.getByRole('region',{name:'Proposed draft',exact:true}).getByRole('button',{name:'source',exact:true}).click();
- await recoveryComparison.getByRole('textbox',{name:'Proposed draft Markdown'}).fill('# Recovered proposed text');
+ await recoveryComparison.getByRole('textbox',{name:'Proposed draft Markdown'}).fill('# Recovered proposed text\n\nKeep unchanged.\n\nProposed ending.');
  const checkpoint=()=>recoveryPage.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith('notes-v3-comparison:')).map(k=>sessionStorage.getItem(k)));
  assert.deepEqual(await checkpoint(),[]);
  await recoveryComparison.getByLabel(/Keep a recovery copy/).check();
@@ -524,7 +540,15 @@ try {
  await recoveryPage.reload();
  await recoveryComparison.waitFor();
  await recoveryComparison.getByRole('region',{name:'Proposed draft',exact:true}).getByRole('button',{name:'source',exact:true}).click();
- assert.equal(await recoveryComparison.getByRole('textbox',{name:'Proposed draft Markdown'}).inputValue(),'# Recovered proposed text');
+ assert.equal(await recoveryComparison.getByRole('textbox',{name:'Proposed draft Markdown'}).inputValue(),'# Recovered proposed text\n\nKeep unchanged.\n\nProposed ending.');
+ // Review two distinct hunks, reject only the second and keep the original ending.
+ await recoveryComparison.getByRole('button',{name:'Changes',exact:true}).click();
+ const changes=recoveryComparison.getByRole('region',{name:'Comparison changes'});
+ await changes.getByLabel('Keep change 2', {exact:true}).uncheck();
+ assert.equal(await recoveryComparison.getByRole('button',{name:'Save as new',exact:true}).isDisabled(),true);
+ await changes.getByRole('button',{name:'Use selected changes'}).click();
+ assert.equal(await recoveryComparison.getByRole('textbox',{name:'Proposed draft Markdown'}).inputValue(),'# Recovered proposed text\n\nKeep unchanged.\n\nOriginal ending.');
+ assert.deepEqual(await (await recoveryPage.request.get(origin+'/api/notes/'+sourceNote.id)).json(),sourceNote);
  // The new document is a distinct record, and the original remains exactly the same.
  recoveryPage.once('dialog',dialog=>dialog.accept('Recovery copy'));
  await recoveryComparison.getByRole('button',{name:'Save as new',exact:true}).click();
@@ -534,8 +558,8 @@ try {
  const copyResults=await (await recoveryPage.request.get(origin+'/api/search?q=Recovery%20copy')).json();
  const copied=copyResults.find(n=>n.title==='Recovery copy');assert.ok(copied&&copied.id!==sourceNote.id);
  const copyNote=await (await recoveryPage.request.get(origin+'/api/notes/'+copied.id)).json();
- assert.equal(copyNote.content,'# Recovered proposed text');assert.deepEqual(copyNote.tags,sourceNote.tags);
+ assert.equal(copyNote.content,'# Recovered proposed text\n\nKeep unchanged.\n\nOriginal ending.');assert.deepEqual(copyNote.tags,sourceNote.tags);
  assert.deepEqual(recoveryErrors,[]);
  await recoveryPage.close();
- console.log('PASS browser comparison reload recovery, save as new, generated file review/download and mocked approval/undo/cleanup; Python Script Studio, atomic AI operation plan, STE vocabulary and writing-rule review, approved rewrite proposal, dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
+ console.log('PASS browser comparison change selection and heading alignment, reload recovery, save as new, generated file review/download and mocked approval/undo/cleanup; Python Script Studio, atomic AI operation plan, STE vocabulary and writing-rule review, approved rewrite proposal, dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
 } finally {await browser.close()}
