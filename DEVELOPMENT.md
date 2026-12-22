@@ -694,13 +694,30 @@ Priority: High
 Owner/Agent: ChatGPT
 Branch: notes-v3-phase8d-generated-files
 Depends on: DEV-026 merged.
-Integration status: local API and simulated isolated runner tests and browser workflow passed. ForgeBridge and real runtime/deployment acceptance pending.
+Integration status: local API and simulated isolated runner tests and browser workflow passed. ForgeBridge passed and PR #33 merged; real runtime/deployment acceptance pending.
 
 Implementation: isolated SDK attach(note_id, filename, text_or_bytes). Host validates selected document, exact allowed fields, safe ASCII name, extension, strict base64, UTF-8 text, count, size and SHA-256. File-only plan, four files maximum, 128 KiB/file and 256 KiB total. Binary files are opaque downloads; no host parser. Pending bytes are held in the existing immutable plan, not uploaded. Browser shows destination/name/size/hash, text and exact download. Separate digest approval rechecks snapshots, writes new exclusive private files, syncs bytes and directory, commits attachment records and audit receipt together. Existing files are not overwritten. Preparation failure rolls back and removes new files where possible; uncertain commit retains files, retry verifies exact bytes and returns previous receipt if committed. A crash may leave a private unreferenced file. Manual recovery via existing v2 attachment removal, not automatic undo. No new database tables, dependencies, configuration, container changes or multiuser activation. No combined document/file mutations; create a document first. The existing isolated runner remains disabled until independent acceptance.
 
 Evidence:
 - Files: notes_app/generated_files.py, isolated_payload.py, isolated_runner.py, ai_operations.py, routes.py; frontend/src/AiOperationsDialog.tsx, style.css, frontend/tests/browser-smoke.mjs; tests/test_generated_files.py; scripts/test-isolated-runner.py; docs/generated-files.md, isolated-python.md, script-studio.md, script-library.md; README.md, TODO.md.
 - Local: 149 backend passed, 3 optional live PostgreSQL skipped; 18 new generated-file tests (strict limits, target scope, non-isolated origin rejection, exact preview, separate approval, idempotency, no overwrite, stale/discard, backup/migration, rollback, uncertain commit retry, symlink refusal and fixed bootstrap SDK fixture). 16 frontend passed, TypeScript/Vite production build, manifest and 65 assets verified. Chromium smoke passed generated file text review and byte-exact download, disabled apply before approval, simulated isolated runner and apply receipt, prior real bounded script and v2/v3 regressions. Initial browser selector ambiguity corrected and rerun. Existing Vite large-chunk and Python deprecation warnings remain.
-- [ ] ForgeBridge exact-head CI and merge.
+- [x] ForgeBridge exact-head CI passed at 23518348f6830610ee04bf1d80fd94d79094d920; PR #33 merged at 91197c5ed0c841989c9d7734cc8ed71f121c3906.
 - [ ] Independent real rootless Podman, live PostgreSQL and deployed/UDA acceptance. Host acceptance script now tests generated file bytes; no actual Podman installed in local executor.
 - [ ] Future: larger outputs, native binary validation/extraction, combined document/file operations and automatic attachment recovery.
+
+### DEV-028 — Notes 3 Phase 8E: generated attachment undo and recovery
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase8e-file-recovery
+Depends on: DEV-027 merged.
+Integration status: local API regression and simulated browser workflow passed; ForgeBridge and independent deployment acceptance pending.
+
+Implementation: explicit digest-approved undo for generated-file-only receipts, including Phase 8D receipts. Verify every scoped attachment ID, document ID, generated stored path, original name, MIME, size, private regular file identity and SHA-256 before mutation. Detach all exact attachment records and mark undo/cleanup pending together in one SQL transaction; do not alter document titles, text, locations, revisions, or other attachments. Physical removal occurs only after confirmed commit, under a new lock and after checking no attachment record references the path. Revalidate bytes/file identity, sync directory removals, persist cleanup flags. A changed file or cleanup failure remains pending for explicit retry or administrator review. No unlink during uncertain commit; repeated undo is idempotent. Receipt-specific owner-only download verifies file identity and prevents stale links from returning unrelated files if SQLite reuses an attachment ID. UI displays file-only undo, detached names, and cleanup warning with separate retry approval. No schema, dependency, container, deployment, or multiuser changes. No file restore/redo or mixed document/file plans; real isolated runtime remains disabled.
+
+Evidence:
+- Files: notes_app/generated_files.py, ai_operations.py, routes.py, acl.py; frontend/src/AiOperationsDialog.tsx, frontend/tests/browser-smoke.mjs; tests/test_generated_files.py; docs/generated-files.md, ai-document-operations.md; README.md, TODO.md.
+- Local: 158 backend passed, 3 optional live PostgreSQL skipped; 9 new test cases plus updated prior file workflow cover stale/missing/symlink and changed metadata refusal, attachment ID reuse, receipt download, preservation of later edits and attachments, partial cleanup and changed orphan refusal, failed and ambiguous commit, directory sync failure and safe retry. 16 frontend tests passed, TypeScript/Vite production build and 65 UDA assets verified. Chromium smoke passed file review/download, simulated isolated approval, explicit undo and cleanup retry, real bounded script and prior v2/v3 regressions. Existing large-bundle and deprecation warnings remain.
+- [ ] ForgeBridge exact-head CI and merge.
+- [ ] Independent real Podman, live PostgreSQL and deployed/UDA acceptance.
+- [ ] Future: larger output, combined document/file plans, file restore/redo and native binary validation/extraction.

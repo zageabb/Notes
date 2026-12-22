@@ -55,3 +55,7 @@ No CI container/dependency change. The additive plan table is supported by
 SQLite and the PostgreSQL schema initialization/offline migration; backup
 before deploying. Test with actual configured model and a recovered copy
 before independent production acceptance.
+
+## Generated file recovery (Phase 8E)
+
+A separate generated-file plan has its own [receipt-bound undo procedure](generated-files.md#undo-a-file-plan-phase-8e). It removes only the exact generated attachments and does not restore document revisions. Mixed document and file plans are not supported.

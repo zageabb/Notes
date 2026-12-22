@@ -279,3 +279,10 @@ In the isolated Python runtime, use `attach(note_id, filename, data)` to
 generate a file for an existing selected document. Review the exact file
 and explicitly approve the file-only plan. See [generated file limits and
 recovery](docs/generated-files.md). Real runner acceptance is still required.
+
+### Phase 8E: generated file recovery
+
+Open an applied file plan in Script Studio. Approve undo to remove only its
+generated attachments. Existing attachments and later document edits remain
+unchanged. A receipt download checks the original file identity and hash.
+Retry incomplete storage cleanup from the receipt. See [file recovery](docs/generated-files.md#undo-a-file-plan-phase-8e).

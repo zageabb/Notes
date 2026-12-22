@@ -139,3 +139,153 @@ def apply(plan, payload):
     # Retain the files; a retry returns the receipt or verifies/reuses the bytes.
     db.session.commit()
     return plans.summary(plan)
+
+
+def receipt_batch(results):
+    """Recognize Phase 8D receipts, including receipts made before undo existed."""
+    if not isinstance(results, list) or not 1 <= len(results) <= MAX_FILES:
+        return False
+    ids = set()
+    for r in results:
+        if not isinstance(r, dict) or r.get("action") != "attach":
+            return False
+        name, sha, size, aid, nid = (r.get(k) for k in
+            ("filename", "sha256", "size_bytes", "attachment_id", "note_id"))
+        origin = r.get("origin")
+        if (not isinstance(name, str) or not NAME.fullmatch(name) or ".." in name
+                or Path(name).suffix.lower() not in TEXT_EXT | BINARY_EXT
+                or not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha)
+                or type(size) is not int or not 1 <= size <= MAX_FILE_BYTES
+                or type(aid) is not int or not 1 <= aid <= 2**63-1 or aid in ids
+                or type(nid) is not int or not 1 <= nid <= 2**63-1
+                or not isinstance(origin, dict) or origin.get("kind") != "script"
+                or origin.get("runtime") != "notes-podman-python-1"):
+            return False
+        ids.add(aid)
+    return sum(r["size_bytes"] for r in results) <= MAX_TOTAL_BYTES
+
+
+def receipt_path(plan_id, index, receipt):
+    # Plan ID is checked by plans.lookup; never trust the attachment's path.
+    return Path(current_app.config["UPLOAD_FOLDER"]) / (
+        "script-" + plan_id + "-" + str(index) + Path(receipt["filename"]).suffix.lower())
+
+
+def read_exact(path, receipt):
+    """Read bounded bytes from a regular, private, single-link file only."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                or info.st_nlink != 1 or info.st_mode & 0o077
+                or info.st_size != receipt["size_bytes"]):
+            raise OSError("Generated file identity differs.")
+        data = stream.read(MAX_FILE_BYTES + 1)
+    if len(data) != receipt["size_bytes"] or hashlib.sha256(data).hexdigest() != receipt["sha256"]:
+        raise OSError("Generated file contents differ.")
+    return data, info
+
+
+def receipt_attachment(plan_id, index, receipt):
+    path = receipt_path(plan_id, index, receipt)
+    a = scoped_get(Attachment, receipt["attachment_id"])
+    if (not a or a.note_id != receipt["note_id"] or a.stored_name != path.name
+            or a.original_name != receipt["filename"] or a.size_bytes != receipt["size_bytes"]
+            or a.mime_type != "application/octet-stream"):
+        raise OperationError("A generated attachment is missing or has changed. No files were removed.", 409)
+    try:
+        data, _ = read_exact(path, receipt)
+    except OSError:
+        raise OperationError("A generated file is missing or has changed. No files were removed.", 409) from None
+    return a, data
+
+
+def receipt_download(plan_id, index):
+    from . import ai_operations as plans
+    plan = plans.lookup(plan_id)
+    state = plans.summary(plan)
+    results = state["result"]
+    if state["status"] != "applied" or not receipt_batch(results) or not 0 <= index < len(results):
+        raise OperationError("Generated file unavailable.", 404)
+    receipt = results[index]
+    _, data = receipt_attachment(plan_id, index, receipt)
+    return data, receipt["filename"]
+
+
+def cleanup_undone(plan_id, fallback):
+    """Run under a fresh DB lock only after logical undo is confirmed.
+
+    Never remove files during an uncertain commit. Keep pending flags until a
+    subsequent transaction confirms cleanup, so a crash permits a safe retry.
+    """
+    from . import ai_operations as plans
+    try:
+        plans.lock()
+        plan = plans.lookup(plan_id)
+        state = plans.summary(plan)
+        results = state["result"]
+        if state["status"] != "undone" or not receipt_batch(results):
+            db.session.rollback()
+            return fallback
+        for index, r in enumerate(results):
+            if not r.get("cleanup_pending"):
+                continue
+            path = receipt_path(plan_id, index, r)
+            if Attachment.query.filter_by(stored_name=path.name).first():
+                continue
+            try:
+                _, info = read_exact(path, r)
+                current = path.lstat()
+                if ((info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns) !=
+                        (current.st_dev, current.st_ino, current.st_size, current.st_mtime_ns, current.st_ctime_ns)):
+                    continue
+                path.unlink()
+            except FileNotFoundError:
+                pass
+            except OSError:
+                continue  # Leave changed/unsafe bytes for administrator review.
+            r["cleanup_pending"] = False
+        # Persist directory removals before recording successful cleanup.
+        fd = os.open(current_app.config["UPLOAD_FOLDER"], os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        # If the cleanup status commit is uncertain, an exact retry will see
+        # absent paths and clear their flags without touching any other file.
+        plan.result_json = plans.canonical(results)
+        result = plans.summary(plan)
+        db.session.commit()
+        return result
+    except Exception:
+        db.session.rollback()
+        return fallback
+
+
+def undo(plan, state):
+    """Detach only the exact files in this receipt, without changing documents."""
+    from datetime import datetime
+    from . import ai_operations as plans
+    results = state["result"]
+    if not receipt_batch(results):
+        raise OperationError("Invalid file recovery receipt.", 409)
+    if state["status"] == "undone":
+        if state.get("cleanup_pending"):
+            plan_id = plan.id
+            db.session.rollback()  # Release the current lock before cleanup.
+            return cleanup_undone(plan_id, state)
+        return state
+    # Check every attachment before making any changes.
+    attachments = [receipt_attachment(plan.id, i, r)[0] for i, r in enumerate(results)]
+    now = datetime.utcnow().isoformat()+"Z"
+    for r, attachment in zip(results, attachments):
+        db.session.delete(attachment)
+        r["undone_at"] = now
+        r["cleanup_pending"] = True
+    plan.result_json = plans.canonical(results)
+    db.session.flush()
+    fallback = plans.summary(plan)
+    plan_id = plan.id
+    # Physically remove nothing until commit returns successfully.
+    db.session.commit()
+    return cleanup_undone(plan_id, fallback)

@@ -945,6 +945,19 @@ def ai_plan_apply(plan_id):
         return jsonify(error="Plan apply could not be confirmed. Reopen the plan before retrying."),500
 
 
+@bp.get("/api/v3/ai/plans/<plan_id>/files/<int:index>")
+def ai_plan_file(plan_id,index):
+    from .generated_files import receipt_download
+    from .ai_operations import OperationError
+    try:
+        data,name=receipt_download(plan_id,index)
+        response=send_file(BytesIO(data),download_name=name,mimetype="application/octet-stream",as_attachment=True)
+        response.headers["Cache-Control"]="private, no-store"
+        return response
+    except OperationError as exc:
+        return jsonify(error=str(exc)),exc.status
+
+
 @bp.post("/api/v3/ai/plans/<plan_id>/undo")
 def ai_plan_undo(plan_id):
     from .ai_operations import undo,OperationError
@@ -957,7 +970,7 @@ def ai_plan_undo(plan_id):
         return jsonify(error=str(exc)),exc.status
     except SQLAlchemyError:
         db.session.rollback()
-        return jsonify(error="Undo could not be applied. No changes were committed."),500
+        return jsonify(error="Undo could not be confirmed. Reopen the plan before retrying."),500
 
 
 @bp.post("/api/v3/ai/plans/<plan_id>/discard")

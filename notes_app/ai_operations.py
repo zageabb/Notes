@@ -261,7 +261,11 @@ def summary(plan,include=False):
             "result":json.loads(plan.result_json)}
     if result["status"]=="applied":
         if all(r.get("undone_at") for r in result["result"]):result["status"]="undone"
-        result["can_undo"]=result["status"]=="applied" and all(r.get("after_digest") for r in result["result"])
+        from .generated_files import receipt_batch, is_file_batch
+        file_batch=receipt_batch(result["result"])
+        result["can_undo"]=result["status"]=="applied" and (file_batch or (not is_file_batch(result["result"]) and all(r.get("after_digest") for r in result["result"])))
+        if file_batch and result["status"]=="undone":
+            result["cleanup_pending"]=any(r.get("cleanup_pending") for r in result["result"])
     if include and result["status"]=="pending":
         result["plan"]=json.loads(plan.payload_json)
     return result
@@ -426,6 +430,9 @@ def undo(plan_id,data):
     if plan.digest!=data["digest"] or plan.status!="applied":
         raise OperationError("Applied plan digest required.",409)
     state=summary(plan)
+    from .generated_files import is_file_batch, undo as undo_files
+    if is_file_batch(state["result"]):
+        return undo_files(plan,state)
     if state["status"]=="undone":return state
     if not state["can_undo"]:
         raise OperationError("Use the recovery receipts to reverse this batch manually.",409)

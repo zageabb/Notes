@@ -73,8 +73,27 @@ attachment records and pending plans. Never delete an upload directory.
 Discard an unapplied plan to remove the staged bytes from its active database
 record. Database journals and backups can retain old data. Keep backups
 private. Applied files are included in normal backups and SQL migration.
-To reverse an applied file plan, use the receipt and remove only the listed
-attachments in Notes v2. Automatic batch undo is not provided in this phase.
+## Undo a file plan (Phase 8E)
+
+1. Open Review → Python Script Studio → Recent operation plans.
+2. Open the applied file plan. Review the attachment names and SHA-256 values.
+3. Select the undo approval checkbox. Select Undo approved batch.
+
+The server checks all attachment IDs, document IDs, server file names, sizes,
+and file hashes before it removes any attachment record. The same checks
+protect the receipt download link from reuse of an attachment ID. Undo
+removes only the generated attachment records in one database transaction.
+It does not change document text, location, revisions, or other attachments.
+If any generated attachment or file is missing or different, undo stops.
+This also works for Phase 8D receipts that still have their original files.
+
+After a confirmed commit, the server removes the exact private files.
+It does not remove files during an uncertain database commit. If a removal
+fails, the receipt shows that cleanup is pending. Approve Retry file cleanup
+to attempt removal again. Changed or unsafe files stay in storage for
+administrator review. A successfully undone receipt does not provide a
+download link. This is removal, not a file restore or redo operation.
+Keep a backup if you need the removed files later.
 
 Real Podman, live PostgreSQL and production acceptance are required before
 promotion. No new tables, dependencies or image changes are introduced.

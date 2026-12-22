@@ -43,7 +43,7 @@ def test_preview_approval_and_backup(tmp_path,monkeypatch):
     assert apply(c,p,headers={**HEADERS,"X-UDA-User":"other@example.invalid"}).status_code==403
     r=apply(c,p,headers=HEADERS);assert r.status_code==200,r.json
     result=r.json
-    assert not result["can_undo"] and "data_base64" not in str(result)
+    assert result["can_undo"] and "data_base64" not in str(result)
     assert apply(c,p,headers=HEADERS).json==result
     assert len(list(upload.iterdir()))==3
     assert c.get(f"/api/notes/{b['id']}",headers=HEADERS).json["attachments"]==[]
@@ -51,7 +51,6 @@ def test_preview_approval_and_backup(tmp_path,monkeypatch):
     added=result["result"][0]
     assert c.get(f"/attachments/{added['attachment_id']}",headers=HEADERS).data==b"Generated report"
     assert c.get(f"/attachments/{original['id']}",headers=HEADERS).data==b"original"
-    assert c.post(f"/api/v3/ai/plans/{p['id']}/undo",json={"digest":p["digest"],"confirm":True},headers=HEADERS).status_code==409
     with app.app_context():
         assert Attachment.query.count()==3
         row=db.session.get(Attachment,added["attachment_id"])
@@ -63,8 +62,25 @@ def test_preview_approval_and_backup(tmp_path,monkeypatch):
     from notes_app.migrate_postgres import read_snapshot
     rows, hashes=read_snapshot(tmp_path/"notes.db",upload)
     assert hashes[added["attachment_id"]]==added["sha256"]
-    assert c.delete(f"/api/attachments/{added['attachment_id']}",headers=HEADERS).status_code==200
+    assert c.get(f"/api/v3/ai/plans/{p['id']}/files/0",headers=HEADERS).data==b"Generated report"
+    assert c.get(f"/api/v3/ai/plans/{p['id']}/files/0",headers={**HEADERS,"X-UDA-User":"other@example.invalid"}).status_code==403
+    # A later edit and ordinary attachment must survive file-plan undo.
+    c.patch(f"/api/notes/{a['id']}",json={"content":"Later edit"},headers=HEADERS)
+    later=c.post(f"/api/notes/{a['id']}/attachments",data={"file":(BytesIO(b"later"),"later.txt")},headers=HEADERS).json
+    assert undo_file(c,p,headers={**HEADERS,"X-UDA-User":"other@example.invalid"}).status_code==403
+    assert undo_file(c,p,confirm=False).status_code==400
+    assert undo_file(c,p,digest="0"*64).status_code==409
+    undone=undo_file(c,p)
+    assert undone.status_code==200,undone.json
+    assert undone.json["status"]=="undone" and not undone.json["cleanup_pending"]
+    assert undo_file(c,p).json==undone.json
+    assert len(list(upload.iterdir()))==2
+    assert c.get(f"/api/notes/{a['id']}",headers=HEADERS).json["content"]=="Later edit"
     assert c.get(f"/attachments/{original['id']}",headers=HEADERS).data==b"original"
+    assert c.get(f"/attachments/{later['id']}",headers=HEADERS).data==b"later"
+    assert c.get(f"/api/v3/ai/plans/{p['id']}/files/0",headers=HEADERS).status_code==404
+    rows, hashes=read_snapshot(tmp_path/"notes.db",upload)
+    assert added["attachment_id"] not in hashes
 
 def test_stale_discard_and_pending_migration(tmp_path,monkeypatch):
     app,c=enabled(tmp_path);a=note(c,headers=HEADERS)
@@ -154,3 +170,107 @@ def test_ai_and_bounded_origins_cannot_store_file_plan():
     for origin in ({},{"kind":"script","runtime":"bounded"}):
         with pytest.raises(OperationError):
             validate_stored_operations({"snapshot":snapshot,"operations":normalized,"origin":origin})
+
+
+def undo_file(c,p,headers=HEADERS,**override):
+    return c.post(f"/api/v3/ai/plans/{p['id']}/undo",json={"digest":p["digest"],"confirm":True,**override},headers=headers)
+
+
+def applied_files(tmp_path,monkeypatch,two=False):
+    app,c=enabled(tmp_path);a=note(c,headers=HEADERS)
+    ops=[operation(a["id"])]
+    if two:ops.append(operation(a["id"],"second.txt",b"second"))
+    simulate(monkeypatch,ops)
+    p=preview(c,a["id"]).json
+    result=apply(c,p,headers=HEADERS)
+    assert result.status_code==200,result.json
+    return app,c,a,p,result.json
+
+
+@pytest.mark.parametrize("bad",["changed","missing","symlink","renamed_record"])
+def test_file_undo_checks_all_receipts_before_detaching(tmp_path,monkeypatch,bad):
+    app,c,a,p,r=applied_files(tmp_path,monkeypatch,two=True)
+    root=Path(app.config["UPLOAD_FOLDER"])
+    first=root/f"script-{p['id']}-0.txt"
+    second=root/f"script-{p['id']}-1.txt"
+    if bad=="changed":second.write_bytes(b"change")
+    elif bad=="missing":second.unlink()
+    elif bad=="symlink":
+        second.unlink();second.symlink_to(first)
+    else:
+        with app.app_context():
+            row=db.session.get(Attachment,r["result"][1]["attachment_id"])
+            row.original_name="different.txt";db.session.commit()
+    assert undo_file(c,p).status_code==409
+    assert first.read_bytes()==b"Generated report"
+    with app.app_context():assert Attachment.query.count()==2
+    assert c.get(f"/api/v3/ai/plans/{p['id']}",headers=HEADERS).json["status"]=="applied"
+
+
+def test_receipt_download_and_undo_refuse_reused_attachment_id(tmp_path,monkeypatch):
+    app,c,a,p,r=applied_files(tmp_path,monkeypatch)
+    aid=r["result"][0]["attachment_id"]
+    assert c.delete(f"/api/attachments/{aid}",headers=HEADERS).status_code==200
+    other=c.post(f"/api/notes/{a['id']}/attachments",data={"file":(BytesIO(b"unrelated"),"report.txt")},headers=HEADERS).json
+    assert other["id"]==aid  # SQLite reuses the highest deleted ID.
+    assert c.get(f"/api/v3/ai/plans/{p['id']}/files/0",headers=HEADERS).status_code==409
+    assert undo_file(c,p).status_code==409
+    assert c.get(f"/attachments/{aid}",headers=HEADERS).data==b"unrelated"
+
+
+def test_cleanup_retry_and_unchanged_original(tmp_path,monkeypatch):
+    app,c,a,p,r=applied_files(tmp_path,monkeypatch)
+    path=Path(app.config["UPLOAD_FOLDER"])/f"script-{p['id']}-0.txt"
+    unlink=Path.unlink
+    def fail(self,*args,**kwargs):
+        if self==path:raise PermissionError("synthetic cleanup failure")
+        return unlink(self,*args,**kwargs)
+    with monkeypatch.context() as patch:
+        patch.setattr(Path,"unlink",fail)
+        result=undo_file(c,p)
+    assert result.status_code==200,result.json
+    assert result.json["status"]=="undone" and result.json["cleanup_pending"]
+    assert path.exists()
+    with app.app_context():assert Attachment.query.count()==0
+    assert c.get(f"/api/v3/ai/plans/{p['id']}",headers=HEADERS).json["cleanup_pending"]
+    assert c.get(f"/api/v3/ai/plans/{p['id']}/files/0",headers=HEADERS).status_code==404
+    # Even after detachment, changed bytes must not be removed by a retry.
+    path.write_bytes(b"changed")
+    assert undo_file(c,p).json["cleanup_pending"] and path.read_bytes()==b"changed"
+    path.write_bytes(b"Generated report")
+    assert not undo_file(c,p).json["cleanup_pending"]
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("committed",[False,True])
+def test_undo_uncertain_commit_never_unlinks_before_confirmation(tmp_path,monkeypatch,committed):
+    from sqlalchemy.exc import SQLAlchemyError
+    app,c,a,p,r=applied_files(tmp_path,monkeypatch)
+    path=Path(app.config["UPLOAD_FOLDER"])/f"script-{p['id']}-0.txt"
+    real=db.session.commit
+    def fail():
+        if committed:real()
+        raise SQLAlchemyError("synthetic uncertain undo commit")
+    with monkeypatch.context() as patch:
+        patch.setattr(db.session,"commit",fail)
+        assert undo_file(c,p).status_code==500
+    assert path.read_bytes()==b"Generated report"
+    with app.app_context():assert Attachment.query.count()==(0 if committed else 1)
+    result=undo_file(c,p)
+    assert result.status_code==200,result.json
+    assert result.json["status"]=="undone" and not result.json["cleanup_pending"]
+    assert not path.exists()
+
+def test_cleanup_directory_sync_failure_is_retryable(tmp_path,monkeypatch):
+    app,c,a,p,r=applied_files(tmp_path,monkeypatch)
+    path=Path(app.config["UPLOAD_FOLDER"])/f"script-{p['id']}-0.txt"
+    with monkeypatch.context() as patch:
+        def fail(_fd):
+            raise OSError("synthetic directory sync failure")
+        patch.setattr(files.os,"fsync",fail)
+        result=undo_file(c,p)
+    assert result.status_code==200,result.json
+    assert result.json["status"]=="undone" and result.json["cleanup_pending"]
+    assert not path.exists()
+    assert c.get(f"/api/v3/ai/plans/{p['id']}",headers=HEADERS).json["cleanup_pending"]
+    assert not undo_file(c,p).json["cleanup_pending"]
