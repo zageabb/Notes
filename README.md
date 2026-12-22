@@ -311,8 +311,7 @@ review and application. AI responses are proposals, not saved changes.
 Select **Apply to draft**, then save normally to create a recovery revision
 with the original attachments and metadata intact. Discard abandons the
 comparison. Changing view in the same document retains the proposal; leaving
-the document prompts before discard. DEV-029B adds optional recovery and Save as new below. Streaming, partial
-change acceptance and heading-based alignment remain future work.
+the document prompts before discard. DEV-029B adds optional recovery and Save as new below. Selective change review, heading alignment and live rewriting are described below.
 
 
 ### Comparison recovery and Save as new (DEV-029B)
@@ -352,3 +351,21 @@ When both comparison panes show rendered Markdown, sync scroll aligns
 unique matching headings in document order, interpolating between them.
 Repeated, moved or unmatched headings are ignored; the original
 proportional behaviour remains the fallback, including in source mode.
+
+
+### Live rewrite generation (DEV-029D)
+
+Ordinary rewrites and refinements stream the proposed Markdown into Compare.
+The original remains read-only. The toolbar shows received characters (not
+an estimated percentage), and preview is available after generation. Select
+**Stop generation** to retain the received text. A failed or interrupted
+generation is marked incomplete; inspect it for missing text, then explicitly
+choose **Use partial draft** before applying it or saving as a new document.
+If no text arrives, the previous comparison is retained. An opted-in
+tab-local recovery copy preserves the incomplete marker.
+
+The configured Ollama endpoint must support streaming. The browser stops
+receiving immediately; cancellation of model work is best-effort and proxy
+buffering can delay visibility. There is no automatic retry or model change.
+Dedicated STE rewrites still complete the full review before showing a
+proposal. The original and stored notes are unchanged without approval.

@@ -168,3 +168,43 @@ def test_technical_fences_preserve_tex_and_dot_as_safe_source():
     assert 'class="language-math"' in html and source in html
     assert 'class="language-dot"' in html and 'digraph G { A -&gt; B; }' in html
     assert '<script>' not in html and '&lt;script&gt;bad()&lt;/script&gt;' in html
+
+
+def test_rewrite_stream_stale_guard_context_and_no_mutation(tmp_path, monkeypatch):
+    from notes_app import services
+    import requests
+    app=create_app({"TESTING":True,"SQLALCHEMY_DATABASE_URI":f"sqlite:///{tmp_path/'notes.db'}","UPLOAD_FOLDER":str(tmp_path/'uploads')})
+    client=app.test_client()
+    note=client.post('/api/notes',json={'title':'Fixture','content':'Original'}).json
+    calls=[]
+    monkeypatch.setattr(services,'load_ai_settings',lambda:{"ollama_url":"http://synthetic.invalid","model":"fixture","timeout_seconds":5})
+    from notes_app import routes
+    monkeypatch.setattr(routes,'load_ai_settings',services.load_ai_settings)
+    # The route captures a detached prompt before streaming, without persisting a proposal.
+    class FakeResponse:
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def raise_for_status(self): pass
+        def iter_content(self,chunk_size):
+            yield b'{"response":"New ","done":false}\n'
+            yield b'{"response":"body","done":true}\n'
+    def fake_post(url,**kwargs):
+        calls.append((url,kwargs))
+        return FakeResponse()
+    monkeypatch.setattr(requests,'post',fake_post)
+    path='/api/v3/ai/rewrite-stream'
+    data={'skill':'rewrite','note_id':note['id'],'expected_updated_at':note['updated_at'],'instruction':'Refine','draft_content':'Comparison body'}
+    assert client.post(path,json={**data,'expected_updated_at':'stale'}).status_code==409
+    assert client.post(path,json={**data,'draft_content':False}).status_code==400
+    assert client.post(path,json={**data,'skill':'ste_rewrite'}).status_code==400
+    assert not calls
+    response=client.post(path,json=data,buffered=True)
+    assert response.status_code==200
+    assert response.mimetype=='application/x-ndjson'
+    assert response.headers['Cache-Control']=='no-store'
+    events=[json.loads(line) for line in response.get_data(as_text=True).splitlines()]
+    assert [e['type'] for e in events]==['delta','delta','done']
+    assert events[-1]['value']=='New body'
+    assert calls[0][1]['json']['stream'] is True and calls[0][1]['stream'] is True
+    assert 'Original' in calls[0][1]['json']['prompt'] and 'Comparison body' in calls[0][1]['json']['prompt']
+    assert client.get('/api/notes/'+str(note['id'])).json['content']=='Original'

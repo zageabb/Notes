@@ -146,14 +146,16 @@ try {
  await page.getByRole('textbox',{name:'Markdown source'}).fill(original);
  await page.unroute('**/api/ai/skill');
  // Explicit rewrite instruction, editable proposal, refinement and view switching.
- await page.route('**/api/ai/skill',route=>{
+ await page.route('**/api/v3/ai/rewrite-stream',route=>{
    const data=route.request().postDataJSON();
    assert.equal(data.skill,'rewrite');assert.ok(data.expected_updated_at);
    if(data.draft_content!==undefined)assert.equal(data.draft_content,'Edited draft.');
-   return route.fulfill({json:{kind:'content',value:data.draft_content===undefined?'# First proposal':'# Refined proposal'}});
+   const value=data.draft_content===undefined?'# First proposal':'# Refined proposal';
+   return route.fulfill({contentType:'application/x-ndjson',body:JSON.stringify({type:'delta',value})+'\n'+JSON.stringify({type:'done',value})+'\n'});
  });
  await page.getByRole('textbox',{name:'Ask AI'}).fill('Rewrite this document for clarity.');
  await page.getByRole('button',{name:'Send',exact:true}).click();
+ await page.getByText('The proposed document is ready in Compare.').last().waitFor();
  await comparison.getByRole('region',{name:'Proposed draft',exact:true}).getByRole('button',{name:'source',exact:true}).click();
  await comparison.getByRole('textbox',{name:'Proposed draft Markdown'}).fill('Edited draft.');
  await page.getByRole('button',{name:'split',exact:true}).click();
@@ -167,12 +169,36 @@ try {
  await comparison.getByRole('button',{name:'Sync scroll',exact:true}).click();
  await page.getByRole('textbox',{name:'Ask AI'}).fill('Make the draft shorter.');
  await page.getByRole('button',{name:'Refine comparison',exact:true}).click();
- await page.getByText('The proposed document is ready in Compare.').last().waitFor();
+ await page.waitForFunction(()=>document.querySelector('[aria-label="Proposed draft Markdown"]')?.value==='# Refined proposal'&&!document.querySelector('[aria-label="Proposed draft Markdown"]')?.readOnly);
  await comparison.getByRole('textbox',{name:'Proposed draft Markdown'}).waitFor();
  await page.waitForFunction(()=>document.querySelector('[aria-label="Proposed draft Markdown"]')?.value==='# Refined proposal');
  await comparison.getByRole('button',{name:'Discard comparison',exact:true}).click();
  assert.equal(await page.getByRole('textbox',{name:'Markdown source'}).inputValue(),original);
- await page.unroute('**/api/ai/skill');
+ await page.unroute('**/api/v3/ai/rewrite-stream');
+
+ // Synthetic open stream: stop after visible text without approving or changing the original.
+ await page.evaluate(()=>{
+   const previousFetch=window.fetch;
+   window.fetch=(input,init)=>{
+     if(!String(input).endsWith('/api/v3/ai/rewrite-stream'))return previousFetch(input,init);
+     window.fetch=previousFetch;
+     return Promise.resolve(new Response(new ReadableStream({
+       start(controller){controller.enqueue(new TextEncoder().encode(JSON.stringify({type:'delta',value:'Partial text only'})+'\n'))}
+     }),{headers:{'Content-Type':'application/x-ndjson'}}));
+   };
+ });
+ await page.getByRole('textbox',{name:'Ask AI'}).fill('Rewrite again.');
+ await page.getByRole('button',{name:'Send',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('[aria-label="Proposed draft Markdown"]')?.value==='Partial text only');
+ assert.equal(await comparison.getByRole('button',{name:'Apply to draft'}).isDisabled(),true);
+ await comparison.getByRole('button',{name:'Stop generation'}).click();
+ await comparison.getByRole('button',{name:'Use partial draft'}).waitFor();
+ assert.equal(await comparison.getByRole('button',{name:'Apply to draft'}).isDisabled(),true);
+ assert.equal(await comparison.getByRole('button',{name:'Save as new'}).isDisabled(),true);
+ await comparison.getByRole('region',{name:'Proposed draft',exact:true}).getByRole('button',{name:'source',exact:true}).click();
+ assert.equal(await comparison.getByRole('textbox',{name:'Proposed draft Markdown'}).inputValue(),'Partial text only');
+ await comparison.getByRole('button',{name:'Discard comparison'}).click();
+ assert.equal(await page.getByRole('textbox',{name:'Markdown source'}).inputValue(),original);
  // Exercise real plan creation and atomic approval against the isolated fixture database.
  await page.getByRole('button',{name:'AI document operations',exact:true}).click();
  const operations=page.getByRole('dialog',{name:'AI document operations'});

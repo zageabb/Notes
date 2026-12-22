@@ -2,6 +2,7 @@ import React, {useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {api, draftFor,proposalMatches,sameDraft,comparisonCheckpoint,restoreComparison,url,clamp,normaliseLayout,defaultLayout,groupedNotes,syncedScroll,fetchNavigation,validateMarkdownSelection,sectionPath,sectionOptions,sectionChildren,type Section,type Destination,type MoveTarget,type MarkdownImportResult,type LayoutPreferences,type NavigationNote,type Note,type Summary,type Notebook,type Draft,type Proposal,type SteProfile,type SteComparison} from './workspace';
 import './style.css';
+import {streamRewrite} from './rewriteStream';
 import {compareMarkdown,selectedMarkdown,headingAnchors,alignedScroll} from './comparison';
 import {TableEditor} from './TableEditor';
 import {BlockEditor} from './BlockEditor';
@@ -237,19 +238,20 @@ function ChangeReview({before,after,readOnly,onUse,onClose}:{before:string;after
     </article>)}</div>
   </section>
 }
-function Comparison({proposal,onEdit,onApply,onCopy,onDiscard,canApply,canCopy,canEdit,busy,sync,onSync,split,onSplit,stacked,recovery,recoveryAvailable,onRecovery}:{proposal:Proposal;onEdit:(value:string)=>void;onApply:()=>void;onCopy:()=>void;onDiscard:()=>void;canApply:boolean;canCopy:boolean;canEdit:boolean;busy:boolean;sync:boolean;onSync:()=>void;split:number;onSplit:(n:number)=>void;stacked:boolean;recovery:boolean;recoveryAvailable:boolean;onRecovery:(enabled:boolean)=>void}){
+function Comparison({proposal,onEdit,onApply,onCopy,onDiscard,canApply,canCopy,canEdit,busy,sync,onSync,split,onSplit,stacked,recovery,recoveryAvailable,onRecovery,streaming,onStop,onAcceptPartial}:{proposal:Proposal;onEdit:(value:string)=>void;onApply:()=>void;onCopy:()=>void;onDiscard:()=>void;canApply:boolean;canCopy:boolean;canEdit:boolean;busy:boolean;sync:boolean;onSync:()=>void;split:number;onSplit:(n:number)=>void;stacked:boolean;recovery:boolean;recoveryAvailable:boolean;onRecovery:(enabled:boolean)=>void;streaming:boolean;onStop:()=>void;onAcceptPartial:()=>void}){
   const [originalMode,setOriginalMode]=useState<'source'|'preview'>('preview'),[draftMode,setDraftMode]=useState<'source'|'preview'>('preview'),[full,setFull]=useState(false),[showChanges,setShowChanges]=useState(false);
   const first=useRef<HTMLElement|null>(null),second=useRef<HTMLElement|null>(null),grid=useRef<HTMLDivElement>(null);
   const ignore=useRef<{el:HTMLElement;top:number}|null>(null),[size,setSize]=useState(600);
   useEffect(()=>{const el=grid.current;if(!el)return;const measure=()=>setSize(stacked?el.clientHeight:el.clientWidth);measure();const observer=new ResizeObserver(measure);observer.observe(el);return()=>observer.disconnect()},[stacked,full,showChanges]);
-  useEffect(()=>{ignore.current=null},[sync,originalMode,draftMode]);
+  useEffect(()=>{ignore.current=null},[sync,originalMode,draftMode,streaming]);
+  useEffect(()=>{if(streaming)setShowChanges(false)},[streaming]);
   useEffect(()=>{if(!full)return;const listener=(e:KeyboardEvent)=>{if(e.key==='Escape')setFull(false)};window.addEventListener('keydown',listener);return()=>window.removeEventListener('keydown',listener)},[full]);
   function scroll(source:HTMLElement,target:HTMLElement|null){
     if(!sync||!target)return;
     if(ignore.current?.el===source&&Math.abs(ignore.current.top-source.scrollTop)<2){ignore.current=null;return}
     ignore.current=null;
     let top=syncedScroll(source.scrollTop,source.scrollHeight-source.clientHeight,target.scrollHeight-target.clientHeight);
-    if(originalMode==='preview'&&draftMode==='preview'&&first.current&&second.current){
+    if(!streaming&&originalMode==='preview'&&draftMode==='preview'&&first.current&&second.current){
       const left=first.current,right=second.current,leftRange=left.scrollHeight-left.clientHeight,rightRange=right.scrollHeight-right.clientHeight;
       const headings=(el:HTMLElement)=>{const origin=el.getBoundingClientRect().top;return Array.from(el.querySelectorAll<HTMLElement>('.rendered h1,.rendered h2,.rendered h3,.rendered h4,.rendered h5,.rendered h6')).slice(0,201).map(h=>({text:h.textContent??'',offset:h.getBoundingClientRect().top-origin+el.scrollTop}))};
       const anchors=headingAnchors(headings(left),headings(right),leftRange,rightRange);
@@ -258,13 +260,13 @@ function Comparison({proposal,onEdit,onApply,onCopy,onDiscard,canApply,canCopy,c
     if(Math.abs(top-target.scrollTop)>1){ignore.current={el:target,top};target.scrollTop=top}
   }
   function pane(original:boolean){
-    const mode=original?originalMode:draftMode,setMode=original?setOriginalMode:setDraftMode;
+    const mode=original?originalMode:streaming?'source':draftMode,setMode=original?setOriginalMode:setDraftMode;
     const ref=original?first:second,label=original?'Original':'Proposed draft',content=original?proposal.base.content:String(proposal.value);
     const onScroll=(e:React.UIEvent<HTMLElement>)=>scroll(e.currentTarget,original?second.current:first.current);
-    return <section className="compare-pane" aria-label={label}><div className="compare-head"><strong>{label}</strong><div className="mode" aria-label={label+' display'}>{(['source','preview'] as const).map(m=><button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{m}</button>)}</div></div>
+    return <section className="compare-pane" aria-label={label}><div className="compare-head"><strong>{label}</strong><div className="mode" aria-label={label+' display'}>{(['source','preview'] as const).map(m=><button key={m} aria-pressed={mode===m} disabled={!original&&streaming} onClick={()=>setMode(m)}>{m}</button>)}</div></div>
     {mode==='source'?<textarea ref={e=>{ref.current=e}} aria-label={label+' Markdown'} className="source" value={content} readOnly={original||busy||!canEdit||!!proposal.steComparison} onChange={e=>onEdit(e.target.value)} onScroll={onScroll} spellCheck={false}/>:<section ref={e=>{ref.current=e}} aria-label={label+' preview'} className="preview" tabIndex={0} onScroll={onScroll}><Preview content={content}/></section>}</section>
   }
-  return <section className={'comparison-workspace'+(full?' compare-full':'')} aria-label="Document comparison"><div className="compare-toolbar"><button aria-pressed={sync} onClick={onSync}>Sync scroll</button><button aria-pressed={showChanges} onClick={()=>setShowChanges(x=>!x)}>Changes</button><button aria-pressed={full} onClick={()=>setFull(f=>!f)}>{full?'Exit full screen':'Full screen'}</button><span role="status">{busy?'Working…':proposal.steComparison?'STE proposal — review evidence before applying':'Changes remain in the proposal until approved.'}</span><div className="actions"><button className="primary" disabled={!canApply||busy||showChanges} onClick={onApply}>Apply to draft</button><button disabled={!canCopy||busy||showChanges} onClick={onCopy}>Save as new</button><button disabled={busy} onClick={onDiscard}>Discard comparison</button></div></div><label className="compare-recovery"><input type="checkbox" checked={recovery} disabled={!recoveryAvailable||busy} onChange={e=>onRecovery(e.target.checked)}/>Keep a recovery copy in this browser tab for up to 24 hours (not for shared devices).</label>{showChanges?<ChangeReview before={proposal.base.content} after={String(proposal.value)} readOnly={!canEdit||busy||!!proposal.steComparison} onUse={value=>{onEdit(value);setShowChanges(false)}} onClose={()=>setShowChanges(false)}/>:<div ref={grid} className="editor-grid split compare-grid" style={{'--split-first':split+'fr','--split-second':(100-split)+'fr'} as React.CSSProperties}>{pane(true)}<ResizeGrip label="Resize comparison panels" value={split} min={20} max={80} step={5} scale={100/Math.max(size-8,1)} orientation={stacked?'horizontal':'vertical'} change={onSplit}/>{pane(false)}</div>}</section>
+  return <section className={'comparison-workspace'+(full?' compare-full':'')} aria-label="Document comparison"><div className="compare-toolbar"><button aria-pressed={sync} onClick={onSync}>Sync scroll</button><button aria-pressed={showChanges&&!streaming} disabled={streaming} onClick={()=>setShowChanges(x=>!x)}>Changes</button><button aria-pressed={full} onClick={()=>setFull(f=>!f)}>{full?'Exit full screen':'Full screen'}</button><span role="status">{streaming?'Generating… '+String(proposal.value).length.toLocaleString()+' characters received':busy?'Working…':proposal.incomplete?'Incomplete AI draft — review before accepting':proposal.steComparison?'STE proposal — review evidence before applying':'Changes remain in the proposal until approved.'}</span><div className="actions">{streaming&&<button onClick={onStop}>Stop generation</button>}{proposal.incomplete&&!streaming&&<button disabled={busy} onClick={onAcceptPartial}>Use partial draft</button>}<button className="primary" disabled={!canApply||busy||showChanges} onClick={onApply}>Apply to draft</button><button disabled={!canCopy||busy||showChanges} onClick={onCopy}>Save as new</button><button disabled={busy} onClick={onDiscard}>Discard comparison</button></div></div><label className="compare-recovery"><input type="checkbox" checked={recovery} disabled={!recoveryAvailable||busy} onChange={e=>onRecovery(e.target.checked)}/>Keep a recovery copy in this browser tab for up to 24 hours (not for shared devices).</label>{showChanges&&!streaming?<ChangeReview before={proposal.base.content} after={String(proposal.value)} readOnly={!canEdit||busy||!!proposal.steComparison} onUse={value=>{onEdit(value);setShowChanges(false)}} onClose={()=>setShowChanges(false)}/>:<div ref={grid} className="editor-grid split compare-grid" style={{'--split-first':split+'fr','--split-second':(100-split)+'fr'} as React.CSSProperties}>{pane(true)}<ResizeGrip label="Resize comparison panels" value={split} min={20} max={80} step={5} scale={100/Math.max(size-8,1)} orientation={stacked?'horizontal':'vertical'} change={onSplit}/>{pane(false)}</div>}</section>
 }
 function Workspace(){
   const [notes,setNotes]=useState<Summary[]>([]),[notebooks,setNotebooks]=useState<Notebook[]>([]),[note,setNote]=useState<Note|null>(null);
@@ -303,6 +305,8 @@ function Workspace(){
   const recoveryChecked=useRef(false);
   const [blockEdit,setBlockEdit]=useState<{noteId:number;source:string;start:number;end:number;kind:BlockKind}|null>(null);
   const editor=useRef<HTMLTextAreaElement>(null), loadSequence=useRef(0),skillSequence=useRef(0);
+  const streamController=useRef<AbortController|null>(null),[streaming,setStreaming]=useState(false);
+  useEffect(()=>()=>{streamController.current?.abort()},[]);
   const dirty=!!note&&!sameDraft(draft,draftFor(note));
   const editable=!!note&&!note.deleted&&!busy&&mode!=='compare';
   const checkpoint=note&&proposal&&identity?comparisonCheckpoint(proposal,note,draft,identity,Date.now()):null;
@@ -311,7 +315,7 @@ function Workspace(){
   function changeRecovery(enabled:boolean){if(!enabled){clearCheckpoint();return}if(!recoveryAvailable)return;setRecovery(true);setStatus('Tab-local recovery enabled; document text remains in this browser tab.')}
   useEffect(()=>{api<{mode:string;principal:string|null}>('api/v3/identity').then(i=>{if(i.mode==='legacy'||(i.mode==='uda-owner'&&typeof i.principal==='string'&&i.principal))setIdentity(JSON.stringify([i.mode,i.principal]))}).catch(()=>{/* Recovery unavailable without identity */})},[]);
   useEffect(()=>{if(!note||!identity||recoveryChecked.current)return;recoveryChecked.current=true;try{const raw=sessionStorage.getItem(recoveryKey);if(!raw)return;const restored=restoreComparison(raw,note,identity,Date.now());if(!restored){clearCheckpoint();setStatus('Expired or stale comparison recovery copy removed.');return}setProposal(restored);setRecovery(true);setMode('compare');setStatus('Recovered comparison draft. Review before applying.')}catch{setStatus('Comparison recovery storage is unavailable.')}},[note,identity]);
-  useEffect(()=>{if(!recovery||!recoveryChecked.current||!proposal)return;if(!recoveryAvailable){clearCheckpoint();return}try{if(checkpoint)sessionStorage.setItem(recoveryKey,JSON.stringify(checkpoint));else sessionStorage.removeItem(recoveryKey)}catch{clearCheckpoint();setStatus('Could not keep a recovery copy; keep this tab open.')}},[recovery,proposal,note,identity,draft]);
+  useEffect(()=>{if(!recovery||!recoveryChecked.current||!proposal)return;if(!recoveryAvailable){clearCheckpoint();return}try{if(checkpoint)sessionStorage.setItem(recoveryKey,JSON.stringify(checkpoint));else if(!streaming)sessionStorage.removeItem(recoveryKey)}catch{clearCheckpoint();setStatus('Could not keep a recovery copy; keep this tab open.')}},[recovery,proposal,note,identity,draft,streaming]);
   const update=(patch:Partial<Draft>)=>setDraft(d=>({...d,...patch}));
   function error(e:unknown){setStatus(e instanceof Error?e.message:String(e));}
   const refresh=()=>setListRevision(n=>n+1);
@@ -359,7 +363,7 @@ function Workspace(){
   useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light'},[dark]);
   useEffect(()=>{const guard=(e:BeforeUnloadEvent)=>{if(dirty||proposal&&!recovery){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard)},[dirty,proposal,recovery]);
   const allowLeave=()=>{if(aiBusy)return false;if(!dirty&&!proposal)return true;if(!window.confirm('Discard unsaved changes and any comparison proposal for this document?'))return false;clearCheckpoint();return true};
-  function populate(n:Note,reveal=true){if(recoveryChecked.current)clearCheckpoint();skillSequence.current++;setNote(n);setDraft(draftFor(n));setProposal(null);setForceRevision(false);setStatus('Opened '+n.title);setFolder(n.notebook_id);setSelectedSection(n.section_id??null);setLayout(l=>({...l,mode:l.mode==='compare'?'split':l.mode,lastNote:n.id,expandedSections:reveal?[...new Set([...l.expandedSections,...sectionPath(sections,n.section_id).map(p=>p.id)])]:l.expandedSections,expanded:reveal&&n.notebook_id!==null?[...new Set([...l.expanded,n.notebook_id])]:l.expanded}));if(reveal&&n.notebook_id===null)setUnassignedOpen(true)}
+  function populate(n:Note,reveal=true){if(recoveryChecked.current)clearCheckpoint();skillSequence.current++;if(streamController.current){streamController.current.abort();streamController.current=null;setStreaming(false);setAiBusy(false)}setNote(n);setDraft(draftFor(n));setProposal(null);setForceRevision(false);setStatus('Opened '+n.title);setFolder(n.notebook_id);setSelectedSection(n.section_id??null);setLayout(l=>({...l,mode:l.mode==='compare'?'split':l.mode,lastNote:n.id,expandedSections:reveal?[...new Set([...l.expandedSections,...sectionPath(sections,n.section_id).map(p=>p.id)])]:l.expandedSections,expanded:reveal&&n.notebook_id!==null?[...new Set([...l.expanded,n.notebook_id])]:l.expanded}));if(reveal&&n.notebook_id===null)setUnassignedOpen(true)}
   useEffect(()=>{
     const id=layout.lastNote;
     if(id===null)return;
@@ -403,12 +407,38 @@ function Workspace(){
     const sequence=++skillSequence.current;setAiBusy(true);setSteReviewed(false);
     if(compare){setMode('compare');setProposal(previous??{noteId,baseVersion,base,kind:'content',value:base.content});if(mobile)setMobilePanel(null)}
 
-    try{const result=await api<{kind:string;value:string|string[];references?:KnowledgeRef[];dictionary_references?:DictionaryRef[];ste_evidence?:SteReceipt|null;ste_comparison?:SteComparison}>('api/ai/skill',{method:'POST',body:JSON.stringify({note_id:noteId,skill:id,instruction,...(id==='rewrite'?{expected_updated_at:baseVersion,...(refined!==undefined?{draft_content:refined}:{})}:{}),include_knowledge:includeKnowledge,include_dictionary:scope!=='knowledge'&&includeDictionary,include_ste:scope==='current'&&includeSte,...(steMode?{ste_mode:steMode,ste_confirm:true,expected_updated_at:baseVersion}:{})})});
+    const payload={note_id:noteId,skill:id,instruction,...(id==='rewrite'?{expected_updated_at:baseVersion,...(refined!==undefined?{draft_content:refined}:{})}:{}),include_knowledge:includeKnowledge,include_dictionary:scope!=='knowledge'&&includeDictionary,include_ste:scope==='current'&&includeSte,...(steMode?{ste_mode:steMode,ste_confirm:true,expected_updated_at:baseVersion}:{})};
+    if(id==='rewrite'){
+      const controller=new AbortController();streamController.current=controller;setStreaming(true);
+      let partial='';
+      const makeProposal=(value:string,incomplete:boolean):Proposal=>({noteId,baseVersion,base,kind:'content',value,...(incomplete?{incomplete:true}:{})});
+      setProposal(makeProposal('',true));
+      try{
+        const result=await streamRewrite(payload,value=>{
+          if(sequence!==skillSequence.current||controller.signal.aborted)return;
+          partial=value;setProposal(makeProposal(value,true));
+        },controller.signal);
+        if(sequence!==skillSequence.current||controller.signal.aborted)throw new Error('Generation stopped.');
+        setProposal(makeProposal(result.value,false));setChat(c=>[...c,{role:'Assistant',text:'The proposed document is ready in Compare.'}]);
+        const references=result.references as KnowledgeRef[]|undefined,dictionary_references=result.dictionary_references as DictionaryRef[]|undefined,ste_evidence=result.ste_evidence as SteReceipt|null|undefined;
+        if(references?.length||dictionary_references?.length||ste_evidence)setChat(c=>[...c,{role:'Reference material for proposal',text:'Review the proposed change before applying.',references,dictionary_references,ste_evidence}]);
+      }catch(e){
+        if(sequence===skillSequence.current){
+          setProposal(partial.trim()?makeProposal(partial,true):previous);
+          setStatus((controller.signal.aborted?'Generation stopped.':'Generation failed.')+(partial.trim()?' Partial draft retained for review.':' No text received; previous proposal retained.'));
+        }
+      }finally{
+        if(sequence===skillSequence.current){streamController.current=null;setStreaming(false);setAiBusy(false)}
+      }
+      return;
+    }
+    try{const result=await api<{kind:string;value:string|string[];references?:KnowledgeRef[];dictionary_references?:DictionaryRef[];ste_evidence?:SteReceipt|null;ste_comparison?:SteComparison}>('api/ai/skill',{method:'POST',body:JSON.stringify(payload)});
       if(sequence!==skillSequence.current)return;
       if(result.kind==='answer')setChat(c=>[...c,{role:'Assistant',text:String(result.value),references:result.references,dictionary_references:result.dictionary_references,ste_evidence:result.ste_evidence}]);else {setProposal({noteId,baseVersion,base,kind:result.kind,value:result.value,steComparison:result.ste_comparison});if(result.kind==='content'){setMode('compare');setChat(c=>[...c,{role:'Assistant',text:'The proposed document is ready in Compare.'}])}if(result.references?.length||result.dictionary_references?.length||result.ste_evidence)setChat(c=>[...c,{role:'Reference material for proposal',text:'Review the proposed change before applying.',references:result.references,dictionary_references:result.dictionary_references,ste_evidence:result.ste_evidence}])}
     }catch(e){error(e);if(compare&&sequence===skillSequence.current)setProposal(previous)}finally{setAiBusy(false)}
   }
   function apply(){if(aiBusy||busy||!note||!proposal||!proposalMatches(proposal,note,draft)){setStatus('Proposal is stale or is for another document. Run the skill again.');return}
+    if(proposal.incomplete){setStatus('Review and accept the incomplete draft first.');return}
     if(proposal.steComparison&&!steReviewed){setStatus('Review the original and proposed STE text first.');return}
     if(proposal.kind==='content'&&typeof proposal.value==='string')update({content:proposal.value});
     else if(proposal.kind==='title'&&typeof proposal.value==='string')update({title:proposal.value});
@@ -417,7 +447,7 @@ function Workspace(){
     setForceRevision(true);setProposal(null);if(mode==='compare')setMode('split');setStatus('Proposal applied to draft. Save to commit the revision.');
   }
   async function saveComparisonCopy(){
-    if(!note||note.deleted||!proposal||busy||aiBusy||proposal.kind!=='content'||typeof proposal.value!=='string'||!proposalMatches(proposal,note,draft)||proposal.steComparison&&!steReviewed)return;
+    if(!note||note.deleted||!proposal||busy||aiBusy||proposal.kind!=='content'||typeof proposal.value!=='string'||!proposalMatches(proposal,note,draft)||proposal.incomplete||proposal.steComparison&&!steReviewed)return;
     const title=window.prompt('Name the new document. The original stays unchanged. Attachments are not copied; existing attachment links refer to the original document.',(note.title+' — revised').slice(0,200));
     if(!title?.trim()||title.trim().length>200)return;
     setBusy(true);
@@ -505,7 +535,7 @@ function Workspace(){
     </aside>{!mobile&&<ResizeGrip label="Resize navigation" value={layout.navigationWidth} min={160} max={460} change={n=>patchLayout({navigationWidth:n})}/>}</>}
     <main className="document">
       {note?<><div className="document-header"><span>{[notebooks.find(n=>n.id===draft.notebook_id)?.name||'Inbox',...sectionPath(sections,draft.section_id).map(s=>s.name),note.title].join(' / ')}</span><span>{note.deleted?'In Trash':dirty?'Unsaved changes':'Saved'}</span></div><input className="title" aria-label="Document title" value={draft.title} disabled={!editable} onChange={e=>update({title:e.target.value})}/><div className="metadata"><label>Notebook <select value={draft.notebook_id??''} disabled={!editable} onChange={e=>update({notebook_id:Number(e.target.value),section_id:null})}>{draft.notebook_id===null&&<option value="" disabled>Unassigned</option>}{notebooks.map(n=><option key={n.id} value={n.id}>{n.name}</option>)}</select></label><label>Section <select aria-label="Document section" value={draft.section_id??''} disabled={!editable} onChange={e=>update({section_id:e.target.value?Number(e.target.value):null})}><option value="">Notebook root</option>{sectionOptions(sections,draft.notebook_id).map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label><label>Tags <input value={draft.tags} disabled={!editable} onChange={e=>update({tags:e.target.value})} placeholder="Comma-separated"/></label></div>
-      {mode==='compare'?proposal?.kind==='content'?<Comparison proposal={proposal} onEdit={value=>{if(!aiBusy&&proposalMatches(proposal,note,draft)&&!proposal.steComparison)setProposal(p=>p&&({...p,value}))}} onApply={apply} onDiscard={()=>{clearCheckpoint();setProposal(null);setMode('split')}} onCopy={()=>void saveComparisonCopy()} canCopy={proposalMatches(proposal,note,draft)&&!busy&&!note.deleted&&(!proposal.steComparison||steReviewed)&&typeof proposal.value==='string'&&proposal.value.length<=200000} canEdit={proposalMatches(proposal,note,draft)&&!busy&&!note.deleted} recovery={recovery} recoveryAvailable={recoveryAvailable} onRecovery={changeRecovery} canApply={proposalMatches(proposal,note,draft)&&!busy&&!note.deleted&&(!proposal.steComparison||steReviewed)&&proposal.value!==proposal.base.content} busy={aiBusy||busy} sync={layout.sync} onSync={()=>patchLayout({sync:!layout.sync})} split={layout.split} onSplit={n=>patchLayout({split:n})} stacked={stacked}/>:<p>No comparison proposal. Select another view or run a rewrite.</p>:<div className={'editor-grid '+mode} ref={editorGrid}>{mode!=='preview'&&<textarea ref={editor} onScroll={e=>syncFrom(e.currentTarget)} aria-label="Markdown source" className="source" disabled={!editable} value={draft.content} onChange={e=>update({content:e.target.value})} spellCheck={false}/>}
+      {mode==='compare'?proposal?.kind==='content'?<Comparison proposal={proposal} onEdit={value=>{if(!aiBusy&&proposalMatches(proposal,note,draft)&&!proposal.steComparison)setProposal(p=>p&&({...p,value}))}} onApply={apply} onDiscard={()=>{clearCheckpoint();setProposal(null);setMode('split')}} onCopy={()=>void saveComparisonCopy()} streaming={streaming} onStop={()=>streamController.current?.abort()} onAcceptPartial={()=>{if(!aiBusy&&proposal.incomplete&&window.confirm("This generation did not complete. Review the entire draft for missing content before using it. Accept the partial draft for further editing?"))setProposal(p=>p&&({...p,incomplete:false}))}} canCopy={!proposal.incomplete&&proposalMatches(proposal,note,draft)&&!busy&&!note.deleted&&(!proposal.steComparison||steReviewed)&&typeof proposal.value==='string'&&proposal.value.length<=200000} canEdit={proposalMatches(proposal,note,draft)&&!busy&&!note.deleted} recovery={recovery} recoveryAvailable={recoveryAvailable} onRecovery={changeRecovery} canApply={!proposal.incomplete&&proposalMatches(proposal,note,draft)&&!busy&&!note.deleted&&(!proposal.steComparison||steReviewed)&&proposal.value!==proposal.base.content} busy={aiBusy||busy} sync={layout.sync} onSync={()=>patchLayout({sync:!layout.sync})} split={layout.split} onSplit={n=>patchLayout({split:n})} stacked={stacked}/>:<p>No comparison proposal. Select another view or run a rewrite.</p>:<div className={'editor-grid '+mode} ref={editorGrid}>{mode!=='preview'&&<textarea ref={editor} onScroll={e=>syncFrom(e.currentTarget)} aria-label="Markdown source" className="source" disabled={!editable} value={draft.content} onChange={e=>update({content:e.target.value})} spellCheck={false}/>}
       {mode==='split'&&<ResizeGrip label="Resize source and preview" value={layout.split} min={20} max={80} step={5} scale={100/Math.max(splitSize-8,1)} orientation={stacked?'horizontal':'vertical'} change={n=>patchLayout({split:n})}/>}
       {mode!=='source'&&<section ref={preview} onScroll={e=>syncFrom(e.currentTarget)} aria-label="Document preview" className="preview" tabIndex={0}><Preview key={note.id} content={draft.content}/></section>}</div>}
       {!!note.attachments?.length&&<div className="attachments">Attachments: {note.attachments.map(a=><React.Fragment key={a.id}><a href={url('attachments/'+a.id)} target="_blank" rel="noopener noreferrer">{a.name}</a>{/\.(png|jpe?g)$/i.test(a.name)&&<button disabled={!editable} aria-label={'Insert image '+a.name} onClick={()=>insert('\n\n!['+a.name.replace(/[\[\]\\]/g,'')+'](attachments/'+a.id+')\n\n')}>Insert image</button>}</React.Fragment>)}</div>}</>:<div className="empty"><h1>Your workspace</h1><p>Select a document or create a new one.</p><button className="primary" onClick={create} disabled={busy}>New document</button><p>Use Notes v2 for existing advanced settings and history operations during this preview.</p></div>}

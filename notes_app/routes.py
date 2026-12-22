@@ -1083,6 +1083,55 @@ def ai_chat():
         return jsonify({"error": f"AI request failed: {exc}"}), 502
 
 
+@bp.post("/api/v3/ai/rewrite-stream")
+def ai_rewrite_stream():
+    from .services import prepare_skill
+    from .rewrite_stream import rewrite_events
+    import requests
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Invalid rewrite request."), 400
+    note_id = data.get("note_id")
+    if type(note_id) is not int or note_id < 1:
+        return jsonify(error="Select a note first."), 400
+    note = scoped_get(Note, note_id)
+    if note is None or note.deleted_at is not None or data.get("expected_updated_at") != note.updated_at.isoformat():
+        return jsonify(error="Document changed or is unavailable. Reload before rewriting."), 409
+    instruction = data.get("instruction", "")
+    draft_content = data.get("draft_content")
+    if data.get("skill") != "rewrite" or not isinstance(instruction, str) or len(instruction) > 4000 or len(note.content or "") > 18000:
+        return jsonify(error="Rewrite requires a document up to 18000 characters and instruction up to 4000 characters."), 400
+    if "draft_content" in data and (not isinstance(draft_content, str) or len(draft_content) > 18000):
+        return jsonify(error="Comparison draft must be text up to 18000 characters."), 400
+    try:
+        prompt, system, references = prepare_skill(
+            note, "rewrite", instruction,
+            include_knowledge=data.get("include_knowledge") is True,
+            include_dictionary=data.get("include_dictionary") is True,
+            include_ste=data.get("include_ste") is True,
+            draft_content=draft_content,
+        )
+        settings = load_ai_settings()
+    except Exception:
+        return jsonify(error="Could not prepare the rewrite request."), 400
+    # Everything needed for generation is now detached from the database.
+    db.session.remove()
+    payload = {"model": settings["model"], "prompt": prompt, "system": system,
+               "stream": True, "options": {"temperature": 0.2}}
+    timeout = settings["timeout_seconds"]
+    def connect():
+        return requests.post(
+            f"{settings['ollama_url']}/api/generate", json=payload,
+            timeout=timeout, stream=True,
+        )
+    return current_app.response_class(
+        rewrite_events(connect, references, timeout),
+        mimetype="application/x-ndjson",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
+
+
 @bp.post("/api/ai/skill")
 def ai_skill():
     data = request.get_json(silent=True) or {}
