@@ -130,7 +130,10 @@ try {
  await rewrite.getByLabel('I approve sending this document and matching reference evidence to the configured AI.').check();
  await rewrite.getByRole('button',{name:'Propose STE rewrite'}).click();
  await page.getByText('STE rewrite evidence',{exact:true}).waitFor();
- assert.equal(await page.getByRole('textbox',{name:'Markdown source'}).inputValue(),original);
+ const comparison=page.getByRole('region',{name:'Document comparison'});
+ await comparison.getByRole('region',{name:'Original',exact:true}).getByRole('button',{name:'source',exact:true}).click();
+ assert.equal(await comparison.getByRole('textbox',{name:'Original Markdown'}).inputValue(),original);
+ assert.equal(await comparison.getByRole('textbox',{name:'Original Markdown'}).evaluate(el=>el.readOnly),true);
  const applyRewrite=page.getByRole('button',{name:'Apply to draft',exact:true});
  assert.equal(await applyRewrite.isDisabled(),true);
  await page.getByText('Verify numeric text.',{exact:true}).waitFor();
@@ -138,6 +141,34 @@ try {
  await applyRewrite.click();
  assert.equal(await page.getByRole('textbox',{name:'Markdown source'}).inputValue(),'Synthetic rewritten body.');
  await page.getByRole('textbox',{name:'Markdown source'}).fill(original);
+ await page.unroute('**/api/ai/skill');
+ // Explicit rewrite instruction, editable proposal, refinement and view switching.
+ await page.route('**/api/ai/skill',route=>{
+   const data=route.request().postDataJSON();
+   assert.equal(data.skill,'rewrite');assert.ok(data.expected_updated_at);
+   if(data.draft_content!==undefined)assert.equal(data.draft_content,'Edited draft.');
+   return route.fulfill({json:{kind:'content',value:data.draft_content===undefined?'# First proposal':'# Refined proposal'}});
+ });
+ await page.getByRole('textbox',{name:'Ask AI'}).fill('Rewrite this document for clarity.');
+ await page.getByRole('button',{name:'Send',exact:true}).click();
+ await comparison.getByRole('region',{name:'Proposed draft',exact:true}).getByRole('button',{name:'source',exact:true}).click();
+ await comparison.getByRole('textbox',{name:'Proposed draft Markdown'}).fill('Edited draft.');
+ await page.getByRole('button',{name:'split',exact:true}).click();
+ assert.equal(await page.getByRole('textbox',{name:'Markdown source'}).inputValue(),original);
+ await page.getByRole('button',{name:'compare',exact:true}).click();
+ await comparison.getByRole('region',{name:'Proposed draft',exact:true}).getByRole('button',{name:'source',exact:true}).click();
+ assert.equal(await comparison.getByRole('textbox',{name:'Proposed draft Markdown'}).inputValue(),'Edited draft.');
+ await comparison.getByRole('button',{name:'Full screen',exact:true}).click();
+ await comparison.getByRole('button',{name:'Exit full screen',exact:true}).click();
+ await comparison.getByRole('button',{name:'Sync scroll',exact:true}).click();
+ await comparison.getByRole('button',{name:'Sync scroll',exact:true}).click();
+ await page.getByRole('textbox',{name:'Ask AI'}).fill('Make the draft shorter.');
+ await page.getByRole('button',{name:'Refine comparison',exact:true}).click();
+ await page.getByText('The proposed document is ready in Compare.').last().waitFor();
+ await comparison.getByRole('textbox',{name:'Proposed draft Markdown'}).waitFor();
+ await page.waitForFunction(()=>document.querySelector('[aria-label="Proposed draft Markdown"]')?.value==='# Refined proposal');
+ await comparison.getByRole('button',{name:'Discard comparison',exact:true}).click();
+ assert.equal(await page.getByRole('textbox',{name:'Markdown source'}).inputValue(),original);
  await page.unroute('**/api/ai/skill');
  // Exercise real plan creation and atomic approval against the isolated fixture database.
  await page.getByRole('button',{name:'AI document operations',exact:true}).click();
@@ -345,6 +376,20 @@ try {
  await source.evaluate(el=>{el.scrollTop=(el.scrollHeight-el.clientHeight)*.75});
  await page.waitForFunction(()=>{const e=document.querySelector('.preview');return e.scrollTop/(e.scrollHeight-e.clientHeight)>.70});
  await page.getByRole('button',{name:'Sync scroll'}).click();
+ // Manual comparison with both existing Markdown renderers, including Mermaid.
+ await page.getByRole('button',{name:'compare',exact:true}).click();
+ const manual=page.getByRole('region',{name:'Document comparison'});
+ const leftCompare=manual.getByRole('region',{name:'Original preview'});
+ const rightCompare=manual.getByRole('region',{name:'Proposed draft preview'});
+ await leftCompare.locator('.diagram svg').waitFor();
+ await rightCompare.locator('.diagram svg').waitFor();
+ await manual.getByRole('button',{name:'Sync scroll',exact:true}).click();
+ await leftCompare.evaluate(el=>el.scrollTop=(el.scrollHeight-el.clientHeight)*.6);
+ await page.waitForFunction(()=>{const e=document.querySelector('[aria-label="Proposed draft preview"]');return e.scrollTop/(e.scrollHeight-e.clientHeight)>.55});
+ await rightCompare.evaluate(el=>el.scrollTop=(el.scrollHeight-el.clientHeight)*.25);
+ await page.waitForFunction(()=>{const e=document.querySelector('[aria-label="Original preview"]');return e.scrollTop/(e.scrollHeight-e.clientHeight)<.3});
+ await manual.getByRole('button',{name:'Sync scroll',exact:true}).click();
+ await manual.getByRole('button',{name:'Discard comparison',exact:true}).click();
  const nav=page.getByRole('complementary',{name:'Document navigation'});
  await nav.evaluate(el=>{el.scrollTop=el.scrollHeight});
  assert.ok(await nav.evaluate(el=>el.scrollTop)>0);

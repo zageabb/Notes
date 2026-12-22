@@ -724,13 +724,13 @@ Evidence:
 
 
 ### DEV-029 — Notes 3: AI document comparison workspace
-Status: 🔵 PLANNED
+Status: 🟡 IN PROGRESS
 Priority: High
-Owner/Agent: Unassigned
-Branch: To be assigned
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev029a-comparison
 Depends on: Existing v3 editor, preview, AI proposals and revision controls.
 Can run in parallel with: Unrelated backend work; coordinate changes to the workspace and AI interface.
-Integration status: Not started.
+Integration status: DEV-029A foundation implemented; remaining increments pending.
 
 Requirements:
 - Add Compare as a third document view alongside Editor and Preview.
@@ -754,7 +754,10 @@ Acceptance:
 - [ ] Existing editor, preview, AI, STE, export and v2 workflows pass regression tests.
 - [ ] ForgeBridge CI, independent browser acceptance at root and UDA subpath, and user acceptance are recorded.
 
-Evidence: Planning entry only. No implementation, application tests, container update or deployment performed.
+Evidence: DEV-029A implements manual and AI comparison mode; independent source/preview controls, original read-only, editable non-STE draft, proportional bidirectional scrolling, resizing and full-screen, explicit rewrite/refinement and view retention. Existing apply-to-draft then revision-guarded save retained. Revision-bound draft refinement uses existing model and reference options. STE draft stays read-only until reviewed. No browser storage of content. No dependencies, schema, container, deployment or access changes.
+- Local: 169 backend passed, 3 optional live PostgreSQL skipped; 16 frontend passed, TypeScript/Vite build and 65 UDA assets verified. Browser fixture passed STE evidence gate, explicit rewrite, manual edit, refinement, view switching, full-screen, dual Mermaid render, bidirectional sync and existing v2/v3 regressions. First browser run identified test state leakage, corrected and rerun. The model response was simulated. Real model and UDA subpath acceptance pending.
+- DEV-029A ForgeBridge exact-head CI pending.
+- DEV-029B onward: save as new, draft recovery across reload, streaming where supported, heading alignment, change highlighting/partial acceptance, historical comparisons; keep parent acceptance open.
 
 
 ### DEV-030 — Notes 3 Phase 8F: combined document and generated-file plans
@@ -769,5 +772,5 @@ Implementation: isolated SDK create/merge/split return output references accepte
 
 Evidence:
 - Local: 168 backend tests passed, 3 optional live PostgreSQL skipped; 10 new combined-plan cases cover preview/apply/undo, backup/migration, rollback, later edit and stale source refusal, output index validation, merge/split mapping and fixed payload SDK. 16 frontend tests passed; TypeScript/Vite production build and UDA manifest verification passed. Isolated browser fixtures passed mixed preview, byte review/download, approval, exact indexed receipt download link, undo and cleanup retry and prior regressions. Existing warnings remain.
-- [ ] ForgeBridge exact-head CI and merge.
+- [x] ForgeBridge exact-head CI passed at 4861b778ee4ff1bc7a40d67016b35374872d8858; PR #35 merged at 5f79f5843e4ddf6d561cd14a7ef787ad5ef6a5c4.
 - [ ] Real Podman, live PostgreSQL and deployed/UDA acceptance.

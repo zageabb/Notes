@@ -41,7 +41,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 export type NavigationNote = Pick<Note,'id'|'title'|'notebook_id'|'section_id'|'updated_at'>;
 export type LayoutPreferences = {
   navigationWidth:number; assistantWidth:number; split:number; sync:boolean;
-  left:boolean; right:boolean; dark:boolean; mode:'source'|'split'|'preview';
+  left:boolean; right:boolean; dark:boolean; mode:'source'|'split'|'preview'|'compare';
   expanded:number[]; expandedSections:number[]; lastNote:number|null;
 };
 export const defaultLayout:LayoutPreferences={

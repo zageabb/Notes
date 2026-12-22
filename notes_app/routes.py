@@ -1061,6 +1061,14 @@ def ai_skill():
             if note.deleted_at is not None or data.get("expected_updated_at") != note.updated_at.isoformat():
                 return jsonify(error="Document changed or is in Trash. Reload before rewriting."),409
             return jsonify(ste_rewrite(note,data.get("ste_mode")))
+        draft_content = data.get("draft_content")
+        if "draft_content" in data or "expected_updated_at" in data:
+            if data.get("skill") != "rewrite" or note.deleted_at is not None or data.get("expected_updated_at") != note.updated_at.isoformat():
+                return jsonify(error="Document changed or is unavailable. Reload before rewriting."),409
+            if "draft_content" in data and (not isinstance(draft_content, str) or len(draft_content)>18000):
+                return jsonify(error="Comparison draft must be text up to 18000 characters."),400
+            if len(note.content or "")>18000 or len(str(data.get("instruction") or ""))>4000:
+                return jsonify(error="Rewrite requires a document up to 18000 characters and instruction up to 4000 characters."),400
         return jsonify(run_skill(
             note,
             str(data.get("skill") or ""),
@@ -1068,6 +1076,7 @@ def ai_skill():
             include_knowledge=data.get("include_knowledge") is True,
             include_dictionary=data.get("include_dictionary") is True,
             include_ste=data.get("include_ste") is True,
+            draft_content=draft_content,
         ))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
