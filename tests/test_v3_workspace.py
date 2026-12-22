@@ -296,3 +296,60 @@ def test_server_recovery_owner_restart_stale_conflict_and_purge(tmp_path):
     assert client.post(path+'/trash',headers=headers).status_code==200
     assert client.delete(path,headers=headers).status_code==200
     assert not list((tmp_path/'drafts').rglob('*.json'))
+
+
+def test_compare_documents_scoped_metadata_archive_stale_and_transfer(tmp_path):
+    app=create_app({"TESTING":True,"SQLALCHEMY_DATABASE_URI":f"sqlite:///{tmp_path/'notes.db'}","UPLOAD_FOLDER":str(tmp_path/'uploads')})
+    client=app.test_client()
+    target=client.post('/api/notes',json={'title':'Target','content':'Current','tags':['target']}).json
+    source=client.post('/api/notes',json={'title':'Archived 50% source','content':'Source body','tags':['source']}).json
+    sourcepath='/api/notes/'+str(source['id'])
+    source=client.post(sourcepath+'/archive',json={'archived':True}).json
+    trashed=client.post('/api/notes',json={'title':'Trashed 50% source','content':'Private trash'}).json
+    assert client.post('/api/notes/'+str(trashed['id'])+'/trash').status_code==200
+    client.post('/api/notes',json={'title':'Archived 500 source','content':'Not a literal percent'})
+    root='/api/v3/notes/'+str(target['id'])
+    q={'expected_updated_at':target['updated_at']}
+    listing=client.get(root+'/compare-candidates',query_string={**q,'q':'50%'})
+    assert listing.status_code==200 and listing.headers['Cache-Control']=='no-store'
+    assert [r['id'] for r in listing.json['items']]==[source['id']]
+    assert listing.json['items'][0]['archived'] is True
+    assert 'content' not in listing.json['items'][0] and 'preview' not in listing.json['items'][0]
+    assert target['id'] not in [r['id'] for r in client.get(root+'/compare-candidates',query_string=q).json['items']]
+    url=root+'/compare-documents/'+str(source['id'])
+    both={**q,'expected_source_updated_at':source['updated_at']}
+    response=client.get(url,query_string=both)
+    assert response.status_code==200 and response.headers['Cache-Control']=='no-store'
+    assert response.json['source']['content']=='Source body' and response.json['base_version']==target['updated_at']
+    assert client.get(url,query_string={**both,'expected_source_updated_at':'stale'}).status_code==409
+    assert client.get(url,query_string={**both,'expected_updated_at':'stale'}).status_code==409
+    assert client.get(root+'/compare-documents/'+str(target['id']),query_string=both).status_code==400
+    assert client.get(root+'/compare-documents/999999',query_string=both).status_code==404
+    assert client.get(root+'/compare-documents/'+str(trashed['id']),query_string=both).status_code==409
+    path='/api/notes/'+str(target['id'])
+    assert client.get(path).json==target and client.get(sourcepath).json==source
+    applied=client.patch(path,json={'content':response.json['source']['content'],'force_revision':True,**q})
+    assert applied.status_code==200 and applied.json['title']=='Target' and applied.json['tags']==['target']
+    assert client.get(sourcepath).json==source
+    assert any(v['content']=='Current' for v in client.get(path+'/versions').json)
+    assert client.get(url,query_string=both).status_code==409
+
+
+def test_compare_documents_candidate_pagination_and_size_guard(tmp_path):
+    app=create_app({"TESTING":True,"SQLALCHEMY_DATABASE_URI":f"sqlite:///{tmp_path/'notes.db'}","UPLOAD_FOLDER":str(tmp_path/'uploads')})
+    client=app.test_client()
+    target=client.post('/api/notes',json={'title':'Target','content':'Small'}).json
+    root='/api/v3/notes/'+str(target['id'])
+    from notes_app.models import Note, db
+    with app.app_context():
+        db.session.add_all([Note(title=f'Fixture {n}',content='body',notebook_id=target['notebook_id']) for n in range(51)])
+        db.session.commit()
+    q={'expected_updated_at':target['updated_at']}
+    first=client.get(root+'/compare-candidates',query_string=q).json
+    assert len(first['items'])==50 and first['next_after']==first['items'][-1]['id']
+    second=client.get(root+'/compare-candidates',query_string={**q,'after':first['next_after']}).json
+    assert len(second['items'])==1 and second['next_after'] is None
+    assert second['items'][0]['id']>first['next_after']
+    assert client.get(root+'/compare-candidates',query_string={**q,'after':'-1'}).status_code==400
+    large=client.post('/api/notes',json={'title':'Large','content':'x'*200001}).json
+    assert client.get(root+'/compare-documents/'+str(large['id']),query_string={**q,'expected_source_updated_at':large['updated_at']}).status_code==413

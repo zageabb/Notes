@@ -9,7 +9,7 @@ export type Notebook = { id: number; name: string };
 export type Draft = {title: string; content: string; tags: string; notebook_id: number | null; section_id: number | null};
 export type SteProfile = 'procedural'|'descriptive';
 export type SteComparison = {profile:SteProfile;reference:{issue:string;version:number;digest:string}|null;before:{vocabulary:Record<string,number>;writing:Record<string,number>;words:number;source_digest:string};after:{vocabulary:Record<string,number>;writing:Record<string,number>;words:number;source_digest:string};warnings:string[];compliance_verified:false};
-export type Proposal = {noteId: number; baseVersion: string; base: Draft; kind: string; value: string | string[]; steComparison?:SteComparison;incomplete?:boolean;historyRevision?:number};
+export type Proposal = {noteId: number; baseVersion: string; base: Draft; kind: string; value: string | string[]; steComparison?:SteComparison;incomplete?:boolean;historyRevision?:number;comparisonSource?:{id:number;title:string;version:string}};
 
 export function draftFor(note: Note): Draft {
   return {title: note.title, content: note.content, tags: note.tags.join(', '), notebook_id: note.notebook_id, section_id: note.section_id??null};

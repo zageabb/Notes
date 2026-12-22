@@ -716,6 +716,58 @@ def historical_version(note_id, revision_id):
     })
 
 
+@bp.get("/api/v3/notes/<int:note_id>/compare-candidates")
+def comparison_candidates(note_id):
+    note, error = _history_base(note_id)
+    if error is not None:
+        return error
+    query = request.args.get("q", "").strip()
+    after = request.args.get("after", "0")
+    if len(query) > 200 or not after.isascii() or not after.isdecimal() or len(after) > 19 or int(after) > 2**63 - 1:
+        return jsonify(error="Invalid comparison search or cursor."), 400
+    candidates = scoped_query(Note).filter(
+        Note.id != note.id, Note.id > int(after), Note.deleted_at.is_(None)
+    )
+    if query:
+        candidates = candidates.filter(db.func.lower(Note.title).contains(query.lower(), autoescape=True))
+    rows = (
+        candidates.with_entities(Note.id, Note.title, Note.notebook_id, Note.section_id, Note.updated_at, Note.archived)
+        .order_by(Note.id.asc()).limit(51).all()
+    )
+    page = rows[:50]
+    return _history_response({
+        "note_id": note.id, "base_version": note.updated_at.isoformat(),
+        "items": [
+            {"id": r.id, "title": r.title, "notebook_id": r.notebook_id, "section_id": r.section_id,
+             "updated_at": r.updated_at.isoformat(), "archived": bool(r.archived)}
+            for r in page
+        ],
+        "next_after": page[-1].id if len(rows) > 50 else None,
+    })
+
+
+@bp.get("/api/v3/notes/<int:note_id>/compare-documents/<int:other_id>")
+def comparison_document(note_id, other_id):
+    note, error = _history_base(note_id)
+    if error is not None:
+        return error
+    if other_id == note.id:
+        return jsonify(error="Select a different document."), 400
+    other = scoped_get(Note, other_id)
+    if other is None:
+        abort(404)
+    if other.deleted_at is not None or request.args.get("expected_source_updated_at") != other.updated_at.isoformat():
+        return jsonify(error="Comparison source changed or is in Trash. Search again before comparing."), 409
+    body = other.content or ""
+    if len(body.encode("utf-16-le")) // 2 > 200000 or len((note.content or "").encode("utf-16-le")) // 2 > 200000:
+        return jsonify(error="Document comparison supports bodies up to 200000 characters. No text was truncated."), 413
+    return _history_response({
+        "note_id": note.id, "base_version": note.updated_at.isoformat(),
+        "source": {"id": other.id, "title": other.title, "updated_at": other.updated_at.isoformat(),
+                   "content": body},
+    })
+
+
 @bp.post("/api/notes/<int:note_id>/versions/<int:revision_id>/restore")
 def restore_version(note_id: int, revision_id: int):
     begin_structure_write()

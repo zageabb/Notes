@@ -420,3 +420,28 @@ to the database namespace and verified workspace/owner; moving to a different
 database path or adopting a private workspace may invalidate recovery.
 Legacy unauthenticated Notes cannot use server recovery; tab-local recovery
 remains available. No database schema changes are required.
+
+
+### Compare two documents (DEV-029G)
+
+Open the saved document that will receive changes. Select **Compare
+documents** beside the editor modes, search by title and select the source
+document. Archived documents are available; Trash and the current document
+are excluded. Select **Load more documents** for further results.
+
+The left pane is the current saved destination. The right pane is an
+editable snapshot of the selected source, identified by its title and
+document number. Use source or rendered preview, sync scroll and
+**Changes** to select or reject individual line-level changes. The source
+is never changed. **Apply to draft** updates the unsaved destination
+body only; save normally to create a recovery snapshot. **Save as new**
+creates a separate document without changing either original.
+
+Both saved versions are checked before loading the source and the final
+save checks the destination version. Later source changes do not modify
+the copied draft. Each body must be at most 200,000 characters; neither
+is truncated. Tags, names, notebooks, sections and attachments stay with
+their original documents. Source links remain references: check them
+before saving, because no attachment files are copied. Tab and server
+recovery save the destination-bound draft body rather than the donor
+identity or a live source link.

@@ -616,6 +616,32 @@ try {
  assert.equal(afterHistory.content,'# Earlier body\n\nKeep this line.\n\nCurrent ending.');
  const snapshots=await (await recoveryPage.request.get(origin+'/api/notes/'+historical.id+'/versions')).json();
  assert.ok(snapshots.some(r=>r.content===currentBody));
+ // Search an archived source, compare against the current destination, and recover only selected content.
+ const donorBody='# Donor body\n\nKeep this line.\n\nDonor ending.';
+ let donor=await (await recoveryPage.request.post(origin+'/api/notes',{data:{title:'Archived comparison donor',content:donorBody,notebook_id:inbox.id,tags:['donor']}})).json();
+ donor=await (await recoveryPage.request.post(origin+'/api/notes/'+donor.id+'/archive',{data:{archived:true}})).json();
+ await recoveryPage.getByRole('button',{name:'Compare documents',exact:true}).click();
+ const cross=recoveryPage.getByRole('dialog',{name:'Compare documents'});
+ await cross.getByLabel('Find by title').fill('Archived comparison donor');
+ await cross.getByRole('button',{name:'Find documents'}).click();
+ await cross.getByLabel('Source document').selectOption(String(donor.id));
+ await cross.getByRole('button',{name:'Compare selected document'}).click();
+ await recoveryComparison.getByText(/Draft from document #/).waitFor();
+ await recoveryComparison.getByRole('region',{name:'Proposed draft',exact:true}).getByRole('button',{name:'source',exact:true}).click();
+ assert.equal(await recoveryComparison.getByRole('textbox',{name:'Proposed draft Markdown'}).inputValue(),donorBody);
+ await recoveryComparison.getByRole('button',{name:'Changes',exact:true}).click();
+ await recoveryComparison.getByLabel('Keep change 2',{exact:true}).uncheck();
+ await recoveryComparison.getByRole('button',{name:'Use selected changes'}).click();
+ assert.deepEqual(await (await recoveryPage.request.get(origin+'/api/notes/'+historical.id)).json(),afterHistory);
+ assert.deepEqual(await (await recoveryPage.request.get(origin+'/api/notes/'+donor.id)).json(),donor);
+ await recoveryComparison.getByRole('button',{name:'Apply to draft'}).click();
+ assert.equal(await recoveryPage.getByRole('textbox',{name:'Markdown source'}).inputValue(),'# Donor body\n\nKeep this line.\n\nCurrent ending.');
+ await recoveryPage.getByRole('button',{name:'Save',exact:true}).click();
+ await recoveryPage.waitForFunction(()=>document.querySelector('.document-header')?.textContent.includes('Saved'));
+ const transferred=await (await recoveryPage.request.get(origin+'/api/notes/'+historical.id)).json();
+ assert.equal(transferred.content,'# Donor body\n\nKeep this line.\n\nCurrent ending.');
+ assert.equal(transferred.title,afterHistory.title);assert.deepEqual(transferred.tags,afterHistory.tags);
+ assert.deepEqual(await (await recoveryPage.request.get(origin+'/api/notes/'+donor.id)).json(),donor);
  assert.deepEqual(recoveryErrors,[]);
  await recoveryPage.close();
  // The smoke server is legacy; synthetic verified identity and recovery transport
