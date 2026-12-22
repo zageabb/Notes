@@ -36,13 +36,21 @@ for doc in documents:
 
 The script can use `attach(note_id, filename, data)` with UTF-8 text or bytes.
 It can also read bytes from its own temporary files. No host path is accepted.
-The file plan must contain only attachment operations. To create a document
-and attach a file, first create the document, then run a separate file plan.
+Phase 8F permits a combined plan. Select a destination and use the reference
+returned by create, merge or split to attach files to the new output:
+
+```python
+output = create("Inspection report", "# Results")
+attach(output, "results.csv", "Item,Status\n1,Pass\n")
+```
+
+You can also update selected documents and attach files to them in the same
+plan. Review all document changes and files before one approval.
 
 ## Limits
 
 - Four files per plan. 128 KiB per file, 256 KiB total.
-- Selected existing documents only. No replacement, copying or deletion.
+- Selected existing documents or references to earlier new outputs only. No file replacement, copying or deletion. Maximum 20 operations in total.
 - Text: TXT, MD, CSV, JSON, LOG. Valid UTF-8, no NUL characters.
 - Binary: PDF, DOCX, XLSX, PPTX, PNG, JPG, JPEG, WEBP.
 - Binary files are opaque downloads. No format certification, malware scan,
@@ -57,7 +65,7 @@ The pending plan stores the exact file bytes in base64, the size and SHA-256.
 No upload file or attachment record exists before approval. The digest covers
 the full proposal. Apply checks the selected document snapshots again and
 does not execute the script again. It writes only new private files, with
-server-generated names. All attachment records and the receipt are committed
+server-generated names. All document changes, attachment records and the receipt are committed
 in one database transaction. The file bytes and directory entries are synced
 before that transaction commits. Text is searchable after approval.
 
@@ -97,3 +105,10 @@ Keep a backup if you need the removed files later.
 
 Real Podman, live PostgreSQL and production acceptance are required before
 promotion. No new tables, dependencies or image changes are introduced.
+
+## Combined plan undo (Phase 8F)
+
+The same approval restores updated documents, moves created documents to
+Trash and detaches the generated files. If any affected document or location
+has changed, or a generated file is missing or different, the entire undo
+is blocked. File removal and retry follow the same procedure as Phase 8E.

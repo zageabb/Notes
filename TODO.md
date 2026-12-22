@@ -81,8 +81,9 @@
 - [ ] Phase 8B: optional isolated general-purpose Python runner, selected-document staging and expanded SDK; real rootless Podman acceptance and enablement pending.
 - [ ] Phase 8C: persistent script catalogue/versioning and metadata-only AI recommendations — DEV-026, CI passed and merged; independent acceptance pending.
 - [ ] Phase 8D: generated file plans for selected documents — DEV-027, CI passed and merged; independent runtime acceptance pending.
-- [ ] Phase 8E: generated file receipt-bound undo and retryable cleanup — DEV-028, CI and independent acceptance pending.
-- [ ] Larger file outputs, combined document/attachment plans and file restore/redo.
+- [ ] Phase 8E: generated file receipt-bound undo and retryable cleanup — DEV-028, CI passed and merged; independent acceptance pending.
+- [ ] Phase 8F: combined document/attachment plans — DEV-029, CI and independent acceptance pending.
+- [ ] Larger file outputs and file restore/redo.
 - [ ] Sharing and comments; optional real-time co-authoring.
 - [ ] Independent compatibility, migration and rollback acceptance before promotion.
 

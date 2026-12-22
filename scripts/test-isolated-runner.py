@@ -21,7 +21,7 @@ def main():
     args=parser.parse_args()
     if not IMAGE.fullmatch(args.image):parser.error("A local immutable image ID is required.")
     snapshot={"sources":{"1":{"id":1,"title":"Fixture","content":"OLD fixture"}},
-              "destination":{"notebook_id":1}}
+              "destination":{"notebook_id":1,"section_id":None}}
     with tempfile.TemporaryDirectory(prefix="notes-runner-acceptance-") as tmp:
         app=Flask(__name__,instance_path=tmp)
         with app.app_context():
@@ -38,6 +38,9 @@ def main():
             ops=run('from pathlib import Path\nPath("/tmp/report.txt").write_text("Generated fixture")\nattach(1,"report.txt",Path("/tmp/report.txt").read_bytes())',snapshot,args.image)
             import base64
             assert ops[0]["action"]=="attach" and base64.b64decode(ops[0]["data_base64"])==b"Generated fixture"
+
+            ops=run('out=create("New","Body")\nattach(out,"report.txt","Generated fixture")',snapshot,args.image)
+            assert ops[0]["action"]=="create" and ops[1]["output_index"]==0
 
             for script,expected in (('update(999999,content="Unselected")',"selected document"),
                            ('print("x"*1100000)\ncreate("Overflow","invalid")',"output limit"),

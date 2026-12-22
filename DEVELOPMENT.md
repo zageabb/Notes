@@ -718,6 +718,21 @@ Implementation: explicit digest-approved undo for generated-file-only receipts, 
 Evidence:
 - Files: notes_app/generated_files.py, ai_operations.py, routes.py, acl.py; frontend/src/AiOperationsDialog.tsx, frontend/tests/browser-smoke.mjs; tests/test_generated_files.py; docs/generated-files.md, ai-document-operations.md; README.md, TODO.md.
 - Local: 158 backend passed, 3 optional live PostgreSQL skipped; 9 new test cases plus updated prior file workflow cover stale/missing/symlink and changed metadata refusal, attachment ID reuse, receipt download, preservation of later edits and attachments, partial cleanup and changed orphan refusal, failed and ambiguous commit, directory sync failure and safe retry. 16 frontend tests passed, TypeScript/Vite production build and 65 UDA assets verified. Chromium smoke passed file review/download, simulated isolated approval, explicit undo and cleanup retry, real bounded script and prior v2/v3 regressions. Existing large-bundle and deprecation warnings remain.
-- [ ] ForgeBridge exact-head CI and merge.
+- [x] ForgeBridge exact-head CI passed at 2aa106b1c9b73d0423674ef6ef54fb641c2b3a9a; PR #34 merged at cf64322b4a093dadff1022ca3b3638bbbc54df75.
 - [ ] Independent real Podman, live PostgreSQL and deployed/UDA acceptance.
 - [ ] Future: larger output, combined document/file plans, file restore/redo and native binary validation/extraction.
+
+### DEV-029 — Notes 3 Phase 8F: combined document and generated-file plans
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase8f-combined-plans
+Depends on: DEV-028 merged.
+Integration status: local API and simulated browser acceptance passed; ForgeBridge and independent acceptance pending.
+
+Implementation: isolated SDK create/merge/split return output references accepted by attach, alongside selected existing document IDs. Strict earlier-output indexing, unique names, 20 total operations and existing 4-file/128 KiB per file/256 KiB total limits. Preview shows final document title, destination and exact bytes. After explicit digest approval, revalidate scope and snapshots; stage document changes, new private files, attachment records and one receipt in the same database transaction. Final document fingerprints include newly attached files. All-or-nothing logical undo validates document fingerprints/recovery revisions and every attachment before mutation; restore updates, Trash new documents and detach exact generated attachments. Physical removal occurs after confirmed commit with retryable cleanup. File-only receipts and legacy document-only plans remain compatible. No new schema, dependencies, container, deployment or multiuser changes. Isolated execution remains disabled until independent real-runtime acceptance.
+
+Evidence:
+- Local: 168 backend tests passed, 3 optional live PostgreSQL skipped; 10 new combined-plan cases cover preview/apply/undo, backup/migration, rollback, later edit and stale source refusal, output index validation, merge/split mapping and fixed payload SDK. 16 frontend tests passed; TypeScript/Vite production build and UDA manifest verification passed. Isolated browser fixtures passed mixed preview, byte review/download, approval, exact indexed receipt download link, undo and cleanup retry and prior regressions. Existing warnings remain.
+- [ ] ForgeBridge exact-head CI and merge.
+- [ ] Real Podman, live PostgreSQL and deployed/UDA acceptance.
