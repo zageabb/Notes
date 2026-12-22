@@ -9,6 +9,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from .access import install_access_control
 from .models import db
 from .services import ensure_runtime_dirs, migrate_database
+from .workspaces import verify_private_workspace
 
 
 def create_app(test_config: dict | None = None) -> Flask:
@@ -49,5 +50,6 @@ def create_app(test_config: dict | None = None) -> Flask:
     with app.app_context():
         ensure_runtime_dirs()
         migrate_database()
+        verify_private_workspace()
 
     return app

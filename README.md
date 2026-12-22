@@ -136,3 +136,7 @@ The opt-in `NOTES_AUTH_MODE=uda-owner` reuses UDA identity and its proxy asserti
 ## Phase 1.3: recursive notebook sections
 
 Create sections beneath notebooks or other sections in Notes v3. Use ellipsis/right-click actions for renaming, moving and reordering, or drag items into a destination and confirm. Import Markdown into a section; select scoped search/AI context. Inbox is protected and nonempty section deletion is blocked. Additive database migration requires a verified backup before deployment. Read [section operation and rollback guidance](docs/NOTES_V3_SECTIONS.md).
+
+## Phase 2B.1: private owner workspace
+
+When UDA owner mode has been activated and independently verified, Notes v3 exposes **Set up workspace** for the configured owner only. Confirm a verified current backup to adopt the library into one private workspace; ownership survives restart and prevents legacy unauthenticated fallback. No additional accounts or sharing are enabled. Default legacy installations only receive additive empty ownership tables. Follow [identity prerequisites and recovery](docs/NOTES_V3_IDENTITY.md) before provisioning or deployment.

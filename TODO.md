@@ -57,9 +57,10 @@
 - [x] Phase 1 opt-in React workspace — deployed and verified; see DEVELOPMENT.md.
 - [ ] Phase 1.1 fixed workspace and notebook tree — DEV-006, merged and CI passed; browser/deployment acceptance pending.
 - [ ] Phase 1.2 import Markdown files as editable documents — DEV-007, merged and CI passed; browser/deployment acceptance pending.
-- [ ] Phase 1.3: recursive sections, movement, rename, section import/search/AI — DEV-009, prioritised before 2B.
+- [ ] Phase 1.3: recursive sections, movement, rename, section import/search/AI — DEV-009, merged and CI passed; independent deployment acceptance pending.
 - [ ] Phase 2A: optional UDA owner gate and request-origin protection — DEV-008; integration and activation acceptance pending.
-- [ ] Phase 2B: additive private workspace ownership, membership and permissions; keep other users blocked until all data access paths are scoped.
+- [ ] Phase 2B.1: explicit private owner workspace adoption, stable account and membership — DEV-010, awaiting CI and acceptance.
+- [ ] Phase 2B.2: workspace-scoped queries, membership, ACL, sharing and revocation; keep other users blocked until all paths are scoped.
 - [ ] Structured rich editor, table/diagram/code/math and format adapters.
 - [ ] DEV-004: complete Markdown reference and capability registry with preview/export parity.
 - [ ] DEV-005: searchable built-in and custom Knowledge Library, scoped versioned articles, contextual help and citation-backed AI retrieval.

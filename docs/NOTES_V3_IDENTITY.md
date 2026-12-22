@@ -89,3 +89,68 @@ this mode (without it diagrams are unavailable in v2).
   enabling workspace invitations. Login/revocation, trusted proxy and
   cross-origin browser acceptance remain mandatory; concurrent co-authoring
   is a later phase.
+
+## Phase 2B.1 — private workspace adoption
+
+This first implementation adds account, workspace and role-membership tables
+and a nullable notebook workspace ID. Sections, notes and their attachments
+and revisions inherit the notebook's ownership; no duplicate document content
+or independent folder ownership. Tags and settings are still single-owner global
+data and must be scoped or separated before admission of additional members.
+
+Legacy mode and existing note creation remain unchanged **until** an explicit
+owner provisioning action. The default legacy upgrade creates empty ownership
+tables and a nullable workspace column only. There is no first-visitor claim,
+no password copy, no UDA group elevation and no automatic assignment to a
+second user.
+
+After fulfilling every Phase 2A proxy/health/browser prerequisite:
+1. Stop all other Notes code/processes that could access the same database.
+   Verify a *current* database/attachment/config backup and rehearse on a copy.
+   Do not provision on a live instance until explicitly authorised.
+2. In Notes v3 while authenticated as the configured verified UDA owner,
+   choose **Set up workspace**, read the warning, confirm the backup and click
+   **Provision private workspace**. The equivalent authenticated API is
+   POST /api/v3/workspace/bootstrap with JSON confirm=true, using the normal
+   browser request marker. The endpoint is unavailable in legacy mode.
+3. In one serialized SQLite transaction validate every notebook, parent chain
+   and current document location (including Trash/Archive), create one local
+   account, one private workspace and one owner membership, and assign all
+   notebooks. Existing content IDs, files and revision rows stay unchanged.
+   Invalid or inconsistent hierarchy prevents provisioning rather than silently
+   repairing ownership. Retrying a successful adoption returns the existing
+   workspace; a failed transaction rolls back all ownership records.
+4. New notebooks inherit that workspace. Existing root/section movement,
+   imports, notebook deletion and v2 interface still use the same library.
+   Backup ZIP includes private account identity, workspace, membership and
+   notebook ownership metadata; treat the backup as private.
+5. A provisioned library requires the same verified owner and owner mode on
+   restart. Neither reverting to legacy nor changing the configured owner
+   will unlock it. A running same-version legacy process also rejects protected
+   requests after provisioning. Older binaries cannot enforce ownership: isolate
+   the service before any rollback, and use a compatible backup/reconciliation.
+   Do not edit the account email in the database or reassign it in UDA. A future
+   audited rebind mechanism is required to change verified account identifiers.
+
+### Independent acceptance
+
+- Verify legacy startup/migration and no owner provisioning in legacy mode.
+- Use a copy of the actual library with one owner UDA account and another
+  account; check the latter cannot see the status, bootstrap or any data/API.
+- Check the backup checkbox requirement, cancel, successful explicit
+  provisioning, duplicate request, reopen/restart, preserved note/section
+  counts, history, attachments, search, exports, AI context and v2 interface.
+- Rehearse failed provisioning, invalid configuration on restart and rollback.
+  Confirm actual owner-authenticated deployment health checks, proxy header
+  replacement and session revocation. This phase does not alter UDA registry
+  configuration or activate owner mode.
+
+### Phase 2B.2 — route-by-route ACL and workspace sharing (next)
+
+Do not create additional accounts/workspaces or invitations in 2B.1. Future
+work must establish workspace-aware query paths, per-workspace Inbox/notebook
+and tag naming, workspace-level settings and scoped exports, stable account
+rebind/revocation policy and server-enforced role permissions for every v2/v3
+route, background operation, file and AI context before admitting members.
+Cross-workspace moves require both source and target authorization, preserving
+the section subtree and owner audit. Multiuser remains false throughout 2B.1.

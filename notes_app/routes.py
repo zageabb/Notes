@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from .models import Attachment, Note, NoteRevision, Notebook, Section, Tag, db
 from .sections import (SectionError, append_position, begin_structure_write, descendants, destination, identifier, invalid, move_section, reorder_section, section_dict, section_name)
+from .workspaces import WorkspaceError, bootstrap_private_workspace, private_workspace_id, private_workspace_status
 from .services import (
     SKILLS,
     build_backup_zip,
@@ -181,6 +182,29 @@ def identity_v3():
         "principal": getattr(g, "notes_principal", None),
         "multiuser": False,
     })
+
+
+@bp.get("/api/v3/workspace")
+def workspace_status():
+    return jsonify(private_workspace_status())
+
+
+@bp.post("/api/v3/workspace/bootstrap")
+def workspace_bootstrap():
+    if current_app.config["NOTES_AUTH_MODE"] != "uda-owner":
+        return jsonify(error="Enable and verify UDA owner access before provisioning."), 403
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or data.get("confirm") is not True:
+        return jsonify(error="Explicit private workspace confirmation required."), 400
+    try:
+        _, created = bootstrap_private_workspace()
+        return jsonify(private_workspace_status()), 201 if created else 200
+    except WorkspaceError as exc:
+        db.session.rollback()
+        return jsonify(error=str(exc)), 409
+    except SQLAlchemyError:
+        db.session.rollback()
+        return jsonify(error="Workspace provisioning failed; no ownership changes were saved."), 500
 
 
 @bp.get("/api/notes/<int:note_id>")
@@ -382,7 +406,7 @@ def delete_notebook(notebook_id: int):
 
     inbox = Notebook.query.filter(db.func.lower(Notebook.name) == "inbox").first()
     if not inbox:
-        inbox = Notebook(name="Inbox")
+        inbox = Notebook(name="Inbox", workspace_id=private_workspace_id())
         db.session.add(inbox)
         db.session.flush()
 
@@ -426,6 +450,7 @@ def rename_notebook(notebook_id):
 
 @bp.post("/api/notebooks")
 def create_notebook():
+    begin_structure_write()
     data = request.get_json(silent=True) or {}
     name = str(data.get("name") or "").strip()[:120]
     if not name:
@@ -433,7 +458,7 @@ def create_notebook():
     existing = Notebook.query.filter(db.func.lower(Notebook.name) == name.lower()).first()
     if existing:
         return jsonify({"id": existing.id, "name": existing.name})
-    notebook = Notebook(name=name)
+    notebook = Notebook(name=name, workspace_id=private_workspace_id())
     db.session.add(notebook)
     db.session.commit()
     return jsonify({"id": notebook.id, "name": notebook.name}), 201
