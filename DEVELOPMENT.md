@@ -678,12 +678,29 @@ Priority: High
 Owner/Agent: ChatGPT
 Branch: notes-v3-phase8c-script-library
 Depends on: DEV-025 merged.
-Integration status: local regression and browser acceptance passed; ForgeBridge and independent deployed acceptance pending.
+Integration status: local regression and browser acceptance passed; ForgeBridge passed and PR #32 merged; independent deployed acceptance pending.
 
 Implementation: owner-scoped persistent scripts with immutable append-only versions, category/description filtering, archive/restore, runtime and source digest, optimistic version checks, 60 scripts/30 versions per script. Save does not execute. Metadata-only, explicit opt-in AI recommendations with strict ID and current-version validation; no source or document content sent. Explicit load and preview consent, exact source/runtime provenance in immutable approval plan, existing apply and undo controls. Two additive SQLite/PostgreSQL tables, bootstrap adoption, backup and migration validation. No dependencies/container changes, multiuser activation or v2 changes. File and attachment promotion is a separate 8D increment because it needs dedicated staging, validation, rollback and real isolated-runner acceptance.
 
 Evidence:
 - Files: notes_app/script_library.py, models.py, routes.py, acl.py, services.py, workspaces.py, postgres_schema.py, migrate_postgres.py, script_studio.py, isolated_runner.py; frontend/src/ScriptLibrary.tsx, AiOperationsDialog.tsx, frontend/tests/browser-smoke.mjs; tests/test_script_library.py, test_postgresql_live.py; docs/script-library.md, script-studio.md, isolated-python.md; README.md and TODO.md.
 - Local: 131 backend passed, 3 optional live PostgreSQL skipped; five new catalogue tests for history, exact source provenance, approval, AI opt-in, invalid inputs, owner adoption/CSRF and additive SQLite upgrade. 16 frontend passed, production TypeScript/Vite build, manifest and 65 assets verified. Chromium fixture smoke passed saved v1/v2, historical load, exact provenance, no writes before approval, apply/undo, earlier v2 and v3 regressions. Existing large-bundle and Python deprecation warnings remain.
-- [ ] ForgeBridge exact-head CI and merge.
+- [x] ForgeBridge exact-head CI passed at 2f5ece27f380e2a823d3dfec7deac807e5547a20; PR #32 merged at baac226138101e9af028bb5782385ebbde85837e.
 - [ ] Independent real configured AI, Podman, PostgreSQL and deployed/UDA acceptance.
+
+### DEV-027 — Notes 3 Phase 8D: generated file attachments
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase8d-generated-files
+Depends on: DEV-026 merged.
+Integration status: local API and simulated isolated runner tests and browser workflow passed. ForgeBridge and real runtime/deployment acceptance pending.
+
+Implementation: isolated SDK attach(note_id, filename, text_or_bytes). Host validates selected document, exact allowed fields, safe ASCII name, extension, strict base64, UTF-8 text, count, size and SHA-256. File-only plan, four files maximum, 128 KiB/file and 256 KiB total. Binary files are opaque downloads; no host parser. Pending bytes are held in the existing immutable plan, not uploaded. Browser shows destination/name/size/hash, text and exact download. Separate digest approval rechecks snapshots, writes new exclusive private files, syncs bytes and directory, commits attachment records and audit receipt together. Existing files are not overwritten. Preparation failure rolls back and removes new files where possible; uncertain commit retains files, retry verifies exact bytes and returns previous receipt if committed. A crash may leave a private unreferenced file. Manual recovery via existing v2 attachment removal, not automatic undo. No new database tables, dependencies, configuration, container changes or multiuser activation. No combined document/file mutations; create a document first. The existing isolated runner remains disabled until independent acceptance.
+
+Evidence:
+- Files: notes_app/generated_files.py, isolated_payload.py, isolated_runner.py, ai_operations.py, routes.py; frontend/src/AiOperationsDialog.tsx, style.css, frontend/tests/browser-smoke.mjs; tests/test_generated_files.py; scripts/test-isolated-runner.py; docs/generated-files.md, isolated-python.md, script-studio.md, script-library.md; README.md, TODO.md.
+- Local: 149 backend passed, 3 optional live PostgreSQL skipped; 18 new generated-file tests (strict limits, target scope, non-isolated origin rejection, exact preview, separate approval, idempotency, no overwrite, stale/discard, backup/migration, rollback, uncertain commit retry, symlink refusal and fixed bootstrap SDK fixture). 16 frontend passed, TypeScript/Vite production build, manifest and 65 assets verified. Chromium smoke passed generated file text review and byte-exact download, disabled apply before approval, simulated isolated runner and apply receipt, prior real bounded script and v2/v3 regressions. Initial browser selector ambiguity corrected and rerun. Existing Vite large-chunk and Python deprecation warnings remain.
+- [ ] ForgeBridge exact-head CI and merge.
+- [ ] Independent real rootless Podman, live PostgreSQL and deployed/UDA acceptance. Host acceptance script now tests generated file bytes; no actual Podman installed in local executor.
+- [ ] Future: larger outputs, native binary validation/extraction, combined document/file operations and automatic attachment recovery.

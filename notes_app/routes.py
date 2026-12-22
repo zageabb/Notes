@@ -940,9 +940,9 @@ def ai_plan_apply(plan_id):
     except OperationError as exc:
         db.session.rollback()
         return jsonify(error=str(exc)),exc.status
-    except SQLAlchemyError:
+    except (SQLAlchemyError,OSError):
         db.session.rollback()
-        return jsonify(error="Plan could not be applied. No changes were committed."),500
+        return jsonify(error="Plan apply could not be confirmed. Reopen the plan before retrying."),500
 
 
 @bp.post("/api/v3/ai/plans/<plan_id>/undo")

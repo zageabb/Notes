@@ -272,3 +272,10 @@ Script Studio also supports opt-in general-purpose Python against selected docum
 ### Phase 8C: reusable script library
 
 Open **Review → Python Script Studio → Saved script library**. Save the editor source with a name, category, description and runtime, load historical versions, or archive scripts without deleting their history. Optionally allow AI to recommend a script using only its current metadata; loading is not execution. Preview and apply require separate approvals. See [script library](docs/script-library.md).
+
+### Phase 8D: generated file attachments
+
+In the isolated Python runtime, use `attach(note_id, filename, data)` to
+generate a file for an existing selected document. Review the exact file
+and explicitly approve the file-only plan. See [generated file limits and
+recovery](docs/generated-files.md). Real runner acceptance is still required.

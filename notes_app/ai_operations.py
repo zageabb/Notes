@@ -305,6 +305,17 @@ def generate(data):
     return store_plan(snapshot,ops)
 
 
+def validate_stored_operations(payload):
+    from .generated_files import is_file_batch, validate
+    ops, snapshot = payload["operations"], payload["snapshot"]
+    if is_file_batch(ops):
+        origin = payload.get("origin", {})
+        if not isinstance(origin,dict) or origin.get("kind") != "script" or origin.get("runtime") != "notes-podman-python-1":
+            raise OperationError("Only isolated scripts can propose files.")
+        return validate(ops, snapshot, normalized=True)
+    return normalize_operations({"operations":ops},snapshot)
+
+
 def store_plan(snapshot,ops,origin=None):
     lock()
     if fresh_snapshot(snapshot)!=snapshot:
@@ -314,6 +325,8 @@ def store_plan(snapshot,ops,origin=None):
         raise OperationError("Discard or apply an existing plan before creating another.",409)
     payload={"snapshot":snapshot,"operations":ops}
     if origin is not None:payload["origin"]=origin
+    if validate_stored_operations(payload)!=ops:
+        raise OperationError("Invalid normalized operation plan.")
     now=datetime.utcnow()
     plan=AiOperationPlan(id=uuid.uuid4().hex,workspace_id=workspace_id(),digest=digest(payload),status="pending",
                          payload_json=canonical(payload),created_at=now,expires_at=now+TTL,result_json="[]")
@@ -337,13 +350,16 @@ def approve(plan_id,data):
             raise ValueError()
         snapshot=payload["snapshot"]
         # Revalidate the persisted allowlist before any writes; compare exact source/location.
-        ops=normalize_operations({"operations":payload["operations"]},snapshot)
+        ops=validate_stored_operations(payload)
         if ops!=payload["operations"]:
             raise ValueError()
     except (ValueError,KeyError,TypeError,RecursionError):
         raise OperationError("Stored plan is invalid. Discard it.",409) from None
     if fresh_snapshot(snapshot)!=snapshot:
         raise OperationError("A source document or destination changed. Discard and regenerate the plan.",409)
+    from .generated_files import is_file_batch, apply as apply_files
+    if is_file_batch(ops):
+        return apply_files(plan, payload)
     results=[];dest=snapshot["destination"]
     for op in ops:
         if op["action"]=="section_create":
@@ -467,7 +483,7 @@ def validate_plan_record(row,wid):
         if row["resolved_at"] is not None or results:
             raise ValueError("Pending plan has a resolved result.")
         payload=json.loads(row["payload_json"])
-        if digest(payload)!=row["digest"] or normalize_operations({"operations":payload["operations"]},payload["snapshot"])!=payload["operations"]:
+        if digest(payload)!=row["digest"] or validate_stored_operations(payload)!=payload["operations"]:
             raise ValueError("Invalid stored proposal.")
     elif row["payload_json"] or row["resolved_at"] is None or (row["status"]=="applied")!=bool(results):
         raise ValueError("Invalid resolved plan.")

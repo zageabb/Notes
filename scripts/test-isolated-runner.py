@@ -12,7 +12,8 @@ import time
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from flask import Flask
-from notes_app.isolated_runner import IMAGE, run, RunnerError
+from notes_app.isolated_runner import IMAGE, run
+from notes_app.ai_operations import OperationError
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -34,12 +35,16 @@ def main():
             assert ops==[{"action":"update","note_id":1,"content":"NEW fixture"}],ops
             ops=run('from pathlib import Path\nassert not Path("/tmp/fixture.txt").exists()\ncreate("Fixture","Fresh scratch")',snapshot,args.image)
             assert ops[0]["content"]=="Fresh scratch"
+            ops=run('from pathlib import Path\nPath("/tmp/report.txt").write_text("Generated fixture")\nattach(1,"report.txt",Path("/tmp/report.txt").read_bytes())',snapshot,args.image)
+            import base64
+            assert ops[0]["action"]=="attach" and base64.b64decode(ops[0]["data_base64"])==b"Generated fixture"
+
             for script,expected in (('update(999999,content="Unselected")',"selected document"),
                            ('print("x"*1100000)\ncreate("Overflow","invalid")',"output limit"),
                            ('import time\ntime.sleep(35)\ncreate("Timeout","invalid")',None)):
                 start=time.monotonic()
                 try:run(script,snapshot,args.image)
-                except RunnerError as exc:
+                except OperationError as exc:
                     if expected:assert expected in str(exc),str(exc)
                     else:assert 18<=time.monotonic()-start<45,"Timeout did not enforce expected wall clock."
                 else:raise AssertionError("Expected runtime or proposal refusal")

@@ -39,7 +39,7 @@ and trigger exact-name force removal. Independent container timeout and
 auto-removal are also configured; cleanup failure blocks later isolated
 runs until an administrator investigates. Diagnostic stderr is bounded and
 discarded, not persisted; errors show generic failure or script line numbers.
-Scratch files are temporary and are not returned to Notes.
+Scratch files are temporary. Phase 8D can return selected file bytes through the [file SDK](generated-files.md). No host mount is added.
 
 Everything returned by the container is untrusted JSON. The server validates
 it against the existing plan protocol and scoped identities, then persists the
@@ -63,8 +63,7 @@ Available functions are the bounded SDK's `create(title, content)` and
 - `split(source_id, title, content)`: create one split part; submit at least
   two parts per source in the same plan.
 
-Merge/split preserve originals. No delete, section restructuring or attachment
-copying via this runtime. Standard Python syntax, functions, imports and
+Merge/split preserve originals. No delete, section restructuring or existing attachment copying via this runtime. Standard Python syntax, functions, imports and
 libraries preinstalled in the approved image are available. For example:
 
 ```python
@@ -80,7 +79,7 @@ Select a destination for created or moved documents. Existing script limit
 12,000 characters and plan limits (20 operations, 24k chars per output,
 120k combined) apply. AI drafting still targets the bounded SDK; review
 any AI-produced code before separately consenting to an isolated preview.
-Phase 8C adds a [server-side script catalogue](script-library.md); file-return/attachment SDK remains a future increment.
+Phase 8C adds a [server-side script catalogue](script-library.md). Phase 8D adds the [generated file SDK](generated-files.md).
 
 ## Independent acceptance (do not enable yet)
 
