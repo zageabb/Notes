@@ -143,6 +143,12 @@ def validate_snapshot(rows, uploads: Path):
             raise MigrationError("Invalid STE reference.") from None
         if ref["workspace_id"] != wid or ref["scope_key"] != scope_key(wid,None) or ref["version"] < 1 or any(ref[k]!=v for k,v in fields.items()):
             raise MigrationError("Invalid STE reference scope or digest.")
+    from .ai_operations import validate_plan_record
+    for plan in rows["notes_ai_operation_plan"]:
+        try:
+            validate_plan_record(plan,wid)
+        except (ValueError,TypeError,KeyError,AttributeError,RecursionError):
+            raise MigrationError("Invalid AI operation plan record.") from None
     hashes = {}
     for attachment in rows["attachment"]:
         name = attachment["stored_name"]
@@ -202,7 +208,7 @@ def copy_to_postgres(rows, target_uri):
                             conn.execute(table.insert(), row)
                     else:
                         conn.execute(table.insert(), items)
-                if "id" in table.c and items:
+                if "id" in table.c and items and isinstance(table.c.id.type,Integer):
                     seq = conn.execute(text("SELECT pg_get_serial_sequence(:table, 'id')"), {"table": table.name}).scalar()
                     if not seq:
                         raise MigrationError("Destination identity sequence unavailable.")

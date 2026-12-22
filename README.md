@@ -252,3 +252,7 @@ Open **Review → STE vocabulary check** to check the current Markdown body agai
 ### Phase 6B: writing review and approval-bound STE rewrite
 
 Select a procedural or descriptive profile to inspect approximate length and contextual review findings alongside vocabulary. Explicitly request an AI rewrite of the saved body; compare original and proposed Markdown and before/after findings, acknowledge review, apply to draft and save separately. The checker is not a complete implementation of ASD-STE100 and cannot certify compliance. See [writing review limits](docs/ste-reference.md#phase-6b-writing-profiles-and-ai-rewrite).
+
+### Phase 7A: AI document operations
+
+Open **Review → AI document operations**, select saved sources and an optional destination, confirm sending the selected context, and generate a proposal. Review exact before/after Markdown and move destinations, then explicitly approve the atomic batch. Existing documents get recovery revisions and receipts are available in recent plans. No direct model writes, deletion, section operations or multiuser activation. See [operation plan design and limits](docs/ai-document-operations.md).
