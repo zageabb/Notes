@@ -18,18 +18,18 @@ def note(c,title="Before",content="Original",headers=None):
     return c.post("/api/notes",json={"title":title,"content":content},headers=headers or {}).json
 
 
-def target(c,headers=None):
-    n=c.post("/api/notebooks",json={"name":"Target"},headers=headers or {}).json
+def target(c,headers=None,name="Target"):
+    n=c.post("/api/notebooks",json={"name":name},headers=headers or {}).json
     s=c.post("/api/v3/sections",json={"notebook_id":n["id"],"name":"Section"},headers=headers or {}).json
     return {"notebook_id":n["id"],"section_id":s["id"]}
 
 
-def propose(c,monkeypatch,ops,ids=(),dest=None,headers=None,confirm=True):
+def propose(c,monkeypatch,ops,ids=(),dest=None,headers=None,confirm=True,section_ids=None):
     calls=[]
     def model(prompt,**kw):
         calls.append(prompt);return json.dumps({"operations":ops})
     monkeypatch.setattr("notes_app.ai_operations.ollama_generate",model)
-    response=c.post(URL,json={"note_ids":list(ids),"destination":dest,"instruction":"Test operations","confirm_send":confirm},headers=headers or {})
+    response=c.post(URL,json={"note_ids":list(ids),"destination":dest,"instruction":"Test operations","confirm_send":confirm,**({"section_ids":section_ids} if section_ids is not None else {})},headers=headers or {})
     return response,calls
 
 
@@ -166,3 +166,88 @@ def test_concurrent_edit_during_generation_and_hidden_scope(tmp_path,monkeypatch
     result=c.post(URL,json={"note_ids":[a["id"]],"destination":None,"instruction":"Rename","confirm_send":True},headers=HEADERS)
     assert result.status_code==409
     assert c.get(URL,headers=HEADERS).json["plans"]==[]
+
+
+def undo(c,p,**override):
+    return c.post(URL+"/"+p["id"]+"/undo",json={"digest":p["digest"],"confirm":True,**override})
+
+
+def test_recursive_section_move_and_rename(tmp_path,monkeypatch):
+    app=fixture(tmp_path);c=app.test_client()
+    src=target(c);dst=target(c,name="Other notebook")
+    child=c.post("/api/v3/sections",json={"notebook_id":src["notebook_id"],"parent_id":src["section_id"],"name":"Child"}).json
+    a=note(c,"Nested","PRIVATE BODY")
+    c.patch(f"/api/notes/{a['id']}",json={"notebook_id":src["notebook_id"],"section_id":child["id"]})
+    archived=note(c,"Archived","PRIVATE ARCHIVED")
+    trashed=note(c,"Trashed","PRIVATE TRASH")
+    for n,action in ((archived,"archive"),(trashed,"trash")):
+        c.patch(f"/api/notes/{n['id']}",json={"notebook_id":src["notebook_id"],"section_id":child["id"]})
+        assert c.post(f"/api/notes/{n['id']}/{action}",json={}).status_code==200
+    ops=[{"action":"section_create","name":"New section"},{"action":"section_update","section_id":src["section_id"],"name":"Moved","move":True}]
+    r,calls=propose(c,monkeypatch,ops,dest=dst,section_ids=[src["section_id"]])
+    assert r.status_code==201,r.json
+    p=r.json
+    tree=p["plan"]["snapshot"]["sections"][str(src["section_id"])]
+    assert len(tree["sections"])==2 and tree["documents"][0]["id"]==a["id"]
+    assert all(secret not in calls[0] for secret in ["PRIVATE BODY","PRIVATE ARCHIVED","PRIVATE TRASH"])
+    result=apply(c,p)
+    assert result.status_code==200,result.json
+    from notes_app.models import Section
+    with app.app_context():
+        root=db.session.get(Section,src["section_id"])
+        assert (root.name,root.notebook_id,root.parent_id)==("Moved",dst["notebook_id"],dst["section_id"])
+        assert db.session.get(Section,child["id"]).notebook_id==dst["notebook_id"]
+        assert db.session.get(Note,a["id"]).notebook_id==dst["notebook_id"]
+        assert db.session.get(Note,archived["id"]).archived and db.session.get(Note,archived["id"]).notebook_id==dst["notebook_id"]
+        assert db.session.get(Note,trashed["id"]).deleted_at and db.session.get(Note,trashed["id"]).notebook_id==dst["notebook_id"]
+        assert NoteRevision.query.filter_by(id=result.json["result"][1]["recovery"][0]["revision_id"],note_id=a["id"],content="PRIVATE BODY",section_id=child["id"]).count()==1
+    assert result.json["can_undo"] is False
+    assert undo(c,p).status_code==409
+    assert apply(c,p).json==result.json
+
+
+def test_section_stale_and_cycle(tmp_path,monkeypatch):
+    c=fixture(tmp_path).test_client();src=target(c);dst=target(c,name="Other notebook")
+    child=c.post("/api/v3/sections",json={"notebook_id":src["notebook_id"],"parent_id":src["section_id"],"name":"Child"}).json
+    ops=[{"action":"section_update","section_id":src["section_id"],"move":True}]
+    r,calls=propose(c,monkeypatch,ops,dest={"notebook_id":src["notebook_id"],"section_id":child["id"]},section_ids=[src["section_id"]])
+    assert r.status_code==400 and not calls
+    r,calls=propose(c,monkeypatch,ops,dest=dst,section_ids=[src["section_id"],child["id"]])
+    assert r.status_code==400 and not calls
+    p=propose(c,monkeypatch,ops,dest=dst,section_ids=[src["section_id"]])[0].json
+    c.patch(f"/api/v3/sections/{child['id']}",json={"name":"Changed child"})
+    assert apply(c,p).status_code==409
+
+
+def test_merge_split_and_atomic_undo(tmp_path,monkeypatch):
+    c=fixture(tmp_path).test_client();a=note(c);b=note(c,"Second");d=note(c,"Third");dst=target(c)
+    ops=[{"action":"merge","source_ids":[a["id"],b["id"]],"title":"Combined","content":"merged"},
+         {"action":"split","source_ids":[a["id"]],"title":"Part 1","content":"one"},
+         {"action":"split","source_ids":[a["id"]],"title":"Part 2","content":"two"},
+         {"action":"update","note_id":d["id"],"title":"Edited","move":True}]
+    ids=[a["id"],b["id"],d["id"]]
+    assert propose(c,monkeypatch,[ops[1]],ids,dst)[0].status_code==400
+    assert propose(c,monkeypatch,[ops[0],{"action":"update","note_id":a["id"],"title":"Bad"}],ids,dst)[0].status_code==400
+    p=propose(c,monkeypatch,ops,ids,dst)[0].json
+    result=apply(c,p).json
+    assert result["can_undo"] and len(result["result"])==4
+    assert c.get(f"/api/notes/{a['id']}").json["title"]=="Before"
+    assert undo(c,p,confirm=False).status_code==400
+    response=undo(c,p)
+    assert response.status_code==200,response.json
+    assert response.json["status"]=="undone"
+    assert undo(c,p).json==response.json
+    assert apply(c,p).json==response.json
+    assert c.get(f"/api/notes/{d['id']}").json["title"]=="Third"
+    assert c.get(f"/api/notes/{d['id']}").json["section_id"]==d["section_id"]
+    assert len(c.get("/api/search?view=trash").json)==3
+
+
+def test_undo_conflict_is_atomic(tmp_path,monkeypatch):
+    c=fixture(tmp_path).test_client();a=note(c);b=note(c,"Second");dst=target(c)
+    p=propose(c,monkeypatch,[{"action":"update","note_id":a["id"],"title":"New"},
+        {"action":"update","note_id":b["id"],"title":"New second"}],[a["id"],b["id"]],dst)[0].json
+    assert apply(c,p).status_code==200
+    c.patch(f"/api/notes/{b['id']}",json={"content":"Later edit"})
+    assert undo(c,p).status_code==409
+    assert c.get(f"/api/notes/{a['id']}").json["title"]=="New"

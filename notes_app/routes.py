@@ -835,6 +835,21 @@ def ai_plan_apply(plan_id):
         return jsonify(error="Plan could not be applied. No changes were committed."),500
 
 
+@bp.post("/api/v3/ai/plans/<plan_id>/undo")
+def ai_plan_undo(plan_id):
+    from .ai_operations import undo,OperationError
+    try:
+        if request.content_length is None or request.content_length > 4096:
+            raise OperationError("Undo request is too large.",413)
+        return jsonify(undo(plan_id,request.get_json(silent=True)))
+    except OperationError as exc:
+        db.session.rollback()
+        return jsonify(error=str(exc)),exc.status
+    except SQLAlchemyError:
+        db.session.rollback()
+        return jsonify(error="Undo could not be applied. No changes were committed."),500
+
+
 @bp.post("/api/v3/ai/plans/<plan_id>/discard")
 def ai_plan_discard(plan_id):
     from .ai_operations import discard,OperationError

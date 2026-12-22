@@ -255,4 +255,8 @@ Select a procedural or descriptive profile to inspect approximate length and con
 
 ### Phase 7A: AI document operations
 
-Open **Review → AI document operations**, select saved sources and an optional destination, confirm sending the selected context, and generate a proposal. Review exact before/after Markdown and move destinations, then explicitly approve the atomic batch. Existing documents get recovery revisions and receipts are available in recent plans. No direct model writes, deletion, section operations or multiuser activation. See [operation plan design and limits](docs/ai-document-operations.md).
+Open **Review → AI document operations**, select saved sources and an optional destination, confirm sending the selected context, and generate a proposal. Review exact before/after Markdown and move destinations, then explicitly approve the atomic batch. Existing documents get recovery revisions and receipts are available in recent plans. No direct model writes, deletion or multiuser activation. See [operation plan design and limits](docs/ai-document-operations.md).
+
+### Phase 7B: library restructuring and recovery
+
+In the same Review dialog, select saved sources or whole recursive section trees, and an existing destination. Propose section creation, renaming or moving, and non-destructive document merges and splits. Inspect every affected descendant before approval. Document-only batches can be undone atomically when none of the affected documents or locations have changed; section batches have manual recovery receipts. See [operation plan design and limits](docs/ai-document-operations.md).

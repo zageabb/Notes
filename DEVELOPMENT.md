@@ -605,7 +605,7 @@ Priority: High
 Owner/Agent: ChatGPT
 Branch: notes-v3-phase7a-ai-operations
 Depends on: DEV-021 merged.
-Integration status: local implementation validated; ForgeBridge exact-head CI pending.
+Integration status: PR #28 merged at 299c97fe5400f367b5535d2986447c5d7bfbc4c5 after ForgeBridge exact-head success.
 
 Requirement: give the assistant a real multi-document creation/rewrite/rename/move workflow while preserving the user's sole authority over applying changes. Retain scoped ownership, revision recovery, atomicity and Notes v2 fallback. Do not enable arbitrary model database/file access or multiuser admission.
 
@@ -614,5 +614,23 @@ Implementation: private additive notes_ai_operation_plan table with random ID, s
 Evidence:
 - Files: notes_app/ai_operations.py, models.py, routes.py, acl.py, services.py, postgres_schema.py, migrate_postgres.py, workspaces.py; frontend/src/AiOperationsDialog.tsx, main.tsx, style.css, frontend/tests/browser-smoke.mjs; scripts/test-v3-browser.sh; tests/test_ai_operations.py, test_postgresql_live.py; docs/ai-document-operations.md.
 - Local: 87 backend passed, 3 live PG skipped; consent, allowlist, unselected/hidden scope, stale source/destination, concurrent edit during model call, rollback on database failure, recovery revision, attachment retention, retry idempotency, expiry, discard, additive upgrade, migration and backup audit. 16 frontend tests, TypeScript/Vite production build, 65 UDA assets verified. Isolated Chromium acceptance passed actual plan creation and atomic batch application against fixture DB using synthetic model response, blocked apply before acknowledgement, no pre-approval note creation, earlier STE/Markdown/export/v2 regressions.
-- [ ] ForgeBridge exact-head CI and merge.
+- [x] ForgeBridge exact-head CI passed at 2a716c2447b25a25268bf9b9ef03d04d9057ef5b; PR #28 merged.
 - [ ] Independent actual configured model, live PostgreSQL, production deployment and user acceptance. Phase 7B: recursive section operation plans and richer recovery, followed by Script Studio.
+
+### DEV-023 — Notes 3 Phase 7B: advanced library restructuring and recovery
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase7b-restructure
+Depends on: DEV-022 merged.
+Integration status: local implementation validated; ForgeBridge exact-head CI pending.
+
+Requirement: expand AI operation plans to recursive sections, document merging/splitting, larger batches and safer recovery while maintaining the explicit plan approval boundary.
+
+Implementation: extend the existing plan JSON protocol (no new tables or dependencies): 12 individually selected saved docs, 20 operations, 120k combined body characters, 24k per body; up to 8 disjoint section roots, 250 sections, 1,000 descendant documents, 350k serialized section metadata characters. Explicit consent discloses section metadata including archive/Trash, never sends descendant bodies or attachments. Snapshot full selected tree and ancestor location, reject overlapping selections or destinations inside selected trees. Create sections under chosen existing parent; rename/move selected roots using existing deterministic section movement logic; preserve descendants, IDs, archive/Trash states and attachments, force recovery revisions for affected notes on moves. Merge and split create new outputs and keep original selected source documents unchanged; no attachment copying, silent rewrites or source archival. Review lists all affected descendant IDs/titles/status; atomic transaction and idempotent approval. Receipts record previous section details and path and move recovery revisions. Document-only batches can be explicitly undone as one transaction using post-apply note/location fingerprints including tags and attachment metadata; restore former revision and path or move new outputs to Trash, with further forced revision and idempotent receipt. Undo fails closed on later edits, missing revision or changed location. Prior 7A plans remain valid; earlier receipts and section/mixed batches require manual undo. No schema, dependency, container, multiuser or deployment change.
+
+Evidence:
+- Files: notes_app/ai_operations.py, routes.py, acl.py; frontend/src/AiOperationsDialog.tsx, frontend/tests/browser-smoke.mjs; scripts/test-v3-browser.sh; tests/test_ai_operations.py; docs/ai-document-operations.md, README.md, TODO.md.
+- Local: 91 backend passed, 3 optional live PostgreSQL skipped; recursive cross-notebook move, archive/Trash retention, descendant metadata-only prompt, cycle/overlap rejection, stale ancestor, merge/split source protection, undo/replay and atomic conflict refusal. 16 frontend tests, TypeScript/Vite build, 65 UDA assets verified; isolated Chromium smoke passed real plan apply, explicit undo, section creation and existing v2/export/STE regressions against a fixture DB with synthetic model.
+- [ ] ForgeBridge exact-head CI and merge.
+- [ ] Independent actual configured model, live PostgreSQL, UDA and user acceptance. Automatic section/mixed batch undo and attachment/archival operations remain future work; next increment isolated Python Script Studio.
