@@ -71,3 +71,26 @@ def test_pg_verified_migration_and_identity_sequences(pg_uri, tmp_path):
     with app.app_context():
         from notes_app.models import db
         db.engine.dispose()
+
+
+def test_pg_additive_access_plan_schema_and_rehearsal(pg_uri, tmp_path):
+    from test_workspaces import config, HEADERS, URL
+    from notes_app.models import db
+    settings = {**config(tmp_path), "SQLALCHEMY_DATABASE_URI": pg_uri}
+    app = create_app(settings)
+    c = app.test_client()
+    doc = c.post("/api/notes", json={"title": "Existing document"}, headers=HEADERS).json
+    with app.app_context():
+        db.session.execute(text("DROP TABLE notes_workspace_access_plan_event"))
+        db.session.commit()
+        db.engine.dispose()
+    app = create_app(settings)
+    c = app.test_client()
+    assert c.get(f"/api/notes/{doc['id']}", headers=HEADERS).json["title"] == "Existing document"
+    assert c.post(URL, json={"confirm": True}, headers=HEADERS).status_code == 201
+    response = c.post("/api/v3/workspace/access-plan", headers=HEADERS,
+                      json={"principal": "future@example.invalid", "role": "editor", "expected_event_id": 0, "confirm": True})
+    assert response.status_code == 201 and response.json["active_access"] is False
+    assert c.get("/api/notebooks", headers={**HEADERS, "X-UDA-User": "future@example.invalid"}).status_code == 403
+    with app.app_context():
+        db.engine.dispose()

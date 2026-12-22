@@ -142,12 +142,42 @@ function MoveDialog({target,initial,notebooks,sections,onClose,onMove}:{target:M
   </form></dialog>
 }
 type PrivateWorkspaceState={available:boolean;provisioned:boolean;multiuser:false;workspace?:{id:number;name:string;role:'owner'}};
+type PlannedRole='admin'|'editor'|'reviewer'|'viewer';
+type AccessEvent={id:number;principal:string;previous_role:PlannedRole|null;role:PlannedRole|null;actor_id:number;created_at:string};
+type AccessPlan={active_access:false;entries:AccessEvent[];recent_audit:AccessEvent[]};
+function AccessPlanPanel({busy,onBusy}:{busy:boolean;onBusy:(value:boolean)=>void}){
+  const [plan,setPlan]=useState<AccessPlan|null>(null),[email,setEmail]=useState(''),[selected,setSelected]=useState<AccessEvent|null>(null);
+  const [role,setRole]=useState<PlannedRole|''>('viewer'),[confirmed,setConfirmed]=useState(false),[error,setError]=useState('');
+  const [loading,setLoading]=useState(true);
+  async function reload(){setLoading(true);setError('');setConfirmed(false);setSelected(null);setEmail('');try{setPlan(await api<AccessPlan>('api/v3/workspace/access-plan'))}catch(e){setPlan(null);setError(String(e))}finally{setLoading(false)}}
+  useEffect(()=>{void reload()},[]);
+  function pick(entry:AccessEvent|null){setSelected(entry);setEmail(entry?.principal??'');setRole(entry?.role??'viewer');setConfirmed(false)}
+  async function save(){
+    if(!confirmed||busy||!plan||!email.trim())return;
+    onBusy(true);setError('');
+    try{setPlan(await api<AccessPlan>('api/v3/workspace/access-plan',{method:'POST',body:JSON.stringify({principal:email.trim(),role:role||null,expected_event_id:selected?.id??0,confirm:true})}));pick(null)}
+    catch(e){setError(e instanceof Error?e.message:String(e));setConfirmed(false)}finally{onBusy(false)}
+  }
+  return <section className="access-plan">
+    <h3>Planned access</h3><p>Prepare future members and roles. No invitations are sent and no access is granted. Only you can currently sign in.</p>
+    <div className="actions"><button type="button" disabled={busy||loading} onClick={()=>void reload()}>Refresh</button><button type="button" disabled={busy||loading||!plan} onClick={()=>pick(null)}>New entry</button></div>
+    {loading&&<p role="status">Loading access plan…</p>}
+    {plan&&<><div className="access-plan-list">{plan.entries.length?plan.entries.map(entry=><button type="button" key={entry.id} disabled={busy} className={selected?.id===entry.id?'active':''} onClick={()=>pick(entry)}><span>{entry.principal}</span><small>{entry.role??'Withdrawn'}</small></button>):<p>No planned members.</p>}</div>
+      <label>Email address<input type="email" value={email} readOnly={!!selected} maxLength={254} disabled={busy} onChange={e=>{setEmail(e.target.value);setConfirmed(false)}}/></label>
+      <label>Planned role<select value={role} disabled={busy} onChange={e=>{setRole(e.target.value as PlannedRole|'');setConfirmed(false)}}>{selected&&<option value="">Withdraw access plan</option>}<option value="viewer">Viewer</option><option value="reviewer">Reviewer</option><option value="editor">Editor</option><option value="admin">Administrator</option></select></label>
+      <label className="workspace-confirm"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/>Confirm this change to the future access plan.</label>
+      <button type="button" className="primary" disabled={busy||!confirmed||!email.trim()} onClick={()=>void save()}>Save planned change</button>
+      <details><summary>Recent audit history ({plan.recent_audit.length})</summary><ul className="access-plan-audit">{plan.recent_audit.map(event=><li key={event.id}><span>{event.principal}: {event.previous_role??'None'} → {event.role??'Withdrawn'}</span><small>{new Date(event.created_at).toLocaleString()}</small></li>)}</ul></details>
+    </>}
+    {error&&<p role="alert" className="notice">{error}</p>}
+  </section>
+}
 function PrivateWorkspaceDialog({state,onChange,onClose}:{state:PrivateWorkspaceState;onChange:(state:PrivateWorkspaceState)=>void;onClose:()=>void}){
   const dialog=useRef<HTMLDialogElement>(null),[backup,setBackup]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   useEffect(()=>{dialog.current?.showModal()},[]);
-  async function provision(e:React.FormEvent){e.preventDefault();if(!backup||busy)return;setBusy(true);setError('');try{const result=await api<PrivateWorkspaceState>('api/v3/workspace/bootstrap',{method:'POST',body:JSON.stringify({confirm:true})});onChange(result)}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
+  async function provision(e:React.FormEvent){e.preventDefault();if(state.provisioned||!backup||busy)return;setBusy(true);setError('');try{const result=await api<PrivateWorkspaceState>('api/v3/workspace/bootstrap',{method:'POST',body:JSON.stringify({confirm:true})});onChange(result)}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
   return <dialog ref={dialog} className="import-dialog" aria-label="Private workspace" onCancel={e=>{e.preventDefault();if(!busy)onClose()}}><form onSubmit={provision}>
-    <h2>Private workspace</h2>{state.provisioned?<><p>{state.workspace?.name} · Owner</p><p>All current notebooks belong to your private workspace. Sharing is not available yet.</p></>:<><p>Assign your existing notebooks, sections, notes, attachments and history to your verified UDA owner account. No other users will be admitted.</p><p>This establishes the ownership boundary. After provisioning, the service cannot return to unauthenticated legacy access. Keep a verified backup and follow the deployment recovery procedure.</p><label className="workspace-confirm"><input type="checkbox" checked={backup} onChange={e=>setBackup(e.target.checked)} disabled={busy}/>I have verified a current backup and want to establish private ownership.</label></>}
+    <h2>Private workspace</h2>{state.provisioned?<><p>{state.workspace?.name} · Owner</p><p>All current notebooks belong to your private workspace. Sharing is not available yet.</p><AccessPlanPanel busy={busy} onBusy={setBusy}/></>:<><p>Assign your existing notebooks, sections, notes, attachments and history to your verified UDA owner account. No other users will be admitted.</p><p>This establishes the ownership boundary. After provisioning, the service cannot return to unauthenticated legacy access. Keep a verified backup and follow the deployment recovery procedure.</p><label className="workspace-confirm"><input type="checkbox" checked={backup} onChange={e=>setBackup(e.target.checked)} disabled={busy}/>I have verified a current backup and want to establish private ownership.</label></>}
     {error&&<p role="alert" className="notice">{error}</p>}<div className="actions">{!state.provisioned&&<button className="primary" type="submit" disabled={!backup||busy}>{busy?'Provisioning…':'Provision private workspace'}</button>}<button type="button" onClick={onClose} disabled={busy}>Close</button></div>
   </form></dialog>
 }
@@ -325,7 +355,7 @@ function Workspace(){
   }
   const layoutStyle={'--navigation-width':layout.navigationWidth+'px','--assistant-width':layout.assistantWidth+'px','--split-first':layout.split+'fr','--split-second':(100-layout.split)+'fr'} as React.CSSProperties;
   return <div className="workspace" style={layoutStyle}>
-    <header className="top"><div className="brand"><span className="logo">N</span><strong>Notes</strong><small>3.0 · Phase 2B.1</small></div><input className="search" aria-label="Search workspace" placeholder="Search workspace…" value={query} onChange={e=>setQuery(e.target.value)}/><select className="search-scope" aria-label="Search scope" value={searchScope} onChange={e=>setSearchScope(e.target.value)}><option value="all">All notebooks</option><option value="notebook" disabled={folder===null}>Selected notebook</option><option value="section" disabled={selectedSection===null}>Selected section</option></select><div className="topActions">{workspaceState?.available&&<button onClick={()=>setWorkspaceOpen(true)} disabled={busy||dirty}>{workspaceState.provisioned?'Private workspace':'Set up workspace'}</button>}<button onClick={()=>setLeft(!left)} aria-label="Toggle navigation" aria-expanded={left}>Navigation</button><button onClick={()=>setRight(!right)} aria-label="Toggle assistant" aria-expanded={right}>Assistant</button><button onClick={()=>patchLayout({dark:!dark})}>{dark?'Light':'Dark'}</button><a href={url('')} className="button" onClick={e=>{if(!allowLeave())e.preventDefault()}}>Notes v2</a></div></header>
+    <header className="top"><div className="brand"><span className="logo">N</span><strong>Notes</strong><small>3.0 · Phase 2B.3B</small></div><input className="search" aria-label="Search workspace" placeholder="Search workspace…" value={query} onChange={e=>setQuery(e.target.value)}/><select className="search-scope" aria-label="Search scope" value={searchScope} onChange={e=>setSearchScope(e.target.value)}><option value="all">All notebooks</option><option value="notebook" disabled={folder===null}>Selected notebook</option><option value="section" disabled={selectedSection===null}>Selected section</option></select><div className="topActions">{workspaceState?.available&&<button onClick={()=>setWorkspaceOpen(true)} disabled={busy||dirty}>{workspaceState.provisioned?'Private workspace':'Set up workspace'}</button>}<button onClick={()=>setLeft(!left)} aria-label="Toggle navigation" aria-expanded={left}>Navigation</button><button onClick={()=>setRight(!right)} aria-label="Toggle assistant" aria-expanded={right}>Assistant</button><button onClick={()=>patchLayout({dark:!dark})}>{dark?'Light':'Dark'}</button><a href={url('')} className="button" onClick={e=>{if(!allowLeave())e.preventDefault()}}>Notes v2</a></div></header>
     <nav className="tabs" aria-label="Editor tools">{['Home','Insert','Review','Export'].map(x=><button className={ribbon===x?'active':''} onClick={()=>setRibbon(x)} key={x}>{x}</button>)}</nav>
     <div className="ribbon">
       {ribbon==='Home'&&<><button onClick={create} disabled={busy} className="primary">+ New document</button><button onClick={()=>setImportOpen(true)} disabled={busy}>Import Markdown</button><button onClick={save} disabled={!dirty||busy||!!note?.deleted}>Save</button><button onClick={()=>insert('**','**')} disabled={!editable}>Bold</button><button onClick={()=>insert('*','*')} disabled={!editable}>Italic</button><button onClick={()=>insert('\n## ')} disabled={!editable}>Heading</button><button onClick={()=>insert('\n- ')} disabled={!editable}>List</button></>}

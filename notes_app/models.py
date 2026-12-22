@@ -41,6 +41,24 @@ class WorkspaceMembership(db.Model):
     __table_args__ = (db.CheckConstraint("role IN ('owner','admin','editor','reviewer','viewer')", name="workspace_membership_role"),)
 
 
+class WorkspaceAccessPlanEvent(db.Model):
+    """Owner-approved future roster change; never an active membership."""
+    __tablename__ = "notes_workspace_access_plan_event"
+    id = db.Column(id_type, primary_key=True)
+    workspace_id = db.Column(id_type, db.ForeignKey("notes_workspace.id"), nullable=False, index=True)
+    actor_id = db.Column(id_type, db.ForeignKey("notes_account.id"), nullable=False)
+    principal = db.Column(db.String(254), nullable=False)
+    previous_role = db.Column(db.String(16), nullable=True)
+    role = db.Column(db.String(16), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (
+        db.CheckConstraint("role IS NULL OR role IN ('admin','editor','reviewer','viewer')", name="access_plan_role"),
+        db.CheckConstraint("previous_role IS NULL OR previous_role IN ('admin','editor','reviewer','viewer')", name="access_plan_previous_role"),
+        db.Index("ix_access_plan_principal", "workspace_id", "principal", "id"),
+        {"sqlite_autoincrement": True},
+    )
+
+
 class Notebook(db.Model):
     __tablename__ = "notebook"
     id = db.Column(id_type, primary_key=True)

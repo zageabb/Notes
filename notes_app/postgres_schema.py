@@ -1,7 +1,7 @@
 """PostgreSQL schema version 1; no destructive upgrade of existing tables."""
 from sqlalchemy import inspect, text
 
-from .models import db
+from .models import db, WorkspaceAccessPlanEvent
 
 SCHEMA_LOCK = 7834205309
 SEARCH_INDEX = """
@@ -16,9 +16,9 @@ def create_schema_on_connection(conn):
     conn.execute(text(SEARCH_INDEX))
 
 
-def validate_schema(conn):
+def validate_schema(conn, omit=()):
     inspection = inspect(conn)
-    expected = {t.name: {c.name for c in t.columns} for t in db.metadata.sorted_tables}
+    expected = {t.name: {c.name for c in t.columns} for t in db.metadata.sorted_tables if t.name not in omit}
     tables = set(inspection.get_table_names())
     if not set(expected).issubset(tables):
         raise RuntimeError("Incomplete PostgreSQL Notes schema; use the documented migration/recovery procedure.")
@@ -54,6 +54,12 @@ def initialise_postgres(engine):
                 raise RuntimeError("Notes requires a dedicated empty PostgreSQL schema.")
             create_schema_on_connection(conn)
         else:
+            # Only this explicitly additive table may be missing from a valid v1
+            # schema; never create around a mismatched or incomplete base.
+            plan = WorkspaceAccessPlanEvent.__table__
+            if plan.name not in tables:
+                validate_schema(conn, omit=(plan.name,))
+                plan.create(conn)
             validate_schema(conn)
             conn.execute(text(SEARCH_INDEX))
         validate_schema(conn)

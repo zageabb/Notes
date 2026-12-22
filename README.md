@@ -144,3 +144,10 @@ When UDA owner mode has been activated and independently verified, Notes v3 expo
 ## Phase 2B.2: PostgreSQL compatibility
 
 SQLite remains the default. Install the separate optional driver profile and follow [PostgreSQL migration and rehearsal](docs/NOTES_POSTGRESQL.md) to validate a backup and explicitly copy into an empty test database. Do not change the production database URI until real PostgreSQL validation, backup and cutover approval are complete.
+
+### Phase 2B.3B.1: prepare future workspace members
+
+After explicit private workspace adoption, the owner can plan, amend or withdraw
+future member roles in the Private workspace dialog. Changes are audited and
+included in workspace backup. This does not invite or authenticate other users;
+the owner gate remains in force. See the [identity design](docs/NOTES_V3_IDENTITY.md).

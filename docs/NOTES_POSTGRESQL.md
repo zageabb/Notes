@@ -82,7 +82,7 @@ and permission boundaries are accepted.
 Existing Notes CI 1.1 remains unchanged; the optional driver is separate
 from the dependency list that the offline CI image verifies. Ordinary
 `pytest` runs SQLite regression and source migration dry-run tests and
-skips two live PostgreSQL tests unless an explicit isolated test URI is set.
+skips three live PostgreSQL tests unless an explicit isolated test URI is set.
 Never count these skips as PostgreSQL acceptance.
 
 A new *approved* integration image/plan will need PostgreSQL server binaries
@@ -104,3 +104,10 @@ For an existing **disposable** PG test database with name beginning
 `notes_test`, explicit `NOTES_TEST_POSTGRES_URI` may also be supplied to
 `python -m pytest -q tests/test_postgresql_live.py`; the tests create and
 drop only their own random schemas. Do not use production.
+
+
+Phase 2B.3B.1 adds only the access-plan audit table. PostgreSQL startup validates
+the pre-existing schema under its schema lock before adding this one table.
+The new live regression covers this upgrade and the owner-only staged roster.
+For SQLite-to-PostgreSQL copying, migrate an isolated backup to the current
+Notes schema first, so the full audit table can be validated and copied.
