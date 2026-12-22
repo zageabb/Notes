@@ -217,3 +217,17 @@ html,body,#notes-workspace{height:100%;width:100%;overflow:hidden}
 .compare-full{position:fixed;inset:0;z-index:8;background:var(--panel);padding:16px}
 .compare-recovery{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
 .compare-recovery input{margin:0}
+
+.change-review{display:flex;flex:1;min-height:0;min-width:0;flex-direction:column;gap:6px;overflow:hidden}
+.change-review .compare-toolbar{flex-shrink:0}
+.change-review p{font-size:12px;margin:0}
+.change-list{overflow:auto;min-height:0;flex:1;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+.change-item{border:1px solid var(--line);border-radius:5px;background:var(--panel);padding:8px}
+.change-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;margin-bottom:6px}
+.change-head label{display:flex;align-items:center;gap:6px}
+.change-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;font-size:12px}
+.change-pair pre{font:12px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0;padding:9px;border-radius:4px;max-height:300px;overflow:auto}
+.change-before{background:color-mix(in srgb,var(--panel) 87%,#d44);border-left:3px solid #b64b4b}
+.change-after{background:color-mix(in srgb,var(--panel) 87%,#3a6);border-left:3px solid #39845b}
+.change-item.rejected{opacity:.8;border-style:dashed}
+@media(max-width:760px){.change-pair{grid-template-columns:1fr}}

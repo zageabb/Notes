@@ -216,3 +216,44 @@ test('comparison recovery is bound to identity, source revision and age; no orig
   assert.equal(comparisonCheckpoint({...proposal,steComparison:{} as any},note,base,identity,now),null);
   assert.equal(comparisonCheckpoint(proposal,note,{...base,title:'Changed'},identity,now),null);
 });
+
+import {compareMarkdown,selectedMarkdown,headingAnchors,alignedScroll} from './comparison.ts';
+test('Markdown comparison reconstructs both versions exactly including line endings and partial changes',()=>{
+  const original='# Title\r\n\r\nDelete me\r\n\r\nKeep this\r\n\r\nReplace 😀\r\nEnd';
+  const revised='# New title\r\n\r\n\r\nKeep this\r\n\r\nRevised 😀\r\nEnd\r\nExtra';
+  const diff=compareMarkdown(original,revised);
+  assert.equal(diff.chunks.map(c=>c.before).join(''),original);
+  assert.equal(selectedMarkdown(diff,new Set()),revised);
+  const changes=diff.chunks.flatMap((c,i)=>c.kind==='change'?[i]:[]);
+  assert.ok(changes.length>=2);
+  assert.equal(selectedMarkdown(diff,new Set(changes)),original);
+  const partial=selectedMarkdown(diff,new Set(changes.slice(1)));
+  assert.ok(partial.startsWith('# New title\r\n'));
+  assert.ok(partial.endsWith('Replace 😀\r\nEnd'));
+  assert.match(partial,/Keep this/);
+  for(const [a,b] of [['','\n'],['\n',''],['a\r','a\n'],['one\nrepeat\nrepeat\nlast','one\nrepeat\nlast'],['same','same']]){
+    const d=compareMarkdown(a,b);
+    assert.equal(d.chunks.map(c=>c.before).join(''),a);
+    assert.equal(selectedMarkdown(d,new Set()),b);
+  }
+});
+test('large divergent comparison is bounded, retaining unchanged prefix and suffix',()=>{
+  const a='head\n'+Array.from({length:2000},(_,i)=>'a'+i+'\n').join('')+'end';
+  const b='head\n'+Array.from({length:2000},(_,i)=>'b'+i+'\n').join('')+'end';
+  const d=compareMarkdown(a,b);
+  assert.equal(d.coarse,true);assert.equal(d.chunks.length,3);
+  assert.equal(selectedMarkdown(d,new Set([1])),a);
+  assert.equal(selectedMarkdown(d,new Set()),b);
+});
+test('heading scrolling aligns unique ordered anchors in both directions, with proportional fallback',()=>{
+  const l=[{text:'Intro',offset:0},{text:'  Section   A ',offset:100},{text:'Repeat',offset:200},{text:'Repeat',offset:250},{text:'Section B',offset:350},{text:'Moved',offset:500}];
+  const r=[{text:'Moved',offset:50},{text:'section a',offset:300},{text:'Repeat',offset:400},{text:'Section B',offset:550}];
+  const anchors=headingAnchors(l,r,600,900);
+  assert.deepEqual(anchors,[{left:100,right:300},{left:350,right:550}]);
+  assert.equal(alignedScroll(100,600,900,anchors,true),300);
+  assert.equal(alignedScroll(550,600,900,anchors,false),350);
+  assert.equal(alignedScroll(225,600,900,anchors,true),425);
+  assert.equal(alignedScroll(600,600,900,anchors,true),900);
+  assert.equal(alignedScroll(300,600,900,[],true),450);
+  assert.equal(alignedScroll(300,0,900,[],true),0);
+});

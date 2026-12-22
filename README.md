@@ -335,3 +335,20 @@ revisions and attachment files remain unchanged. Attachment records are
 not duplicated; Markdown links to the original attachments continue to
 refer to the original files. Verify the library before retrying a copy
 if a network or database error leaves its result uncertain.
+
+### Selective comparison changes and heading alignment (DEV-029C)
+
+In Compare, select **Changes** to review line-level additions, deletions
+and modifications side by side. Keep or reject each contiguous change, then
+select **Use selected changes**. This updates the proposed draft only;
+the original remains unchanged until the normal Apply to draft and Save
+actions. Review the rendered result because related Markdown changes
+(such as a table or fenced block) may depend on one another. STE evidence
+remains tied to its exact proposal, so selective editing is disabled for
+STE proposals. Very large divergent ranges are grouped into a single
+change to limit computation.
+
+When both comparison panes show rendered Markdown, sync scroll aligns
+unique matching headings in document order, interpolating between them.
+Repeated, moved or unmatched headings are ignored; the original
+proportional behaviour remains the fallback, including in source mode.

@@ -84,7 +84,7 @@
 - [ ] Phase 8E: generated file receipt-bound undo and retryable cleanup — DEV-028, CI passed and merged; independent acceptance pending.
 - [ ] Phase 8F: combined document/attachment plans — DEV-030, CI passed and merged; independent acceptance pending.
 - [ ] DEV-029A: comparison workspace foundation, CI passed and merged; independent acceptance pending.
-- [ ] DEV-029B: Save as new and opt-in tab-local recovery — CI and independent acceptance pending.\n- [ ] DEV-029C onward: streaming, heading alignment, partial acceptance and optional durable recovery.
+- [ ] DEV-029B: Save as new and opt-in tab-local recovery — CI passed and merged; independent acceptance pending.\n- [ ] DEV-029C: selective line-level changes and heading alignment — CI and independent acceptance pending.\n- [ ] DEV-029D onward: streaming, historical comparisons and optional durable recovery.
 - [ ] Larger file outputs and file restore/redo.
 - [ ] Sharing and comments; optional real-time co-authoring.
 - [ ] Independent compatibility, migration and rollback acceptance before promotion.
