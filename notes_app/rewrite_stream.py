@@ -14,7 +14,8 @@ def event(kind, **fields):
 
 def normalize_content(value):
     value = value.strip()
-    fenced = re.match(r"^```(?:markdown)?\s*(.*?)\s*```$", value, flags=re.S | re.I)
+    # Only remove an explicit Markdown response wrapper, not a technical block.
+    fenced = re.match(r"^```(?:markdown|md)[ \t]*\r?\n(.*?)\r?\n```[ \t]*$", value, flags=re.S | re.I)
     return fenced.group(1) if fenced else value
 
 

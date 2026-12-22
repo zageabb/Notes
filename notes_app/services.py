@@ -18,6 +18,7 @@ from sqlalchemy import text, literal_column, func
 from werkzeug.utils import secure_filename
 
 from .acl import scoped_query, workspace_id
+from .rewrite_stream import normalize_content
 from .models import Account, Attachment, Note, NoteRevision, Notebook, Section, Tag, Workspace, WorkspaceMembership, WorkspaceAccessPlanEvent, db
 
 
@@ -618,10 +619,7 @@ def run_skill(note: Note, skill_name: str, instruction: str = "", include_knowle
     if mode == "title":
         return {**extra, "kind": "title", "skill": skill_name, "value": result.strip().strip('"').splitlines()[0][:200]}
     if mode == "content":
-        value = result
-        fenced = re.match(r"^```(?:markdown)?\s*(.*?)\s*```$", result, flags=re.S | re.I)
-        if fenced:
-            value = fenced.group(1)
+        value = normalize_content(result)
         return {**extra, "kind": "content", "skill": skill_name, "value": value}
     return {**extra, "kind": "answer", "skill": skill_name, "value": result}
 
