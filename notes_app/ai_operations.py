@@ -302,6 +302,10 @@ def generate(data):
     except (ValueError,RecursionError):
         raise OperationError("AI did not return valid operation JSON. No changes were made.") from None
     ops=normalize_operations(decoded,snapshot)
+    return store_plan(snapshot,ops)
+
+
+def store_plan(snapshot,ops,origin=None):
     lock()
     if fresh_snapshot(snapshot)!=snapshot:
         raise OperationError("Selected documents or destination changed while planning. Generate a new plan.",409)
@@ -309,6 +313,7 @@ def generate(data):
     if plans().filter_by(status="pending").count()>=20:
         raise OperationError("Discard or apply an existing plan before creating another.",409)
     payload={"snapshot":snapshot,"operations":ops}
+    if origin is not None:payload["origin"]=origin
     now=datetime.utcnow()
     plan=AiOperationPlan(id=uuid.uuid4().hex,workspace_id=workspace_id(),digest=digest(payload),status="pending",
                          payload_json=canonical(payload),created_at=now,expires_at=now+TTL,result_json="[]")
@@ -381,6 +386,8 @@ def approve(plan_id,data):
     db.session.flush()
     if all("note_id" in r for r in results):
         for r in results:r["after_digest"]=note_fingerprint(scoped_get(Note,r["note_id"]))
+    if "origin" in payload:
+        for r in results:r["origin"]=payload["origin"]
     close(plan,"applied");plan.result_json=canonical(results)
     db.session.commit()
     return summary(plan)

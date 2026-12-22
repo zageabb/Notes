@@ -25,7 +25,8 @@ Notes remains fast for personal notes while becoming a technical document worksp
 | 5 | Dictionary management | Organisation/workspace/document scopes, terminology noun/verb meaning/POS, abbreviation expansion, import/export, review |
 | 6 | STE Issue 9 assessment | Local authorised standard import; vocabulary word-by-word offsets, forms, POS and meanings, writing rules; procedural/descriptive profiles; manual review and no false certification |
 | 7 | AI operations and proposals; permission-filtered Knowledge retrieval and source citations | Selected or complete docs, sections, attachments, tables, moves/merge/split/creation/deletion, dictionary operations, chunked context; approval-bound exact target/revision; no silent mutations or raw DB/filesystem writes |
-| 8 | Script Studio and SDK | Isolated local Podman, staged copies, no default network, secrets/host paths blocked, quotas and logs; dry run and explicit approval before promotion |
+| 8A | Script Studio and bounded Python-syntax document SDK | No arbitrary Python execution or dependency/container changes; immutable local preview, explicit digest approval, limits, scope, recovery, AI draft opt-in |
+| 8B | General-purpose Python isolated runner | Approved rootless Podman image, staged copies, no default network, secrets/host paths blocked, quotas and logs; dry run and explicit approval before promotion |
 | 9 | Sharing and controlled collaboration | Personal/shared workspaces, owner/editor/reviewer/viewer, groups and optional scoped/expires links, comments, revision review, locks/conflict prevention |
 | 10 | Optional real-time collaboration | Self-hosted Yjs/Hocuspocus spike, authorised sync and persistence, recovery/conflict/ACL tests, AI proposals revalidated against revision |
 | 11 | Production hardening and migration | Full backups and rollback tested; multiuser access isolation; browser/device acceptance; CI via ForgeBridge; separately approved deployment |

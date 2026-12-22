@@ -623,7 +623,7 @@ Priority: High
 Owner/Agent: ChatGPT
 Branch: notes-v3-phase7b-restructure
 Depends on: DEV-022 merged.
-Integration status: local implementation validated; ForgeBridge exact-head CI pending.
+Integration status: PR #29 merged at a96b6a917ce4c8f5380b37517f74795fa92dbbae after ForgeBridge exact-head success.
 
 Requirement: expand AI operation plans to recursive sections, document merging/splitting, larger batches and safer recovery while maintaining the explicit plan approval boundary.
 
@@ -632,5 +632,23 @@ Implementation: extend the existing plan JSON protocol (no new tables or depende
 Evidence:
 - Files: notes_app/ai_operations.py, routes.py, acl.py; frontend/src/AiOperationsDialog.tsx, frontend/tests/browser-smoke.mjs; scripts/test-v3-browser.sh; tests/test_ai_operations.py; docs/ai-document-operations.md, README.md, TODO.md.
 - Local: 91 backend passed, 3 optional live PostgreSQL skipped; recursive cross-notebook move, archive/Trash retention, descendant metadata-only prompt, cycle/overlap rejection, stale ancestor, merge/split source protection, undo/replay and atomic conflict refusal. 16 frontend tests, TypeScript/Vite build, 65 UDA assets verified; isolated Chromium smoke passed real plan apply, explicit undo, section creation and existing v2/export/STE regressions against a fixture DB with synthetic model.
-- [ ] ForgeBridge exact-head CI and merge.
+- [x] ForgeBridge exact-head CI passed at 258507fa56c5dd7cf3b4717d545a991881571cef; PR #29 merged.
 - [ ] Independent actual configured model, live PostgreSQL, UDA and user acceptance. Automatic section/mixed batch undo and attachment/archival operations remain future work; next increment isolated Python Script Studio.
+
+### DEV-024 — Notes 3 Phase 8A: Python Script Studio and bounded document SDK
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase8a-script-studio
+Depends on: DEV-023 merged.
+Integration status: local implementation validated; ForgeBridge exact-head CI pending.
+
+Requirement: enable owner-authored scripts to create, modify and move documents, with exact preview and user approval, without permitting arbitrary code in the Flask process or requiring the deferred container upgrade. Offer optional AI script authoring, not automatic execution.
+
+Implementation: owner-only local preview API interprets a closed Python AST subset using inert selected-note id/title/body values. No eval/exec/compile, arbitrary attribute dispatch, files, imports, networking, external packages or DB objects. Allowlisted assignments, for/if, comparisons, string methods, simple f-strings, bounded indexing/slices, create/update SDK. 12k script chars, 1,000 AST nodes, 4,000 steps, 4M text work units, 64 variables, 512 list items, 48k intermediate text chars; existing 12 sources / 20 operations / 24k per body / 120k combined plan limits. Preview releases initial snapshot transaction before interpreting and uses the existing locked immutable plan persistence path, source/destination revalidation, explicit digest approval, revision recovery, idempotent apply and conditional undo. Plan and receipt retain runtime and UTF-8 script SHA-256, not source script; backup/migration retain audit. Optional separate AI draft endpoint sends only explicit instructions and static SDK description, returns editable source; never executes or applies it. Script Studio reuses plan dialog and history, code editor, .py local import/export, example, SDK help, AI draft and separate local preview confirmation. No new tables, dependencies, container changes, production deployment or multiuser activation. General-purpose Python requires a separate approved isolated runner (Phase 8B), not the restricted interpreter.
+
+Evidence:
+- Files: notes_app/script_studio.py, ai_operations.py, routes.py, acl.py; frontend/src/AiOperationsDialog.tsx, main.tsx, style.css, frontend/tests/browser-smoke.mjs; tests/test_script_studio.py; docs/script-studio.md, NOTES_V3_DESIGN.md; README.md, TODO.md.
+- Local: 110 backend tests passed, 3 optional live PostgreSQL skipped, including 19 Script Studio tests for syntax/operation allowlists, resource limits, no unselected sources, AI-free execution, owner and consent gates, stale plans, exact digest, attachment/revision preservation, idempotency, undo, backup and migration provenance, AI draft input isolation. 16 frontend tests, TypeScript/Vite build and 65 UDA assets verified. Isolated Chromium smoke passed script preview against fixture database, no writes before approval, actual apply and undo; prior AI plan, STE, export, and v2 regressions. Initial system Chromium lacked its executable; existing test-only Chromium binary restored from local package and smoke rerun successfully.
+- [ ] ForgeBridge CI and merge.
+- [ ] Independent actual configured AI model, production/UDA browser and live PostgreSQL acceptance. Phase 8B: general-purpose Python container runner, staged files, expanded SDK, persistent script catalogue/versioning. Requires separate runner configuration/acceptance; no arbitrary Python in web process.

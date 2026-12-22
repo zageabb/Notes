@@ -260,3 +260,7 @@ Open **Review → AI document operations**, select saved sources and an optional
 ### Phase 7B: library restructuring and recovery
 
 In the same Review dialog, select saved sources or whole recursive section trees, and an existing destination. Propose section creation, renaming or moving, and non-destructive document merges and splits. Inspect every affected descendant before approval. Document-only batches can be undone atomically when none of the affected documents or locations have changed; section batches have manual recovery receipts. See [operation plan design and limits](docs/ai-document-operations.md).
+
+### Phase 8A: Python Script Studio
+
+Open **Review → Python Script Studio**. Select saved documents, open or write a local .py script using the bounded Python-syntax document SDK, then generate a preview. Approve the exact document plan separately to apply it. Optional AI drafting sends instructions only, never document contents. Arbitrary Python, imports, external packages, filesystem access and network access are not available in this first increment. See [Script Studio](docs/script-studio.md).
