@@ -184,6 +184,7 @@ def test_scoped_owner_api_excludes_unassigned_data(tmp_path, monkeypatch):
         ("POST", f"/api/notes/{hnote}/trash"), ("POST", f"/api/notes/{hnote}/archive"),
         ("POST", f"/api/notes/{hnote}/restore"), ("DELETE", f"/api/notes/{hnote}"),
         ("GET", f"/api/notes/{hnote}/versions"), ("GET", f"/export/note/{hnote}.md"),
+        ("GET", f"/api/v3/export/{hnote}/manifest"), ("POST", f"/api/v3/export/{hnote}/pdf"),
         *[("GET", f"/export/note/{hnote}.{fmt}") for fmt in ("html", "docx", "pdf")],
         ("POST", f"/api/notes/{hnote}/attachments"), ("GET", f"/attachments/{hatt}"),
         ("DELETE", f"/api/attachments/{hatt}"), ("PATCH", f"/api/v3/sections/{hsid}"),

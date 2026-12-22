@@ -1,0 +1,83 @@
+import base64
+from io import BytesIO
+from pathlib import Path
+
+import fitz
+from docx import Document
+import pytest
+
+from notes_app import create_app
+from notes_app.document_export import export_document, Layout, ExportError, parse_layout
+from notes_app.export_graphics import normalize_image
+
+SOURCE = "## Example\n\n```mermaid\nflowchart LR\n A --> B\n```\n\n```math\nP=VI\n```\n\n"
+
+
+def sample_png():
+    p = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 80, 50), False)
+    p.clear_with(100)
+    return p.tobytes("png")
+
+
+def fixture_client(tmp_path):
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path/'test.db'}",
+                      "UPLOAD_FOLDER": str(tmp_path/"uploads")})
+    return app.test_client()
+
+
+def test_graphics_and_layout_formats():
+    data = sample_png()
+    encoded = base64.b64encode(data).decode()
+    source = SOURCE + "![Embedded](attachments/1)\n\n![Not external](https://example.invalid/secret.png)"
+    layout = Layout("letter", "landscape", 25, True, True)
+    args = {"layout": layout, "assets": {"0": encoded, "1": encoded}, "load_attachment": lambda n: data if n == 1 else None}
+    html = export_document("Fixture", source, "html", **args).decode()
+    assert html.count("data:image/png;base64,") == 3 and "size:letter landscape" in html
+    assert "secret.png" not in html and "[Image: Not external]" in html
+    doc = Document(BytesIO(export_document("Fixture", source, "docx", **args)))
+    assert len(doc.inline_shapes) == 3 and doc.sections[0].page_width > doc.sections[0].page_height
+    assert doc.sections[0].header.paragraphs[0].text == "Fixture"
+    assert "PAGE" in doc.sections[0].footer._element.xml
+    with fitz.open(stream=export_document("Fixture", source, "pdf", **args), filetype="pdf") as pdf:
+        assert sum(len(p.get_image_info()) for p in pdf) == 3
+        assert pdf[0].rect.width > pdf[0].rect.height and "Page 1 of" in pdf[0].get_text()
+    fallback = export_document("Fixture", source, "html", assets={}).decode()
+    assert "mermaid source" in fallback and "math source" in fallback and "[Image: Embedded]" in fallback
+
+
+def test_scoped_attachment_and_exact_revision(tmp_path):
+    c=fixture_client(tmp_path)
+    def create(title):
+        return c.post("/api/notes", json={"title":title,"content":SOURCE}).json["id"]
+    note, other = create("Fixture"),create("Other")
+    a = c.post(f"/api/notes/{note}/attachments", data={"file":(BytesIO(sample_png()),"own.png")}).json["id"]
+    b = c.post(f"/api/notes/{other}/attachments", data={"file":(BytesIO(sample_png()),"other.png")}).json["id"]
+    content=SOURCE+f"![Own](attachments/{a})\n\n![Other](attachments/{b})\n\n![External](https://example.invalid/attachments/{a})"
+    assert c.patch(f"/api/notes/{note}", json={"content":content}).status_code == 200
+    m=c.get(f"/api/v3/export/{note}/manifest").json
+    assert [(x["id"],x["kind"]) for x in m["blocks"]] == [("0","mermaid"),("1","math")]
+    req={"revision":m["revision"], "layout":{}, "assets":{}}
+    assert c.post(f"/api/v3/export/{other}/html", json=req).status_code == 409
+    response=c.post(f"/api/v3/export/{note}/html",json=req)
+    assert response.status_code == 200 and response.text.count("data:image/png;base64,")==1
+    assert "[Image: Other]" in response.text and "[Image: External]" in response.text
+    assert c.get(f"/api/notes/{note}").json["content"] == content
+    assert c.patch(f"/api/notes/{note}",json={"content":"Changed"}).status_code==200
+    assert c.post(f"/api/v3/export/{note}/html",json=req).status_code==409
+
+
+def test_export_rejects_untrusted_or_oversized_graphics(tmp_path):
+    c=fixture_client(tmp_path)
+    note=c.post("/api/notes",json={"title":"Fixture","content":SOURCE}).json["id"]
+    revision=c.get(f"/api/v3/export/{note}/manifest").json["revision"]
+    for assets in ({"0":"not base64!"},{"0":base64.b64encode(b"<svg/>").decode()},{"99":base64.b64encode(sample_png()).decode()}):
+        response=c.post(f"/api/v3/export/{note}/pdf",json={"revision":revision,"layout":{},"assets":assets})
+        assert response.status_code==422
+    with pytest.raises(ExportError):
+        normalize_image(b"<svg/>",png_only=True)
+    big=bytearray(sample_png());big[16:20]=(100000).to_bytes(4,"big")
+    with pytest.raises(ExportError):
+        normalize_image(bytes(big))
+    for invalid in ({"paper":"bad"},{"margin_mm":True},{"running_header":"yes"},{"orientation":[]},{"extra":1}):
+        with pytest.raises(ExportError):
+            parse_layout(invalid)

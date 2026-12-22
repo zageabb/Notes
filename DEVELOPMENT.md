@@ -514,7 +514,7 @@ Priority: High
 Owner/Agent: ChatGPT
 Branch: notes-v3-phase4a-export
 Depends on: DEV-016 merged.
-Integration status: local validation passed; exact-head ForgeBridge and independent output acceptance pending.
+Integration status: PR #23 merged at b4bf8eeb944daedb22fb6ea7256940fe4102daaf; independent output acceptance pending.
 
 Requirement: useful saved-document HTML, editable Word and multi-page PDF downloads while preserving Markdown as the authoritative source. No dependency, schema, CI container, deployment or v2 route change.
 
@@ -523,5 +523,23 @@ Implementation: read-only scoped GET endpoints for .html/.docx/.pdf, existing Ma
 Evidence:
 - Files: notes_app/document_export.py, routes.py, acl.py, knowledge.py; frontend/src/main.tsx, TableEditor.tsx, BlockEditor.tsx, frontend/tests/browser-smoke.mjs; tests/test_document_export.py, test_knowledge.py, test_workspaces.py.
 - Local: 62 backend tests passed, 3 optional live PostgreSQL skipped; actual DOCX reopened and editable table checked, PDF opened/text checked and pagination/clipping guard, HTML security, scoped route regression, source unchanged. 16 frontend tests, TypeScript/Vite build, 65 UDA assets verified. Isolated Chromium browser smoke passed (including built-in Knowledge, table/block editor, all three formatted export links and responses, long document, import, recursive sections, v2 fallback); explicit accessible labels and ambiguous search test selector corrected.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed at 6a0ea81a9c87b726ea5d557d0f0971d2993aafd1; PR #23 merged at b4bf8eeb944daedb22fb6ea7256940fe4102daaf.
 - [ ] Independent output visual/fidelity, UDA deployment and Word application acceptance; rendered diagram/equation/image adapters and document templates follow.
+
+### DEV-018 — Notes 3 Phase 4A.2: graphical exports and page profiles
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase4a2-graphics
+Depends on: DEV-017 merged.
+Integration status: local implementation; exact-head ForgeBridge and independent production/Office fidelity acceptance pending.
+
+Requirement: embed Mermaid and display-equation graphics and document images across HTML, Word and PDF, with selectable paper, orientation, margins, title header and page numbering. Retain saved Markdown and the v2 fallback; no new dependencies, database or CI container changes. DiagramBridge remains an independent project.
+
+Implementation: explicit Formatted export dialog reads scoped saved-note manifest and exact revision token (note ID/title/source/update time); derives block positions from server export model. Existing bundled Mermaid in strict mode, no configuration directives; existing KaTeX parser in untrusted, bounded mode produces native MathML for browser rasterization. Browser renders to bounded PNGs and sends only base64 raster assets, never arbitrary markup or file paths. Failed technical render requires user confirmation to retain labelled source. Server validates known positions and exact saved revision, validates image type/dimensions before native decode, re-encodes PNG/JPEG, and embeds via data-only HTML, native Word pictures and in-memory PDF archive. Linked local PNG/JPEG attachments resolve only for the current scoped note from UUID-stored file; missing, external, other-document or unsupported images remain text placeholders. No network fetching or stored temporary graphics. First 16 eligible objects, 4 MiB per image, 2400px dimensions, 4MP, 12 MiB aggregate normalized graphics, 18 MiB request limit. A4/Letter, portrait/landscape, 15/20/25 mm margins; optional title header/page fields Word, title/page x of y PDF; HTML print CSS page settings (not running headers/page numbers). Quick export links continue source/description fallback. PDF checks detected text/graphic loss and out-of-page images. Markdown remains unchanged; picture insert action for linked attachments; versioned capability registry 1.2. Rendered pictures not editable diagrams or native Word equations. Graphviz, uploaded custom Word templates, rich layout, remote assets and complete fidelity remain deferred.
+
+Evidence:
+- Files: notes_app/document_export.py, export_graphics.py, routes.py, acl.py, knowledge.py; frontend/src/exportGraphics.ts, ExportDialog.tsx, main.tsx, frontend/tests/browser-smoke.mjs; tests/test_export_graphics.py, test_workspaces.py.
+- Local: 65 backend tests passed, 3 optional live PostgreSQL skipped; valid/malformed rasters and dimensions, exact revisions, cross-note isolation, scoped route policy, HTML/Word/PDF embedded images, page dimensions and numbering. 16 frontend tests and TypeScript/Vite build; 65 UDA manifest assets verified. Isolated Chromium smoke passed actual HTML, DOCX and PDF enhanced downloads with two rendered technical blocks, source fallback for DOT, selected landscape and header/page options, plus existing Knowledge/navigation/technical editor and v2 regressions.
+- [ ] ForgeBridge exact-head CI and merge.
+- [ ] Independent UDA production, actual Word application, more complex Mermaid and equation/browser compatibility, custom template and detailed cross-format fidelity.

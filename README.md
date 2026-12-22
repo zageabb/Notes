@@ -202,3 +202,23 @@ include absolute link addresses as text. Formatted export is limited to 512 KiB
 source; extremely complex content or PDF layout loss returns an explicit error.
 Use Markdown for exact source. Templates and graphical export parity follow in
 a later phase. No new dependencies or database migrations are required.
+
+### Phase 4A.2: graphics and page profiles
+
+Save the document and choose **Export → Formatted export…**. Select HTML,
+Word or PDF, paper A4/Letter, portrait/landscape and 15/20/25 mm margins.
+Word/PDF also offer a title header and page numbers. HTML supplies print-page
+CSS, not running headers or page numbers. Existing quick exports retain source.
+
+The browser uses local Mermaid and KaTeX/native MathML to produce PNG graphics;
+if rendering fails, confirm the labelled source fallback. PNG/JPEG images
+linked to the same document's attachments (e.g. `![Panel](attachments/42)`)
+are embedded by the server; use **Insert image** beside an uploaded image to
+create that link in the draft, then save. No remote URL is fetched. Only the
+first 16 eligible graphics are considered; each bounded to 4 MiB, 2400 px,
+4 megapixels, with a 12 MiB aggregate normalized graphic limit. Unsupported,
+oversized or missing images retain descriptions. Large requests are rejected.
+Word tables remain editable; diagrams and equations are raster pictures, not
+native editable shapes/equations. Graphviz source and the exact Markdown remain
+available. Custom template files, native graphics and full parity are later
+work. No new CI container or dependency changes.
