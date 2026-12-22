@@ -623,10 +623,12 @@ def build_backup_zip() -> io.BytesIO:
     from .dictionary import visible_entries, entry_dict
     from .ste import backup_reference
     from .ai_operations import history
+    from .script_library import backup_catalogue
     payload = {
         "format": "notes-v2-backup",
         "ste_reference": backup_reference(),
         "ai_operation_audit": history(limit=None),
+        "saved_scripts": backup_catalogue(),
         "custom_dictionary": [entry_dict(e) for e in visible_entries().order_by("id")],
         "created_at": datetime.utcnow().isoformat() + "Z",
         "notebooks": [{"id": n.id, "name": n.name, "workspace_id": n.workspace_id} for n in scoped_query(Notebook).order_by(Notebook.id).all()],

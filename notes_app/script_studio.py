@@ -257,14 +257,16 @@ def interpret(source,snapshot):
 
 
 def preview(data):
-    if not isinstance(data,dict) or set(data)!={"note_ids","destination","script","confirm_preview"} or data["confirm_preview"] is not True:
+    if not isinstance(data,dict) or set(data) not in ({"note_ids","destination","script","confirm_preview"},{"note_ids","destination","script","confirm_preview","saved_script"}) or data["confirm_preview"] is not True:
         raise ScriptError("Explicitly approve a local script preview.")
     source=plans.clean(data["script"],MAX_SCRIPT,"script")
     plans.lock()
+    from .script_library import provenance
+    reference=provenance(data["saved_script"],source,"bounded") if "saved_script" in data else {}
     snapshot=plans.capture(data["note_ids"],data["destination"])
     db.session.rollback()
     ops=interpret(source,snapshot)
-    return plans.store_plan(snapshot,ops,origin={"kind":"script","runtime":RUNTIME,
+    return plans.store_plan(snapshot,ops,origin={"kind":"script","runtime":RUNTIME,**reference,
                 "script_sha256":hashlib.sha256(source.encode("utf-8")).hexdigest()})
 
 

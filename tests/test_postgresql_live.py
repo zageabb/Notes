@@ -92,6 +92,8 @@ def test_pg_additive_access_plan_schema_and_rehearsal(pg_uri, tmp_path, monkeypa
         db.session.execute(text("DROP TABLE notes_dictionary_entry"))
         db.session.execute(text("DROP TABLE notes_ste_reference"))
         db.session.execute(text("DROP TABLE notes_ai_operation_plan"))
+        db.session.execute(text("DROP TABLE notes_saved_script_version"))
+        db.session.execute(text("DROP TABLE notes_saved_script"))
         db.session.commit()
         db.engine.dispose()
     app = create_app(settings)
@@ -114,6 +116,10 @@ def test_pg_additive_access_plan_schema_and_rehearsal(pg_uri, tmp_path, monkeypa
     operation=propose(c,monkeypatch,[{"action":"update","note_id":doc["id"],"title":"Renamed"}],[doc["id"]],headers=HEADERS)[0]
     assert operation.status_code==201
     assert apply(c,operation.json,headers=HEADERS).status_code==200
+    from test_script_library import data, LIB
+    saved=c.post(LIB,json=data(),headers=HEADERS)
+    assert saved.status_code==201
+    assert c.get(LIB,headers=HEADERS).json["scripts"][0]["id"]==saved.json["script"]["id"]
     assert c.get("/api/notebooks", headers={**HEADERS, "X-UDA-User": "future@example.invalid"}).status_code == 403
     with app.app_context():
         db.engine.dispose()

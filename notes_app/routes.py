@@ -845,6 +845,56 @@ def script_isolated_preview():
         return jsonify(error="Isolated preview failed. No documents were changed."),503
 
 
+def _script_library_response(action, status=200):
+    from .ai_operations import OperationError
+    try:
+        if request.method=="POST" and (request.content_length is None or request.content_length>128*1024):
+            raise OperationError("Script library request is too large.",413)
+        response=jsonify(action())
+        response.headers["Cache-Control"]="private, no-store"
+        return response,status
+    except OperationError as exc:
+        db.session.rollback()
+        return jsonify(error=str(exc)),exc.status
+    except SQLAlchemyError:
+        db.session.rollback()
+        return jsonify(error="Script library operation failed."),500
+
+
+@bp.get("/api/v3/scripts/library")
+def script_library_list():
+    from .script_library import catalogue
+    return _script_library_response(lambda:{"scripts":catalogue()})
+
+
+@bp.get("/api/v3/scripts/library/<int:script_id>")
+@bp.get("/api/v3/scripts/library/<int:script_id>/versions/<int:version>")
+def script_library_detail(script_id,version=None):
+    from .script_library import detail
+    return _script_library_response(lambda:detail(script_id,version))
+
+
+@bp.post("/api/v3/scripts/library")
+def script_library_create():
+    from .script_library import save
+    return _script_library_response(lambda:save(request.get_json(silent=True)),201)
+
+
+@bp.post("/api/v3/scripts/library/<int:script_id>")
+def script_library_update(script_id):
+    from .script_library import save
+    return _script_library_response(lambda:save(request.get_json(silent=True),script_id),201)
+
+
+@bp.post("/api/v3/scripts/library/recommend")
+def script_library_recommend():
+    from .script_library import recommend
+    try:return _script_library_response(lambda:recommend(request.get_json(silent=True)))
+    except Exception:
+        db.session.rollback()
+        return jsonify(error="AI recommendation unavailable."),502
+
+
 @bp.post("/api/v3/scripts/draft")
 def script_draft():
     from .script_studio import draft

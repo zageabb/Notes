@@ -2,7 +2,7 @@
 from flask import current_app, g
 
 from .access import normalize_owner
-from .models import Account, DictionaryEntry, SteReference, AiOperationPlan, Note, Notebook, Section, Workspace, WorkspaceMembership, db
+from .models import Account, DictionaryEntry, SteReference, AiOperationPlan, SavedScript, Note, Notebook, Section, Workspace, WorkspaceMembership, db
 from .sections import begin_structure_write
 
 
@@ -43,7 +43,7 @@ def verify_private_workspace():
     accounts = Account.query.all()
     memberships = WorkspaceMembership.query.all()
     if not workspaces and not accounts and not memberships:
-        if Notebook.query.filter(Notebook.workspace_id.isnot(None)).first():
+        if Notebook.query.filter(Notebook.workspace_id.isnot(None)).first() or SavedScript.query.filter(SavedScript.workspace_id.isnot(None)).first():
             raise WorkspaceError("Unresolved workspace ownership. Restore a consistent backup.")
         return None
     if current_app.config["NOTES_AUTH_MODE"] != "uda-owner":
@@ -55,6 +55,8 @@ def verify_private_workspace():
             or member.role != "owner" or account.principal != normalize_owner(current_app.config["NOTES_UDA_OWNER"])):
         raise WorkspaceError("Configured owner does not match the provisioned workspace.")
     validate_hierarchy(workspace.id)
+    if SavedScript.query.filter((SavedScript.workspace_id.is_(None)) | (SavedScript.workspace_id != workspace.id)).first():
+        raise WorkspaceError("Saved script ownership is inconsistent. Restore a consistent backup.")
     return workspace
 
 
@@ -95,6 +97,9 @@ def bootstrap_private_workspace():
         if plan.status=="pending":
             close(plan,"discarded")
         plan.workspace_id=workspace.id
+    if SavedScript.query.filter(SavedScript.workspace_id.isnot(None)).first():
+        raise WorkspaceError("Script library ownership is inconsistent.")
+    SavedScript.query.update({SavedScript.workspace_id: workspace.id}, synchronize_session=False)
     db.session.commit()
     return workspace, True
 
