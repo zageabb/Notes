@@ -65,9 +65,10 @@
 - [ ] Phase 2B.3B.1: owner-managed future access plan and audit — DEV-013, CI passed and merged; independent acceptance pending.
 - [ ] DEFERRED by user — Phase 2B.3B onward: per-workspace naming/settings, file isolation, membership administration, sharing, revocation and audit; keep other users blocked until all paths are scoped and independently accepted.
 - [ ] Phase 3A: structured Markdown table editor — DEV-014, CI passed and merged; independent acceptance pending.
-- [ ] Phase 3B: technical block editor, local equation preview and Graphviz source — DEV-015, CI/acceptance pending.
+- [ ] Phase 3B: technical block editor, local equation preview and Graphviz source — DEV-015, CI passed and merged; independent acceptance pending.
 - [ ] Structured rich editor, graphical Graphviz rendering, inline math and format adapters; rich table merge/split remain later.
-- [ ] DEV-004: complete Markdown reference and capability registry with preview/export parity.
+- [ ] Phase 3C.1: packaged Knowledge Library and built-in reference context — DEV-016, CI/acceptance pending.
+- [ ] DEV-004: complete Markdown fixture and preview/export parity.
 - [ ] DEV-005: searchable built-in and custom Knowledge Library, scoped versioned articles, contextual help and citation-backed AI retrieval.
 - [ ] STE checker with custom dictionaries and abbreviation management.
 - [ ] AI document operations and approval-bound revisions.

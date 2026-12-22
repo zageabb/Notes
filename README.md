@@ -176,3 +176,16 @@ Graphviz DOT is editable source only; inline math and graphical Graphviz
 rendering are not implemented yet. Unsupported or ambiguous blocks remain
 editable in Markdown source. No new dependency installation or schema change
 is required: KaTeX is already in the pinned Mermaid dependency tree.
+
+### Phase 3C.1: built-in Knowledge Library
+
+Choose **Knowledge** in Notes v3 to browse and search the built-in Markdown
+cheat sheet and current capability registry without starting an AI model.
+Each section has an exact version, source/preview and copy controls. Append
+reference source to the current document draft only by explicit selection.
+The AI panel offers **Built-in knowledge only** (no personal notes or
+attachments are sent) and an optional built-in reference checkbox for normal
+chat and skills. Links labelled References supplied identify the actual
+reference material included in the model prompt; they do not certify its
+answer. Existing proposals still require approval. Custom articles,
+dictionary management and full export parity remain future phases.

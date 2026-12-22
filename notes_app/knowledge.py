@@ -1,0 +1,152 @@
+"""Packaged, read-only reference material shared by help and AI.
+
+No database, arbitrary filenames, network calls or private article retrieval.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import lru_cache
+import hashlib
+import re
+from pathlib import Path
+
+REGISTRY_VERSION = "1.0"
+# Each row states the actual Notes v3 authoring and preview contract.
+# Markdown export preserves source, not a guarantee of third-party rendering.
+CAPABILITIES = (
+    ("text-formatting", "Bold, italic, headings and inline code", "supported", "supported", "Standard source Markdown."),
+    ("strikethrough", "Strikethrough and extended HTML formatting", "partial", "unsupported", "Source retained; strikethrough, underline, highlight, subscript and superscript are not rendered reliably."),
+    ("lists", "Ordered and unordered lists", "supported", "supported", "Nested lists depend on Markdown indentation."),
+    ("tasks", "Task checkboxes", "partial", "unsupported", "Task syntax can be stored; interactive task rendering is not implemented."),
+    ("tables", "Rectangular pipe tables and alignment", "supported", "supported", "Insert → Table; 1–50 data rows, 1–20 columns in structured editor; simple top-level tables."),
+    ("rich-tables", "Merged cells and complex rich tables", "planned", "unsupported", "Use source for unsupported formats; rich merge/split deferred."),
+    ("links-images", "Links and images", "partial", "partial", "Sanitized links/images; relative files are not automatically imported, and custom heading anchors and sizing are not guaranteed."),
+    ("code", "Fenced code and highlighting", "supported", "supported", "Insert → Code block; known languages highlighted locally, source is never executed."),
+    ("quotes", "Block quotes and horizontal rules", "supported", "supported", "Standard Markdown."),
+    ("callouts", "GFM-style callouts", "partial", "unsupported", "Source and ordinary blockquote text retained; no dedicated callout styling."),
+    ("mermaid", "Mermaid diagrams", "supported", "supported", "Insert → Mermaid; local strict renderer; invalid or unsupported diagrams retain source."),
+    ("graphviz", "Graphviz DOT", "supported", "unsupported", "Insert → Graphviz source; graphical renderer deferred."),
+    ("math", "Fenced display equations", "supported", "supported", "Insert → Equation; use a fenced math block with KaTeX-compatible TeX, no dollar delimiters."),
+    ("inline-math", "Inline and dollar-delimited mathematics", "partial", "unsupported", "Use a fenced math block for current preview."),
+    ("footnotes", "Footnotes", "partial", "unsupported", "Source stored, footnote extension not enabled."),
+    ("abbreviations", "Abbreviations and custom dictionaries", "planned", "unsupported", "Source markup is retained; dictionary and STE approval are separate future work."),
+    ("definitions", "Definition lists", "partial", "unsupported", "Source stored, definition-list extension not enabled."),
+    ("collapsible", "Collapsible HTML sections", "partial", "unsupported", "Details/summary elements are not supported by the sanitizer."),
+    ("metadata", "YAML front matter", "partial", "unsupported", "Source retained; not parsed as Notes metadata."),
+    ("comments-entities", "Comments and HTML entities", "partial", "partial", "Comments stripped from preview; entities generally decoded."),
+    ("toc-page-breaks", "Automatic TOC and print page breaks", "planned", "unsupported", "No structured TOC or page-break output yet."),
+    ("export", "Markdown, Word, PDF and HTML export", "partial", "partial", "Markdown export retains note source with a title; dedicated Word, PDF and HTML exports remain planned."),
+)
+SECTION_CAPS = {
+    1: ("text-formatting", "strikethrough"), 2: ("text-formatting",), 3: ("lists", "tasks"),
+    4: ("tables", "rich-tables"), 5: ("links-images",), 6: ("code",), 7: ("quotes",),
+    8: ("callouts",), 9: ("mermaid", "graphviz"), 10: ("math", "inline-math"),
+    11: ("footnotes",), 12: ("abbreviations",), 13: ("definitions",), 14: ("collapsible",),
+    15: ("metadata",), 16: ("comments-entities", "toc-page-breaks"), 17: ("export",),
+}
+
+
+def capability_registry():
+    return {"version": REGISTRY_VERSION, "markdown_export_note": "Markdown export retains source and prepends the document title; rendering parity is not guaranteed.", "features": [
+        {"id": key, "title": title, "editor": editor, "preview": preview, "markdown_export": "partial",
+         "word_export": "planned", "pdf_export": "planned", "html_export": "planned", "notes": detail}
+        for key, title, editor, preview, detail in CAPABILITIES
+    ]}
+
+
+@dataclass(frozen=True)
+class Passage:
+    article_id: str
+    section_id: str
+    title: str
+    heading: str
+    version: str
+    content: str
+    capability_ids: tuple[str, ...]
+
+    @property
+    def citation(self):
+        return f"{self.article_id}/{self.section_id}@{self.version}"
+
+    def reference(self):
+        return {"article_id": self.article_id, "section_id": self.section_id, "title": self.title,
+                "heading": self.heading, "version": self.version, "citation": self.citation}
+
+    def detail(self):
+        return {**self.reference(), "content": self.content,
+                "capabilities": [c for c in capability_registry()["features"] if c["id"] in self.capability_ids]}
+
+
+@lru_cache(maxsize=1)
+def passages():
+    # The seed is a fixed, committed file, never a user-selected pathname.
+    path = Path(__file__).resolve().parent.parent / "docs" / "knowledge" / "markdown-cheat-sheet.md"
+    raw = path.read_text(encoding="utf-8")
+    version = "1.0-" + hashlib.sha256(raw.encode()).hexdigest()[:12]
+    starts = list(re.finditer(r"(?m)^## (\d+)\. ([^\n]+)$", raw))
+    sections = []
+    for index, match in enumerate(starts):
+        number = int(match.group(1))
+        end = starts[index+1].start() if index+1 < len(starts) else len(raw)
+        sections.append(Passage("markdown-cheat-sheet", str(number), "Markdown cheat sheet", match.group(2),
+                                version, raw[match.start():end].strip(), SECTION_CAPS.get(number, ())))
+    if [p.section_id for p in sections] != [str(i) for i in range(1, 18)]:
+        raise RuntimeError("Packaged Markdown cheat sheet sections are invalid.")
+    # An additional generated article answers questions about actual support.
+    capability_text = "## Current Notes capabilities\n\n" + "\n".join(
+        f"- **{title}** — editor: {editor}; preview: {preview}. {detail}"
+        for _, title, editor, preview, detail in CAPABILITIES)
+    capability_text += (
+        "\n\nMarkdown export preserves source; Word, PDF and dedicated HTML export are planned."
+        "\n\n### Current equation syntax\n\n"
+        "````markdown\n```math\nP = V I\n```\n````"
+        "\n\nUse Insert → Equation for this fenced display syntax. Dollar delimiters are not supported in preview."
+    )
+    sections.append(Passage("notes-capabilities", "current", "Notes capability registry", "Current Notes capabilities",
+                            REGISTRY_VERSION, capability_text, tuple(c[0] for c in CAPABILITIES)))
+    return tuple(sections)
+
+
+def passage_by_id(article_id, section_id):
+    return next((p for p in passages() if p.article_id == article_id and p.section_id == section_id), None)
+
+
+STOP = {"how", "can", "do", "i", "a", "an", "the", "to", "in", "is", "it", "of", "and", "or", "for", "my", "with", "please", "what", "does"}
+
+
+def search_knowledge(query="", limit=50):
+    tokens = set(re.findall(r"[\w-]+", query[:500].casefold())) - STOP
+    if not query.strip():
+        return list(passages())[:limit]
+    if not tokens:
+        return []
+    ranked = []
+    for p in passages():
+        heading = p.heading.casefold()
+        body = (p.content + " " + " ".join(c[1] + " " + c[4] for c in CAPABILITIES if c[0] in p.capability_ids)).casefold()
+        # Exact word matches avoid substring hits (e.g. 'po' in 'supported').
+        hwords = set(re.findall(r"[\w-]+", heading))
+        twords = set(re.findall(r"[\w-]+", p.title.casefold()))
+        bwords = set(re.findall(r"[\w-]+", body))
+        def matched(word, words):
+            return word in words or word + "s" in words or (word.endswith("s") and word[:-1] in words)
+        score = sum(6 if matched(t, hwords) else 2 if matched(t, twords) else 1 if matched(t, bwords) else 0 for t in tokens)
+        if score:
+            ranked.append((score, p))
+    return [p for _, p in sorted(ranked, key=lambda item: -item[0])[:limit]]
+
+
+def knowledge_context(query):
+    """Bound context and return only exact sources actually passed to the model."""
+    selected = search_knowledge(query, limit=4)
+    chunks, references, remaining = [], [], 10000
+    for p in selected:
+        # Specific capability notes override generic examples in the seed.
+        details = "\n".join(f"{c['title']}: editor={c['editor']}; preview={c['preview']}. {c['notes']}" for c in p.detail()["capabilities"]) if p.article_id != "notes-capabilities" else "See generated registry below."
+        text = f"[{p.citation}] {p.title} / {p.heading}\nRuntime capability registry {REGISTRY_VERSION}:\n{details}\nReference material:\n{p.content}"
+        if len(text) > remaining:
+            continue  # never claim a citation for an omitted source
+        chunks.append(text)
+        references.append(p.reference())
+        remaining -= len(text) + 2
+    return "\n\n".join(chunks), references
