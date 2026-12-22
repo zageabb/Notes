@@ -88,12 +88,11 @@ separately; generated scripts never run automatically. Unsupported syntax
 or failed preview can be corrected manually. Real-model usefulness depends
 on the selected model; test before use on important documents.
 
-## Future isolated execution
+## Optional isolated execution (Phase 8B)
 
-General-purpose Python, third-party libraries, generated files, script
-catalogue/versioning and more advanced SDK operations need a separate
-approved runner (e.g. rootless Podman with staged copies, no host secrets or
-default network, read-only filesystem, quotas and isolated logs). Do not
-mount production Notes data or run arbitrary Python in Flask. Phase 8A
-requires no new container, dependencies, database schema or live deployment,
-and preserves Notes v2.
+Phase 8B implements an opt-in rootless Podman runtime for general Python,
+imports and staged selected document values, with separate containment and
+explicit approval. It is disabled until independently accepted. See
+[isolated runner](isolated-python.md). Persistent script catalogue and generated
+file/attachment promotion remain future work. The bounded mode and v2 remain
+unchanged; no new dependencies, CI image or database schema changes.

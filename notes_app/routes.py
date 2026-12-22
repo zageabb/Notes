@@ -819,6 +819,32 @@ def script_preview():
         return jsonify(error="Script preview failed. No documents were changed."),500
 
 
+@bp.get("/api/v3/scripts/isolated/status")
+def script_runner_status():
+    from .isolated_runner import status
+    response=jsonify(status())
+    response.headers["Cache-Control"]="private, no-store"
+    return response
+
+
+@bp.post("/api/v3/scripts/isolated/preview")
+def script_isolated_preview():
+    from .isolated_runner import preview
+    from .ai_operations import OperationError
+    try:
+        if request.content_length is None or request.content_length > 128*1024:
+            raise OperationError("Script request is too large.",413)
+        response=jsonify(preview(request.get_json(silent=True)))
+        response.headers["Cache-Control"]="private, no-store"
+        return response,201
+    except OperationError as exc:
+        db.session.rollback()
+        return jsonify(error=str(exc)),exc.status
+    except (SQLAlchemyError,OSError):
+        db.session.rollback()
+        return jsonify(error="Isolated preview failed. No documents were changed."),503
+
+
 @bp.post("/api/v3/scripts/draft")
 def script_draft():
     from .script_studio import draft

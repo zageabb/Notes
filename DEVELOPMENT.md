@@ -641,7 +641,7 @@ Priority: High
 Owner/Agent: ChatGPT
 Branch: notes-v3-phase8a-script-studio
 Depends on: DEV-023 merged.
-Integration status: local implementation validated; ForgeBridge exact-head CI pending.
+Integration status: PR #30 merged at 621ccf98fc25c831ac74450a9c2b90184952ec9d after ForgeBridge exact-head success.
 
 Requirement: enable owner-authored scripts to create, modify and move documents, with exact preview and user approval, without permitting arbitrary code in the Flask process or requiring the deferred container upgrade. Offer optional AI script authoring, not automatic execution.
 
@@ -650,5 +650,24 @@ Implementation: owner-only local preview API interprets a closed Python AST subs
 Evidence:
 - Files: notes_app/script_studio.py, ai_operations.py, routes.py, acl.py; frontend/src/AiOperationsDialog.tsx, main.tsx, style.css, frontend/tests/browser-smoke.mjs; tests/test_script_studio.py; docs/script-studio.md, NOTES_V3_DESIGN.md; README.md, TODO.md.
 - Local: 110 backend tests passed, 3 optional live PostgreSQL skipped, including 19 Script Studio tests for syntax/operation allowlists, resource limits, no unselected sources, AI-free execution, owner and consent gates, stale plans, exact digest, attachment/revision preservation, idempotency, undo, backup and migration provenance, AI draft input isolation. 16 frontend tests, TypeScript/Vite build and 65 UDA assets verified. Isolated Chromium smoke passed script preview against fixture database, no writes before approval, actual apply and undo; prior AI plan, STE, export, and v2 regressions. Initial system Chromium lacked its executable; existing test-only Chromium binary restored from local package and smoke rerun successfully.
-- [ ] ForgeBridge CI and merge.
+- [x] ForgeBridge exact-head CI passed at f6a082774c1cad8421953f77cf57e17c3cabf593; PR #30 merged.
 - [ ] Independent actual configured AI model, production/UDA browser and live PostgreSQL acceptance. Phase 8B: general-purpose Python container runner, staged files, expanded SDK, persistent script catalogue/versioning. Requires separate runner configuration/acceptance; no arbitrary Python in web process.
+
+### DEV-025 — Notes 3 Phase 8B: optional isolated general-purpose Python preview
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase8b-isolated-python
+Depends on: DEV-024 merged.
+Integration status: local host protocol and UI validated; actual Podman execution and ForgeBridge CI pending.
+
+Requirement: isolated general Python and installed image imports without arbitrary execution in Flask, host data access, default networking or changing the existing CI container. Reuse approval/recovery boundary.
+
+Implementation: explicit disabled-by-default service settings; authenticated provisioned UDA owner only, immutable local image ID, no automatic pulls/builds/installs, Linux non-root local Podman and strict preflight rootless/seccomp/cgroup v2 delegation. Fixed command, minimal environment/config, empty hooks and privately owned empty rootless mounts.conf; nomap user namespace, UID/GID 65534, private namespaces, no capabilities/network/healthchecks/image volumes, no host data mounts, read-only root and 16 MiB scratch. Bootstrap checks identity, privileges, seccomp, mounts, scratch, interface and quotas before executing source in the container. Limits 256 MiB RAM/no swap, 0.5 CPU, 32 pids, 64 fds, 20 sec container / 25 sec host run, 1 MiB combined output. Per-instance flock, force cleanup and blocked marker on cleanup failure. Bounded independent preflight/setup/cleanup time, stderr discarded, sanitized error line. Only selected ID/title/body values and source staged via stdin; all output validated as untrusted create/update/merge/split plan, digest bound to image/script SHA-256 and original snapshot, explicit separate approval, no re-execution, revisions/undo. UI selector disabled until configured, bounded mode unchanged, optional AI drafting remains bounded. No schema, new dependencies, container or deployment changes; generated files discarded and no script catalogue yet.
+
+Evidence:
+- Files: notes_app/isolated_runner.py, isolated_payload.py, __init__.py, routes.py, acl.py; frontend/src/AiOperationsDialog.tsx, frontend/tests/browser-smoke.mjs; tests/test_isolated_runner.py; scripts/test-isolated-runner.py; docs/isolated-python.md, script-studio.md, README.md, TODO.md, .env.example.
+- Local: 126 backend passed, 3 optional live PostgreSQL skipped; 16 new host-protocol tests (configuration/owner gates, exact command, preflight failures, bounded subprocess I/O/timeout, trusted synthetic payload SDK, simulated container response apply/undo/stale, untrusted output, staging/cleanup/block marker). 16 frontend passed, TypeScript/Vite build, 65 UDA assets verified; isolated Chromium smoke passes default disabled isolated option and existing bounded preview/apply/undo, STE/export/v2 regressions.
+- Actual Podman unavailable in local executor. Host acceptance script provided for independently testing real approved rootless image on intended service account. Do not enable until passed and user approves production configuration; strict mount/limit checks may reject unsupported installations.
+- [ ] ForgeBridge exact-head CI and merge.
+- [ ] Real rootless Podman, production/UDA and optional live PostgreSQL acceptance. Next: persistent script catalogue/versioning and generated file/attachment SDK (8C).

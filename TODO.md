@@ -78,7 +78,8 @@
 - [ ] Phase 6B: STE writing rules, POS/meaning review and AI-assisted proposals; no certification claim.
 - [ ] AI document operations and approval-bound revisions.
 - [ ] Phase 8A: bounded Python-syntax Script Studio and SDK, preview/approval/undo; independent acceptance pending.
-- [ ] Phase 8B: approved isolated general-purpose Python runner, staged files and expanded SDK.
+- [ ] Phase 8B: optional isolated general-purpose Python runner, selected-document staging and expanded SDK; real rootless Podman acceptance and enablement pending.
+- [ ] Phase 8C: persistent script catalogue/versioning and staged generated file/attachment workflows.
 - [ ] Sharing and comments; optional real-time co-authoring.
 - [ ] Independent compatibility, migration and rollback acceptance before promotion.
 
@@ -86,3 +87,5 @@ Phase 6A is merged and ForgeBridge passed; independent acceptance remains pendin
 See [STE reference format and lexical review](docs/ste-reference.md).
 
 Phase 7A merged after ForgeBridge success. Phase 7B adds recursive section operations, non-destructive merges/splits and conditional document-only undo; automatic section-batch undo and model-assisted archival remain future work. Phase 7B merged after ForgeBridge success. Phase 8A adds bounded Python-syntax Script Studio; general-purpose isolated Python (8B), script catalogue and advanced SDK remain future work. See [AI document operations](docs/ai-document-operations.md).
+
+Phase 8A merged after ForgeBridge success. Phase 8B runner is implemented but disabled pending independent Podman acceptance; no CI or production container update.
