@@ -801,6 +801,40 @@ def ai_plan_create():
         return jsonify(error="AI plan could not be generated. No documents were changed."),502
 
 
+@bp.post("/api/v3/scripts/preview")
+def script_preview():
+    from .script_studio import preview
+    from .ai_operations import OperationError
+    try:
+        if request.content_length is None or request.content_length > 128*1024:
+            raise OperationError("Script request is too large.",413)
+        response=jsonify(preview(request.get_json(silent=True)))
+        response.headers["Cache-Control"]="private, no-store"
+        return response,201
+    except OperationError as exc:
+        db.session.rollback()
+        return jsonify(error=str(exc)),exc.status
+    except SQLAlchemyError:
+        db.session.rollback()
+        return jsonify(error="Script preview failed. No documents were changed."),500
+
+
+@bp.post("/api/v3/scripts/draft")
+def script_draft():
+    from .script_studio import draft
+    from .ai_operations import OperationError
+    try:
+        if request.content_length is None or request.content_length > 32*1024:
+            raise OperationError("Script instruction is too large.",413)
+        response=jsonify(draft(request.get_json(silent=True)))
+        response.headers["Cache-Control"]="private, no-store"
+        return response
+    except OperationError as exc:
+        return jsonify(error=str(exc)),exc.status
+    except Exception:
+        return jsonify(error="AI could not draft a script. Edit the script manually or try again."),502
+
+
 @bp.get("/api/v3/ai/plans")
 def ai_plan_list():
     from .ai_operations import history

@@ -5,13 +5,30 @@ type Location={notebook_id:number;section_id:number|null;path:{id:number;name:st
 type Source={id:number;title:string;content:string;updated_at:string;location:Location};
 type SectionSource={root:Section;location:Location;sections:Section[];documents:{id:number;title:string;section_id:number;archived:boolean;deleted_at:string|null}[]};
 type Operation={action:'create'|'update'|'merge'|'split'|'section_create'|'section_update';note_id?:number;section_id?:number;source_ids?:number[];name?:string;title?:string;content?:string;move?:true};
-type Result={action:Operation['action'];note_id?:number;section_id?:number;title:string;revision_id?:number;affected_documents?:number[];before_location?:Location;location?:Location;recovery?:{note_id:number;revision_id:number}[];undo_revision_id?:number};
-type Plan={id:string;digest:string;status:string;created_at:string;expires_at:string;result:Result[];can_undo?:boolean;plan?:{snapshot:{sources:Record<string,Source>;destination:Location|null;sections?:Record<string,SectionSource>};operations:Operation[]}};
+type Origin={kind:"script";runtime:string;script_sha256:string};
+type Result={origin?:Origin;action:Operation['action'];note_id?:number;section_id?:number;title:string;revision_id?:number;affected_documents?:number[];before_location?:Location;location?:Location;recovery?:{note_id:number;revision_id:number}[];undo_revision_id?:number};
+type Plan={id:string;digest:string;status:string;created_at:string;expires_at:string;result:Result[];can_undo?:boolean;plan?:{snapshot:{sources:Record<string,Source>;destination:Location|null;sections?:Record<string,SectionSource>};operations:Operation[];origin?:Origin}};
 const endpoint='api/v3/ai/plans';
 const path=(loc:Location|null)=>loc?.path.map(p=>p.name).join(' / ')??'No destination';
 
-export function AiOperationsDialog({documents,notebooks,sections,currentId,onClose,onApplied}:{documents:NavigationNote[];notebooks:Notebook[];sections:Section[];currentId:number|null;onClose:()=>void;onApplied:(ids:number[])=>Promise<void>}){
- const dialog=useRef<HTMLDialogElement>(null);
+export function AiOperationsDialog({scriptMode=false,documents,notebooks,sections,currentId,onClose,onApplied}:{scriptMode?:boolean;documents:NavigationNote[];notebooks:Notebook[];sections:Section[];currentId:number|null;onClose:()=>void;onApplied:(ids:number[])=>Promise<void>}){
+ const dialog=useRef<HTMLDialogElement>(null),fileInput=useRef<HTMLInputElement>(null);
+ const heading=scriptMode?'Python Script Studio':'AI document operations';
+ const [script,setScript]=useState('for doc in documents:\n    body = doc["content"].replace("OLD", "NEW")\n    if body != doc["content"]:\n        update(doc["id"], content=body)\n');
+ const [draftInstruction,setDraftInstruction]=useState('');
+ function changeScript(value:string){setScript(value);setSend(false)}
+ async function loadScript(file:File|undefined){
+  if(!file)return;
+  try{if(!file.name.toLowerCase().endsWith('.py')||file.size>48000)throw Error('Choose a .py file up to 48 KB.');const source=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());if(source.length>12000)throw Error('Script exceeds 12,000 characters.');changeScript(source);setError('')}
+  catch(e){setError(String(e))}finally{if(fileInput.current)fileInput.current.value=''}
+ }
+ function downloadScript(){const url=URL.createObjectURL(new Blob([script],{type:'text/x-python;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='notes-script.py';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+ async function draftScript(){
+  setBusy(true);setError('');setSend(false);
+  try{const value=await api<{script:string}>('api/v3/scripts/draft',{method:'POST',body:JSON.stringify({instruction:draftInstruction,confirm_send:true})});changeScript(value.script)}
+  catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+
  const [selected,setSelected]=useState<number[]>(currentId!==null&&documents.some(n=>n.id===currentId)?[currentId]:[]);
  const [selectedSections,setSelectedSections]=useState<number[]>([]);
  const [filter,setFilter]=useState(''),[target,setTarget]=useState(''),[instruction,setInstruction]=useState('');
@@ -26,7 +43,7 @@ export function AiOperationsDialog({documents,notebooks,sections,currentId,onClo
   try{
    let destination:null|{notebook_id:number;section_id:number|null}=null;
    if(target){const [n,s]=target.split(':');destination={notebook_id:Number(n),section_id:s?Number(s):null}}
-   setPlan(await api<Plan>(endpoint,{method:'POST',body:JSON.stringify({note_ids:selected,section_ids:selectedSections,destination,instruction,confirm_send:true})}));setSend(false);await loadHistory();
+   setPlan(await api<Plan>(scriptMode?'api/v3/scripts/preview':endpoint,{method:'POST',body:JSON.stringify(scriptMode?{note_ids:selected,destination,script,confirm_preview:true}:{note_ids:selected,section_ids:selectedSections,destination,instruction,confirm_send:true})}));setSend(false);await loadHistory();
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  async function reopen(id:string){
@@ -43,24 +60,30 @@ export function AiOperationsDialog({documents,notebooks,sections,currentId,onClo
   try{setPlan(await api<Plan>(endpoint+'/'+plan.id+'/discard',{method:'POST',body:'{}'}));setApprove(false);await loadHistory()}catch(e){setError(String(e))}finally{setBusy(false)}
  }
  const visible=documents.filter(n=>n.title.toLocaleLowerCase().includes(filter.toLocaleLowerCase()));
- return <dialog ref={dialog} className="import-dialog ai-operations-dialog" aria-label="AI document operations" onCancel={e=>{e.preventDefault();if(!busy)onClose()}}>
-  <div className="sidebar-head"><h2>AI document operations</h2><button onClick={onClose} disabled={busy}>Close</button></div>
+ return <dialog ref={dialog} className="import-dialog ai-operations-dialog" aria-label={heading} onCancel={e=>{e.preventDefault();if(!busy)onClose()}}>
+  <div className="sidebar-head"><h2>{heading}</h2><button onClick={onClose} disabled={busy}>Close</button></div>
   {error&&<p role="alert">{error}</p>}{busy&&<p role="status">Working…</p>}
   {!plan&&<>
-   <p>Select up to twelve saved documents or eight non-overlapping section trees. Merge and split create new documents and retain originals; attachment files are not copied. Section moves include all descendants, archived documents and Trash. Deletion is not available.</p>
+   {scriptMode?<p>Transform selected saved Markdown using the bounded Python document SDK. Preview is local; no document changes are saved until you approve the exact plan. Imports, filesystem and network access are not supported.</p>:<p>Select up to twelve saved documents or eight non-overlapping section trees. Merge and split create new documents and retain originals; attachment files are not copied. Section moves include all descendants, archived documents and Trash. Deletion is not available.</p>}
    <div className="ai-operation-input">
     <section><h3>Source documents ({selected.length}/12)</h3><input aria-label="Filter source documents" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Filter by title"/>
      <div className="ai-source-list">{visible.map(n=><label className="knowledge-check" key={n.id}><input type="checkbox" checked={selected.includes(n.id)} disabled={busy||!selected.includes(n.id)&&selected.length>=12} onChange={()=>toggle(n.id)}/>{n.title} · {notebooks.find(b=>b.id===n.notebook_id)?.name??'Unassigned'}</label>)}</div>
-     <h3>Source sections ({selectedSections.length}/8)</h3><div className="ai-source-list">{sections.map(s=><label className="knowledge-check" key={s.id}><input type="checkbox" checked={selectedSections.includes(s.id)} disabled={busy||!selectedSections.includes(s.id)&&selectedSections.length>=8} onChange={()=>{setSelectedSections(prev=>prev.includes(s.id)?prev.filter(x=>x!==s.id):[...prev,s.id]);setSend(false)}}/>{notebooks.find(n=>n.id===s.notebook_id)?.name} / {sectionPath(sections,s.id).map(p=>p.name).join(' / ')}</label>)}</div>
+     {!scriptMode&&<><h3>Source sections ({selectedSections.length}/8)</h3><div className="ai-source-list">{sections.map(s=><label className="knowledge-check" key={s.id}><input type="checkbox" checked={selectedSections.includes(s.id)} disabled={busy||!selectedSections.includes(s.id)&&selectedSections.length>=8} onChange={()=>{setSelectedSections(prev=>prev.includes(s.id)?prev.filter(x=>x!==s.id):[...prev,s.id]);setSend(false)}}/>{notebooks.find(n=>n.id===s.notebook_id)?.name} / {sectionPath(sections,s.id).map(p=>p.name).join(' / ')}</label>)}</div></>}
     </section>
     <section><label>Destination for created or moved documents and sections<select aria-label="Operation destination" value={target} disabled={busy} onChange={e=>{setTarget(e.target.value);setSend(false)}}><option value="">No destination (rewrite or rename only)</option>{notebooks.map(n=><optgroup key={n.id} label={n.name}><option value={n.id+':'}>{n.name} / root</option>{sections.filter(s=>s.notebook_id===n.id).map(s=><option key={s.id} value={n.id+':'+s.id}>{n.name} / {sectionPath(sections,s.id).map(p=>p.name).join(' / ')}</option>)}</optgroup>)}</select></label>
+    {scriptMode?<><div className="actions"><button disabled={busy} onClick={()=>fileInput.current?.click()}>Open .py</button><input ref={fileInput} type="file" accept=".py" hidden onChange={e=>void loadScript(e.target.files?.[0])}/><button disabled={busy||!script} onClick={downloadScript}>Save .py</button><button disabled={busy} onClick={()=>changeScript('create("New document", "# Heading\n\nContent")'.replace(/\n/g,'\\n'))}>Create example</button></div>
+    <label>Python script<textarea className="script-source" spellCheck={false} aria-label="Python script" rows={12} maxLength={12000} value={script} disabled={busy} onChange={e=>changeScript(e.target.value)}/></label>
+    <details><summary>Document SDK</summary><p><code>documents</code> contains only selected documents with <code>id</code>, <code>title</code>, <code>content</code>. Use <code>create(title, content)</code> or <code>update(id, title=..., content=..., move=True)</code>. Select a destination for creation or movement. One update per document, maximum 20 operations.</p><p>Supports assignments, for loops, if, simple f-strings, slicing, len, str, and text replace, strip, split, splitlines, join, case conversion, startswith and endswith. No imports, arbitrary Python execution or external packages.</p></details>
+    <details><summary>Draft script with AI (optional)</summary><label>Script instructions<textarea rows={3} maxLength={4000} value={draftInstruction} disabled={busy} onChange={e=>setDraftInstruction(e.target.value)}/></label><button disabled={busy||!draftInstruction.trim()} onClick={()=>void draftScript()}>Send instructions to AI and replace script</button><p>Only the instructions and SDK description are sent. Review the draft before previewing.</p></details>
+    <label className="knowledge-check"><input type="checkbox" checked={send} disabled={busy} onChange={e=>setSend(e.target.checked)}/>I approve running this script locally against the selected saved documents to generate a preview.</label>
+    <button className="primary" disabled={busy||!send||!script.trim()||(!selected.length&&!target)} onClick={()=>void generate()}>Run script preview</button></>:<>
     <label>Instructions<textarea aria-label="Operation instructions" rows={5} maxLength={4000} value={instruction} disabled={busy} onChange={e=>{setInstruction(e.target.value);setSend(false)}} placeholder="Describe the changes to propose…"/></label>
     <label className="knowledge-check"><input type="checkbox" checked={send} disabled={busy} onChange={e=>setSend(e.target.checked)}/>I approve sending the selected saved document bodies, selected section tree structure and document titles/status (including archived/Trash), destination and instructions to the configured AI.</label>
-    <button className="primary" disabled={busy||!send||!instruction.trim()||(!selected.length&&!selectedSections.length&&!target)} onClick={()=>void generate()}>Generate operation plan</button></section>
+    <button className="primary" disabled={busy||!send||!instruction.trim()||(!selected.length&&!selectedSections.length&&!target)} onClick={()=>void generate()}>Generate operation plan</button></>}</section>
    </div>
   </>}
   {plan&&<>
-   <h3>Plan · {plan.status}</h3>
+   <h3>Plan · {plan.status}</h3>{(plan.plan?.origin??plan.result[0]?.origin)&&<p>Script provenance · <small>{(plan.plan?.origin??plan.result[0]?.origin)?.runtime} · SHA-256 {(plan.plan?.origin??plan.result[0]?.origin)?.script_sha256}</small></p>}
    <p>Expires {new Date(plan.expires_at).toLocaleString()} · <small>SHA-256 {plan.digest}</small></p>
    {plan.plan&&plan.status==='pending'&&<>
     <p>Proposed changes are not saved. Review every operation and the selected destination. Applying commits all changes in one database transaction.</p>
