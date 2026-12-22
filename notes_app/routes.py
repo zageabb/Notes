@@ -8,6 +8,7 @@ from flask import Blueprint, abort, current_app, g, jsonify, render_template, re
 from sqlalchemy.exc import SQLAlchemyError
 
 from .acl import scoped_query, scoped_get
+from .access_plan import PlanError, change_plan, plan_status
 from .models import Attachment, Note, NoteRevision, Notebook, Section, Tag, db
 from .sections import (SectionError, append_position, begin_structure_write, descendants, destination, identifier, invalid, move_section, reorder_section, section_dict, section_name)
 from .workspaces import WorkspaceError, bootstrap_private_workspace, private_workspace_id, private_workspace_status
@@ -206,6 +207,27 @@ def workspace_bootstrap():
     except SQLAlchemyError:
         db.session.rollback()
         return jsonify(error="Workspace provisioning failed; no ownership changes were saved."), 500
+
+
+@bp.get("/api/v3/workspace/access-plan")
+def access_plan_get():
+    try:
+        return jsonify(plan_status())
+    except PlanError as exc:
+        return jsonify(error=str(exc)), exc.status
+
+
+@bp.post("/api/v3/workspace/access-plan")
+def access_plan_change():
+    try:
+        changed = change_plan(request.get_json(silent=True))
+        return jsonify(plan_status()), 201 if changed else 200
+    except PlanError as exc:
+        db.session.rollback()
+        return jsonify(error=str(exc)), exc.status
+    except SQLAlchemyError:
+        db.session.rollback()
+        return jsonify(error="Access plan change could not be saved."), 500
 
 
 @bp.get("/api/notes/<int:note_id>")

@@ -18,7 +18,7 @@ from sqlalchemy import text, literal_column, func
 from werkzeug.utils import secure_filename
 
 from .acl import scoped_query, workspace_id
-from .models import Account, Attachment, Note, NoteRevision, Notebook, Section, Tag, Workspace, WorkspaceMembership, db
+from .models import Account, Attachment, Note, NoteRevision, Notebook, Section, Tag, Workspace, WorkspaceMembership, WorkspaceAccessPlanEvent, db
 
 
 ALLOWED_EXTENSIONS = {
@@ -600,6 +600,12 @@ def build_backup_zip() -> io.BytesIO:
         "workspaces": [{"id": w.id, "name": w.name, "owner_id": w.owner_id} for w in Workspace.query.order_by(Workspace.id).all()],
         "accounts": [{"id": a.id, "principal": a.principal} for a in Account.query.order_by(Account.id).all()],
         "memberships": [{"workspace_id": m.workspace_id, "account_id": m.account_id, "role": m.role} for m in WorkspaceMembership.query.order_by(WorkspaceMembership.workspace_id, WorkspaceMembership.account_id).all()],
+        "access_plan_audit": [
+            {"id": e.id, "workspace_id": e.workspace_id, "actor_id": e.actor_id,
+             "principal": e.principal, "previous_role": e.previous_role, "role": e.role,
+             "created_at": e.created_at.isoformat() + "Z"}
+            for e in WorkspaceAccessPlanEvent.query.filter_by(workspace_id=workspace_id()).order_by(WorkspaceAccessPlanEvent.id)
+        ],
         "sections": [{"id": s.id, "notebook_id": s.notebook_id, "parent_id": s.parent_id, "name": s.name, "position": s.position} for s in scoped_query(Section).order_by(Section.id).all()],
         "notes": [note_to_dict(n, include_content=True) for n in notes],
         "revisions": [

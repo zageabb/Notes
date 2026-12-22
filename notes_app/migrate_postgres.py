@@ -97,6 +97,24 @@ def validate_snapshot(rows, uploads: Path):
             raise MigrationError("Inconsistent private workspace ownership.")
     elif any(n["workspace_id"] is not None for n in notebooks.values()):
         raise MigrationError("Unresolved notebook ownership.")
+    # Planned membership history is metadata only, not an authorization source.
+    # Validate its owner, role transitions and canonical principal before copy.
+    from .access import normalize_owner
+    from .access_plan import ROLES
+    planned = {}
+    for event in sorted(rows["notes_workspace_access_plan_event"], key=lambda row: row["id"]):
+        try:
+            principal = normalize_owner(event["principal"])
+        except ValueError:
+            raise MigrationError("Invalid planned access identity.") from None
+        if (not workspaces or event["workspace_id"] != workspaces[0]["id"]
+                or event["actor_id"] != workspaces[0]["owner_id"]
+                or principal != event["principal"] or principal == accounts[0]["principal"]
+                or event["role"] not in ROLES | {None}
+                or event["previous_role"] != planned.get(principal)
+                or event["role"] == event["previous_role"]):
+            raise MigrationError("Invalid planned access audit history.")
+        planned[principal] = event["role"]
     hashes = {}
     for attachment in rows["attachment"]:
         name = attachment["stored_name"]

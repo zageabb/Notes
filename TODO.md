@@ -61,7 +61,8 @@
 - [ ] Phase 2A: optional UDA owner gate and request-origin protection — DEV-008; integration and activation acceptance pending.
 - [ ] Phase 2B.1: explicit private owner workspace adoption, stable account and membership — DEV-010, merged and CI passed; activation acceptance pending.
 - [ ] Phase 2B.2: PostgreSQL compatibility, offline migration and real integration acceptance — DEV-011.
-- [ ] Phase 2B.3A: workspace-scoped query and explicit route capability foundation — DEV-012, CI/acceptance pending.
+- [ ] Phase 2B.3A: workspace-scoped query and explicit route capability foundation — DEV-012, CI passed and merged; independent acceptance pending.
+- [ ] Phase 2B.3B.1: owner-managed future access plan and audit — DEV-013, CI/acceptance pending.
 - [ ] Phase 2B.3B onward: per-workspace naming/settings, file isolation, membership administration, sharing, revocation and audit; keep other users blocked until all paths are scoped and independently accepted.
 - [ ] Structured rich editor, table/diagram/code/math and format adapters.
 - [ ] DEV-004: complete Markdown reference and capability registry with preview/export parity.

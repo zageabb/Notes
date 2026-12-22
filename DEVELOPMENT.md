@@ -419,7 +419,7 @@ Priority: High
 Owner/Agent: ChatGPT
 Branch: notes-v3-phase2b3a-acl
 Depends on: DEV-010/011 merged; independent owner-mode and PostgreSQL acceptance before multiuser activation.
-Integration status: implementation and local regression passed; ForgeBridge pending.
+Integration status: PR #18 merged; independent acceptance pending.
 
 Requirement: bind current verified owner to the adopted workspace on each request; explicitly authorize known endpoints and constrain document/section/notebook lookups, lists, mutations, attachments, search, AI context and document exports before any additional users are admitted.
 
@@ -428,6 +428,25 @@ Implementation: central provisional role capability matrix, default-deny unknown
 Evidence:
 - Files: notes_app/acl.py, access.py, routes.py, sections.py, services.py, tests/test_workspaces.py.
 - Local: 47 backend tests passed, two live PostgreSQL tests skipped. Route policy coverage/default-deny, role matrix, synthetic post-adoption unassigned-subtree isolation across read/write/search/AI/export/attachments/revisions, authorized moves, existing owner and legacy regression.
-- [ ] ForgeBridge exact-head CI and review/merge.
+- [x] ForgeBridge exact-head CI passed at 03579594980e4e936c92ccf6b6dda20997a8cb67; PR #18 merged at 4a964ce75d906fdde5a2e5f902ad4f3a99a12da3.
 - [ ] Independent real proxy and PostgreSQL acceptance.
 - [ ] Per-workspace naming/settings, asset isolation, membership administration, sharing/revocation, audit and end-to-end role acceptance in subsequent phases. No multiuser admission until those pass.
+
+### DEV-013 — Notes 3 Phase 2B.3B.1: owner-managed future access plan
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-phase2b3b1-access-plan
+Depends on: DEV-012 merged.
+Integration status: local implementation passed; exact-head CI and independent acceptance pending.
+
+Requirement: prepare future user roles, change/withdraw planned access and retain an attributable history without granting access before independent security and storage acceptance.
+
+Implementation: owner-only GET/POST access-plan API and React private-workspace panel. Explicit confirmation, validated canonical principal and allowed non-owner roles, optimistic event ID and database structure lock; append-only application audit events record actor, prior and new roles, including withdrawals. No actual Account or WorkspaceMembership changes, email invitations, sharing tokens or access grants. Owner cannot be staged or withdrawn. Up to 100 distinct planned identities, recent 50 events in UI; scoped complete history in ZIP backup. Additive SQLite table; PostgreSQL locked upgrade permits only the explicitly new table after checking prior schema. Offline copy validates planned role transitions. No new dependencies or CI container changes.
+
+Evidence:
+- Files: notes_app/access_plan.py, acl.py, models.py, routes.py, services.py, postgres_schema.py, migrate_postgres.py; frontend/src/main.tsx, style.css; tests/test_workspaces.py, test_postgresql_live.py.
+- Local: 50 backend tests passed, three live PostgreSQL tests skipped; stage/change/withdraw, stale event rejection, owner protection, CSRF, non-owner denial, no admission, failed commit rollback, database restart, ZIP audit and offline migration, additive SQLite upgrade. Eight frontend tests and TypeScript/Vite production build passed, existing chunk-size warning.
+- [ ] Exact-head ForgeBridge CI and merge approval.
+- [ ] Independent browser acceptance and live PostgreSQL tests, including additive table upgrade; no live changes made.
+- [ ] Workspace-aware settings/naming, legacy asset isolation, active membership admission/revocation and sharing ACL with full end-to-end tests; no non-owner access until approved.

@@ -20,7 +20,7 @@ ROUTE_CAPABILITIES = {
     "organize": "create_section change_section delete_section delete_notebook rename_notebook create_notebook",
     "purge": "purge_note",
     "ai": "ai_chat ai_skill",
-    "owner": "index workspace_bootstrap ai_settings_get ai_settings_save ai_models ai_test export_backup",
+    "owner": "index workspace_bootstrap ai_settings_get ai_settings_save ai_models ai_test export_backup access_plan_get access_plan_change",
 }
 ENDPOINT_CAPABILITY = {
     f"notes.{name}": capability

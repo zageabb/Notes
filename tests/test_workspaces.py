@@ -209,3 +209,79 @@ def test_scoped_owner_api_excludes_unassigned_data(tmp_path, monkeypatch):
     with app.app_context():
         assert db.session.get(Note, hnote).notebook_id == hnb
         assert db.session.get(Attachment, hatt) is not None
+
+
+def test_staged_roster_is_audited_and_never_grants_access(tmp_path):
+    from notes_app.models import WorkspaceAccessPlanEvent
+    from notes_app.migrate_postgres import read_snapshot
+    app = create_app(config(tmp_path))
+    c = app.test_client()
+    path = "/api/v3/workspace/access-plan"
+    email = "Future.Editor@example.invalid"
+    other = {**HEADERS, "X-UDA-User": email}
+    assert c.get(path, headers=HEADERS).status_code == 403
+    assert c.post(URL, json={"confirm": True}, headers=HEADERS).status_code == 201
+    assert c.get(path, headers=HEADERS).json == {"active_access": False, "entries": [], "recent_audit": []}
+    payload = {"principal": email, "role": "editor", "expected_event_id": 0, "confirm": True}
+    assert c.post(path, json=payload, headers=other).status_code == 403
+    assert c.post(path, json=payload, headers={k:v for k,v in HEADERS.items() if k != "X-Notes-Request"}).status_code == 403
+    for invalid in ({"confirm": False}, {"principal": OWNER}, {"principal": "not-an-email"},
+                    {"role": "owner"}, {"role": []}, {"expected_event_id": True}):
+        assert c.post(path, json={**payload, **invalid}, headers=HEADERS).status_code == 400
+    first = c.post(path, json=payload, headers=HEADERS)
+    assert first.status_code == 201
+    entry = first.json["entries"][0]
+    assert entry["principal"] == email.lower() and entry["role"] == "editor"
+    assert c.get("/api/notebooks", headers=other).status_code == 403
+    assert c.get(path, headers=other).status_code == 403
+    assert c.post(path, json=payload, headers=HEADERS).status_code == 409
+    assert c.post(path, json={**payload, "expected_event_id": entry["id"]}, headers=HEADERS).status_code == 200
+    second = c.post(path, json={**payload, "expected_event_id": entry["id"], "role": "admin"}, headers=HEADERS)
+    assert second.status_code == 201
+    latest = second.json["entries"][0]
+    assert latest["previous_role"] == "editor" and latest["role"] == "admin"
+    withdrawn = c.post(path, json={**payload, "expected_event_id": latest["id"], "role": None}, headers=HEADERS)
+    assert withdrawn.status_code == 201
+    assert withdrawn.json["entries"][0]["role"] is None
+    assert len(withdrawn.json["recent_audit"]) == 3
+    assert c.get("/api/v3/identity", headers=HEADERS).json["multiuser"] is False
+    with app.app_context():
+        assert Account.query.count() == WorkspaceMembership.query.count() == 1
+        assert WorkspaceAccessPlanEvent.query.count() == 3
+    restarted = create_app(config(tmp_path)).test_client()
+    assert restarted.get(path, headers=HEADERS).json == withdrawn.json
+    with zipfile.ZipFile(BytesIO(c.get("/export/backup.zip", headers=HEADERS).data)) as archive:
+        assert len(json.loads(archive.read("notes.json"))["access_plan_audit"]) == 3
+    rows, _ = read_snapshot(tmp_path / "notes.db", tmp_path / "uploads")
+    assert len(rows["notes_workspace_access_plan_event"]) == 3
+
+
+def test_access_plan_additive_sqlite_upgrade(tmp_path):
+    from sqlalchemy import text
+    app = create_app(config(tmp_path))
+    c = app.test_client()
+    note = c.post("/api/notes", json={"title": "preserve me"}, headers=HEADERS).json
+    with app.app_context():
+        db.session.execute(text("DROP TABLE notes_workspace_access_plan_event"))
+        db.session.commit()
+    restarted = create_app(config(tmp_path)).test_client()
+    assert restarted.get(f"/api/notes/{note['id']}", headers=HEADERS).json["title"] == "preserve me"
+    assert restarted.post(URL, json={"confirm": True}, headers=HEADERS).status_code == 201
+    assert restarted.get("/api/v3/workspace/access-plan", headers=HEADERS).json["entries"] == []
+
+
+def test_access_plan_failed_commit_leaves_no_event(tmp_path, monkeypatch):
+    from sqlalchemy.exc import SQLAlchemyError
+    from notes_app.models import WorkspaceAccessPlanEvent
+    app = create_app(config(tmp_path))
+    c = app.test_client()
+    assert c.post(URL, json={"confirm": True}, headers=HEADERS).status_code == 201
+    payload = {"principal": "future@example.invalid", "role": "viewer", "expected_event_id": 0, "confirm": True}
+    def fail():
+        raise SQLAlchemyError("synthetic failure")
+    with monkeypatch.context() as patch:
+        patch.setattr(db.session, "commit", fail)
+        assert c.post("/api/v3/workspace/access-plan", json=payload, headers=HEADERS).status_code == 500
+    with app.app_context():
+        assert WorkspaceAccessPlanEvent.query.count() == 0
+    assert c.post("/api/v3/workspace/access-plan", json=payload, headers=HEADERS).status_code == 201

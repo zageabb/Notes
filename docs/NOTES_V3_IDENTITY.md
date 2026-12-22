@@ -183,3 +183,22 @@ offline database and file backup is still required for recovery. Global notebook
 and tag naming, settings, legacy image ownership, account lifecycle, invitations,
 role changes/revocation, cross-workspace transfer and auditing require further
 work before enabling other users. No schema change or production activation.
+
+#### Phase 2B.3B.1 — planned member roles and audit
+
+After private workspace adoption, the owner can open Private workspace and
+prepare intended members (administrator/editor/reviewer/viewer), amend a role,
+or withdraw a plan. Every change requires explicit confirmation and the latest
+event ID; conflicting edits require refresh. The event history includes owner
+account ID, UTC timestamp, prior role and intended role. The UI shows the latest
+50 events and up to 100 distinct planned identities; the backup ZIP contains
+the complete workspace audit stream. Withdrawn entries remain in history.
+
+These records are not members or invitations. They neither provision accounts
+nor participate in authentication or permission checks. The existing owner
+gate remains unchanged; all other verified UDA principals still receive 403.
+Do not activate sharing until settings/naming, assets, membership lifecycle,
+revocation and independent proxy/browser/real PostgreSQL acceptance are ready.
+The new table is additive; keep a full offline backup before deployment. Old
+versions do not understand the access-plan audit, so preserve the full database
+and reconcile changes before any version rollback.
