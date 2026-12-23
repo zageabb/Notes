@@ -1076,5 +1076,23 @@ Implementation: extend revision-bound layout and validated browser storage with 
 Evidence:
 - Files: notes_app/document_export.py, knowledge.py; frontend/src/exportProfiles.ts, exportProfiles.test.ts, ExportDialog.tsx, style.css; frontend/tests/browser-smoke.mjs; tests/test_export_profiles.py, test_export_graphics.py, test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md.
 - Local: 31 focused Python tests, six actual upstream Python-Markdown parser-to-export regressions with real DOCX/PDF engines and isolated Flask/Bleach, 25 focused Node TypeScript tests (including strict version-1 migration and custom styles), compilation and browser script syntax passed. Verified real PDF span colour and 13 pt body size, DOCX native font/size/colour/shading/cover alignment, strict contrast and injection rejection. Added integrated API and browser sample/profile persistence regressions. Full frontend/API build and independent browser/Word/PDF visual and UDA acceptance remain pending.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed at 528c2e71dbfc129fcc4d2e4f1dbf44428e118820; PR #58 merged at c628f44ac3927a715868486a918becff6a14e2b5.
 - [ ] Independent browser sample/appearance, Word/PDF visual comparison and UDA acceptance.
+
+### DEV-046 — Notes 3 Phase 4A.4.2C: full-document PDF print-layout preview
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev046-print-layout-preview
+Depends on: DEV-045 merged.
+Integration status: focused real PDF page raster and TypeScript checks passed; full CI/API/browser and independent acceptance pending.
+
+Requirement: display actual formatted saved-document pages with the selected export profile, without modifying the document or replacing Markdown/AI comparison editing.
+
+Implementation: Print layout toolbar action opens a read-only split settings/preview dialog; Formatted export also offers Generate print preview. Reuse existing scoped and revision-bound enhanced export route with a new preview format and exact one-based page parameter (1–200). Generate the complete validated PDF using the same layout and graphics pipeline, then rasterize one requested page via existing PyMuPDF to an in-memory RGB PNG (max edge 1600 px and 4 MiB), return private no-store image with matching page count/number headers. No arbitrary PDF upload or new route capability. Navigation retains the confirmed graphics payload in dialog memory and revalidates the revision on every server request; full PDF regeneration per page is deliberately bounded, not a persistent server cache. A prepared matching snapshot can also feed PDF download. Settings/revision/identity key hides stale previews, invalidates navigation and releases replaced/closed object URLs; only the current page image is displayed, no output or source is stored in the profile. Explicit generate is required after changes. Preview is actual PDF pagination; HTML/Word may differ. No database, dependencies, permissions, container or deployment changes. Registry v1.21 explains scope. Corporate logo follows.
+
+Evidence:
+- Files: notes_app/print_preview.py, routes.py, knowledge.py; frontend/src/printPreview.ts, printPreview.test.ts, ExportDialog.tsx, main.tsx, style.css, workspace.test.ts; frontend/tests/browser-smoke.mjs; tests/test_print_preview.py, test_export_graphics.py, test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md.
+- Local: 33 focused Python tests with real Word/PDF engines and synthetic trees (Flask/Bleach isolated), 27 focused Node TypeScript tests, Python compilation and browser script syntax passed. Verified real landscape two-page cover/body raster, page bounds and distinct images; exact snapshot and bounded PNG response metadata; added API stale revision, invalid page, scoped note and no-mutation tests plus browser first/next page and settings invalidation flow. The restarted local partial environment lacks the full app dependencies and temporary Markdown parser source, so no actual parser-to-export, full frontend build/API/browser or independent visual/UDA acceptance claimed this increment.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent actual PDF/preview comparison, browser/UDA acceptance and long-document performance.

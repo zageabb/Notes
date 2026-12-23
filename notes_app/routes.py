@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from .dictionary import (DictionaryError, create_entries, delete_entry, dictionary_context, list_entries, portable_entries, update_entry)
 from .document_export import FORMATS, ExportError, export_document, parse_layout
+from .print_preview import preview_page, valid_preview_page
 from .export_graphics import manifest, revision_token, MAX_IMAGE_BYTES
 from io import BytesIO
 from .knowledge import capability_registry, knowledge_context, passage_by_id, search_knowledge
@@ -1379,14 +1380,18 @@ def export_manifest(note_id):
 
 @bp.post("/api/v3/export/<int:note_id>/<fmt>")
 def export_enhanced(note_id, fmt):
-    if fmt not in FORMATS:
+    preview = fmt == "preview"
+    if fmt not in FORMATS and not preview:
         abort(404)
     note = _note_or_404(note_id)
     if request.content_length is None or request.content_length > 18*1024*1024:
         return jsonify(error="Export graphics request exceeds 18 MiB."), 413
     data = request.get_json(silent=True)
-    if not isinstance(data, dict) or set(data) != {"revision", "assets", "layout"} or not isinstance(data["assets"], dict):
+    expected_fields = {"revision", "assets", "layout", "page"} if preview else {"revision", "assets", "layout"}
+    if not isinstance(data, dict) or set(data) != expected_fields or not isinstance(data["assets"], dict):
         return jsonify(error="Invalid enhanced export request."), 400
+    if preview and not valid_preview_page(data["page"]):
+        return jsonify(error="Invalid print preview page."), 422
     if data["revision"] != _export_revision(note):
         return jsonify(error="Saved document changed. Reopen it before exporting."), 409
 
@@ -1406,12 +1411,19 @@ def export_enhanced(note_id, fmt):
             return file.read(MAX_IMAGE_BYTES+1)
 
     try:
-        body = export_document(note.title, note.content or "", fmt, layout=parse_layout(data["layout"]),
+        body = export_document(note.title, note.content or "", "pdf" if preview else fmt, layout=parse_layout(data["layout"]),
                                assets=data["assets"], load_attachment=load_attachment)
+        if preview:
+            body, page_count = preview_page(body, data["page"])
     except ExportError as exc:
         return jsonify(error=str(exc)), 422
-    response = send_file(BytesIO(body), mimetype=FORMATS[fmt], as_attachment=True,
-                         download_name=f"note-{note.id}.{fmt}")
+    if preview:
+        response = send_file(BytesIO(body), mimetype="image/png", as_attachment=False)
+        response.headers["X-Notes-Page-Count"] = str(page_count)
+        response.headers["X-Notes-Page-Number"] = str(data["page"])
+    else:
+        response = send_file(BytesIO(body), mimetype=FORMATS[fmt], as_attachment=True,
+                             download_name=f"note-{note.id}.{fmt}")
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response

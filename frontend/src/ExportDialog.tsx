@@ -1,16 +1,20 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {api,url,type Note} from './workspace';
 import {renderExportBlock,type ExportBlock} from './exportGraphics';
+import {printSnapshotKey,previewPageInfo,previewMaxBytes} from './printPreview';
 import {decodeLibrary,emptyProfiles,profileStorageKey,saveProfile,deleteProfile,setDefaultProfile,importProfiles,writeProfiles,profileBytes,profileAppearance,previewFonts,validColour,type ExportSettings,type ExportProfileLibrary} from './exportProfiles';
 
 type Mermaid=typeof import('mermaid').default;
-export function ExportDialog({note,identity,onClose,loadMermaid}:{note:Note;identity:string|null;onClose:()=>void;loadMermaid:()=>Promise<Mermaid>}){
+export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=false}:{note:Note;identity:string|null;onClose:()=>void;loadMermaid:()=>Promise<Mermaid>;printLayout?:boolean}){
   const ref=useRef<HTMLDialogElement>(null);
-  const [format,setFormat]=useState('docx'),[paper,setPaper]=useState('a4'),[orientation,setOrientation]=useState('portrait'),[margin,setMargin]=useState(20);
+  const [format,setFormat]=useState(printLayout?'pdf':'docx'),[paper,setPaper]=useState('a4'),[orientation,setOrientation]=useState('portrait'),[margin,setMargin]=useState(20);
   const [header,setHeader]=useState(false),[numbers,setNumbers]=useState(false),[graphics,setGraphics]=useState(true);
   const [profile,setProfile]=useState('standard'),[cover,setCover]=useState(false),[brand,setBrand]=useState(''),[footer,setFooter]=useState('');
   const [accent,setAccent]=useState(''),[tableTint,setTableTint]=useState(''),[font,setFont]=useState('default'),[bodySize,setBodySize]=useState(0),[coverAlignment,setCoverAlignment]=useState('left');
   const [busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState('');
+  const [showPrint,setShowPrint]=useState(printLayout);
+  const [printPage,setPrintPage]=useState<{src:string;page:number;count:number;key:string}|null>(null);
+  const prepared=useRef<{key:string;revision:string;assets:Record<string,string>;omitted:number}|null>(null);
   const [library,setLibrary]=useState<ExportProfileLibrary>(emptyProfiles),[selected,setSelected]=useState(''),[profileName,setProfileName]=useState('');
   const [profileStatus,setProfileStatus]=useState(''),[profileError,setProfileError]=useState('');
   const [loadedScope,setLoadedScope]=useState<string|null>(null);
@@ -18,10 +22,13 @@ export function ExportDialog({note,identity,onClose,loadMermaid}:{note:Note;iden
   const storageKey=profileStorageKey(new URL('.',document.baseURI).pathname,identity);
   const canSave=!!storageKey&&loadedScope===storageKey&&!busy;
   const settings:ExportSettings={format,paper,orientation,margin,header,numbers,graphics,profile,cover,brand,footer,accent,tableTint,font,bodySize,coverAlignment};
+  const printKey=printSnapshotKey(note.id,note.updated_at,settings);
+  const currentPrint=printPage?.key===printKey?printPage:null;
+  useEffect(()=>()=>{if(printPage)URL.revokeObjectURL(printPage.src)},[printPage]);
   const appearance=profileAppearance[profile]??profileAppearance.standard;
   const colourError=!validColour(accent,'FFFFFF')||!validColour(tableTint,'182536');
   function applySettings(s:ExportSettings){
-    setFormat(s.format);setPaper(s.paper);setOrientation(s.orientation);setMargin(s.margin);
+    setFormat(printLayout?'pdf':s.format);setPaper(s.paper);setOrientation(s.orientation);setMargin(s.margin);
     setHeader(s.header);setNumbers(s.numbers);setGraphics(s.graphics);setProfile(s.profile);
     setCover(s.cover);setBrand(s.brand);setFooter(s.footer);
     setAccent(s.accent);setTableTint(s.tableTint);setFont(s.font);setBodySize(s.bodySize);setCoverAlignment(s.coverAlignment);
@@ -75,33 +82,49 @@ export function ExportDialog({note,identity,onClose,loadMermaid}:{note:Note;iden
   }
   const running=useRef(false);
   useEffect(()=>{ref.current?.showModal()},[]);
-  async function submit(e:React.FormEvent){
-    e.preventDefault();if(running.current||colourError)return;running.current=true;setBusy(true);setError('');setStatus('Preparing saved document…');
+  async function build(page:number|null){
+    if(running.current||colourError)return;
+    const preview=page!==null;
+    if(preview){setShowPrint(true);setPrintPage(null)}
+    running.current=true;setBusy(true);setError('');setStatus('Preparing saved document…');
     try{
-      const manifest=await api<{revision:string;updated_at:string;blocks:ExportBlock[];omitted:number}>('api/v3/export/'+note.id+'/manifest');
-      if(manifest.updated_at!==note.updated_at)throw new Error('Saved document changed. Reopen it before exporting.');
-      const assets:Record<string,string>={};const failures:string[]=[];
-      if(graphics){
-        for(const [i,block] of manifest.blocks.entries()){
-          setStatus('Rendering graphic '+(i+1)+' of '+manifest.blocks.length+'…');
-          try{assets[block.id]=await renderExportBlock(block,loadMermaid)}
-          catch{failures.push(block.kind+' '+(i+1))}
+      let snapshot=prepared.current?.key===printKey?prepared.current:null;
+      if(!snapshot||(!preview&&format!=='pdf')){
+        const manifest=await api<{revision:string;updated_at:string;blocks:ExportBlock[];omitted:number}>('api/v3/export/'+note.id+'/manifest');
+        if(manifest.updated_at!==note.updated_at)throw new Error('Saved document changed. Reopen it before exporting.');
+        const assets:Record<string,string>={};const failures:string[]=[];
+        if(graphics){
+          for(const [i,block] of manifest.blocks.entries()){
+            setStatus('Rendering graphic '+(i+1)+' of '+manifest.blocks.length+'…');
+            try{assets[block.id]=await renderExportBlock(block,loadMermaid)}
+            catch{failures.push(block.kind+' '+(i+1))}
+          }
         }
+        if(failures.length&&!window.confirm('Could not render '+failures.join(', ')+'. Continue with source text for those graphics?')){setStatus('Export cancelled.');return}
+        snapshot={key:printKey,revision:manifest.revision,assets,omitted:manifest.omitted};
+        if(preview)prepared.current=snapshot;
       }
-      if(failures.length&&!window.confirm('Could not render '+failures.join(', ')+'. Continue with source text for those graphics?')){setStatus('Export cancelled.');return}
-      setStatus('Building '+format.toUpperCase()+'…');
-      const response=await fetch(url('api/v3/export/'+note.id+'/'+format),{method:'POST',headers:{'Content-Type':'application/json','X-Notes-Request':'1'},body:JSON.stringify({revision:manifest.revision,assets,layout:{paper,orientation,margin_mm:margin,running_header:format!=='html'&&header,page_numbers:format!=='html'&&numbers,profile,cover,brand,footer,accent,table_tint:tableTint,font,body_size:bodySize,cover_alignment:coverAlignment}})});
-      if(!response.ok){const data=await response.json().catch(()=>null);throw new Error(data?.error||'Export failed ('+response.status+')')}
+      setStatus(preview?'Rendering print preview…':'Building '+format.toUpperCase()+'…');
+      const response=await fetch(url('api/v3/export/'+note.id+'/'+(preview?'preview':format)),{method:'POST',headers:{'Content-Type':'application/json','X-Notes-Request':'1'},body:JSON.stringify({revision:snapshot.revision,assets:snapshot.assets,layout:{paper,orientation,margin_mm:margin,running_header:(preview||format!=='html')&&header,page_numbers:(preview||format!=='html')&&numbers,profile,cover,brand,footer,accent,table_tint:tableTint,font,body_size:bodySize,cover_alignment:coverAlignment},...(preview?{page}:{})})});
+      if(!response.ok){const data=await response.json().catch(()=>null);if(preview||response.status===409){prepared.current=null;setPrintPage(null)}throw new Error(data?.error||'Export failed ('+response.status+')')}
+      if(preview){
+        const info=previewPageInfo(response.headers,page!);
+        const blob=await response.blob();
+        if(!blob.size||blob.size>previewMaxBytes)throw new Error('Invalid print preview image size.');
+        setPrintPage({src:URL.createObjectURL(blob),key:printKey,...info});
+        setStatus('Print preview ready. Page '+info.page+' of '+info.count+'.');return;
+      }
       const blob=await response.blob();const objectUrl=URL.createObjectURL(blob);
       const link=document.createElement('a');link.href=objectUrl;link.download='note-'+note.id+'.'+format;document.body.append(link);link.click();link.remove();
       setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
-      setStatus('Export ready. '+Object.keys(assets).length+' rendered technical graphics.'+(manifest.omitted?' '+manifest.omitted+' additional graphic(s) retained as source or descriptions.':''));
+      setStatus('Export ready. '+Object.keys(snapshot.assets).length+' rendered technical graphics.'+(snapshot.omitted?' '+snapshot.omitted+' additional graphic(s) retained as source or descriptions.':''));
     }catch(e){setError(e instanceof Error?e.message:String(e));setStatus('')}
     finally{running.current=false;setBusy(false)}
   }
-  return <dialog ref={ref} className="import-dialog" aria-label="Formatted export" onCancel={e=>{e.preventDefault();if(!busy)onClose()}}>
-    <form onSubmit={submit}>
-      <h2>Formatted export</h2><p>{note.title}</p>
+  function submit(e:React.FormEvent){e.preventDefault();void build(null)}
+  return <dialog ref={ref} className={'import-dialog'+(showPrint?' print-layout-dialog':'')} aria-label="Formatted export" onCancel={e=>{e.preventDefault();if(!busy)onClose()}}>
+    <div className={showPrint?'print-layout-grid':undefined}><form onSubmit={submit}>
+      <h2>{printLayout?'Print layout':'Formatted export'}</h2><p>{note.title}</p>
       <details className="export-profile-library" open={library.profiles.length>0||undefined}>
         <summary>Saved export profiles</summary>
         <p className="import-hint">Saved for this browser and Notes identity only. Profile files contain export settings and your branding/footer text, not documents.</p>
@@ -141,7 +164,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid}:{note:Note;iden
           <table><thead><tr><th style={{backgroundColor:'#'+(tableTint||appearance.tint)}}>Property</th><th style={{backgroundColor:'#'+(tableTint||appearance.tint)}}>Value</th></tr></thead><tbody><tr><td>Status</td><td>Draft</td></tr></tbody></table>
           {footer&&<small>{footer}</small>}
         </div>
-        <p className="import-hint">Style sample only. The main Markdown preview is unchanged; exact fonts, page breaks and output layout depend on the file format.</p>
+        <p className="import-hint">Style sample only. Use Generate print preview for actual PDF pages; the main Markdown preview is unchanged.</p>
       </details>
       <label className="workspace-confirm"><input type="checkbox" disabled={busy} checked={cover} onChange={e=>setCover(e.target.checked)}/>Separate cover page</label>
       <label>Organisation / branding<input aria-label="Organisation / branding" disabled={busy} maxLength={60} pattern="[ -~]*" value={brand} onChange={e=>setBrand(e.target.value)} placeholder="Optional"/></label>
@@ -155,8 +178,20 @@ export function ExportDialog({note,identity,onClose,loadMermaid}:{note:Note;iden
       <label className="workspace-confirm"><input type="checkbox" disabled={busy} checked={graphics} onChange={e=>setGraphics(e.target.checked)}/>Render Mermaid and equations (display and inline)</label>
       <p className="import-hint">PNG/JPEG images linked from this document’s attachments are embedded automatically, within 16 eligible graphics (blocks and attachments first) (4 MiB each, 12 MiB combined). Unsupported or unavailable blocks retain source or image descriptions. No external images are downloaded.</p>
       {status&&<p role="status">{status}</p>}{error&&<p role="alert" className="notice">{error}</p>}
-      <div className="actions"><button type="submit" className="primary" disabled={busy||colourError}>{busy?'Exporting…':'Download'}</button><button type="button" disabled={busy} onClick={onClose}>Close</button></div>
+      <div className="actions"><button type="button" disabled={busy||colourError} onClick={()=>void build(1)}>Generate print preview</button><button type="submit" className="primary" disabled={busy||colourError}>{busy?'Exporting…':'Download'}</button><button type="button" disabled={busy} onClick={onClose}>Close</button></div>
     </form>
+    {showPrint&&<section className="print-layout-pane" aria-label="Print preview">
+      <div className="print-layout-toolbar">
+        <strong>PDF print preview</strong>
+        <button type="button" disabled={busy||!currentPrint||currentPrint.page<=1} onClick={()=>void build(currentPrint!.page-1)}>Previous page</button>
+        <span>{currentPrint?'Page '+currentPrint.page+' of '+currentPrint.count:'No current preview'}</span>
+        <button type="button" disabled={busy||!currentPrint||currentPrint.page>=currentPrint.count} onClick={()=>void build(currentPrint!.page+1)}>Next page</button>
+      </div>
+      <p className="import-hint">Actual PDF renderer, saved document only. Word and HTML pagination may differ. Change options, then generate again.</p>
+      <div className="print-layout-sheet" aria-busy={busy}>
+        {currentPrint?<img src={currentPrint.src} alt={'Print preview page '+currentPrint.page+' of '+currentPrint.count}/>:<p>{busy?'Rendering page…':printPage?'Settings changed. Generate a new preview.':'Generate print preview to see the saved document.'}</p>}
+      </div>
+    </section>}</div>
   </dialog>
 }
 
