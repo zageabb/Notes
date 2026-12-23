@@ -4,6 +4,7 @@
 
 ### Added
 
+- Clickable contents entries in v3 preview/comparison and standalone HTML exports.
 - Static generated contents lists and explicit formatted-export page breaks.
 - Expandable details/summary sections in preview; all content is expanded in formatted exports.
 - Static Markdown callouts for Note, Tip, Important, Warning and Caution in preview and formatted exports.

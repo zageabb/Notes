@@ -223,7 +223,9 @@ def test_contents_and_print_break_survive_markdown_exports():
     html = export_document("Fixture", source, "html").decode()
     assert '<div class="notes-generated-toc">' in html
     assert '<div class="notes-page-break"></div>' in html
-    assert "<li>First<ul><li>Child</li></ul></li>" in html
+    assert '<a href="#notes-heading-1">First</a>' in html
+    assert '<a href="#notes-heading-2">Child</a>' in html
+    assert '<h2 id="notes-heading-2">Child</h2>' in html
     doc = Document(BytesIO(export_document("Fixture", source, "docx")))
     assert len(doc.element.xpath(".//w:br[@w:type='page']")) == 1
     assert any(p.text == "• Child" for p in doc.paragraphs)

@@ -6,12 +6,27 @@ TOC_CLASS = "notes-generated-toc"
 BREAK_CLASS = "notes-page-break"
 LAYOUT_CLASSES = {TOC_CLASS, BREAK_CLASS}
 MAX_HEADINGS = 200
+HEADING_ATTR = "data-notes-heading"
+ENTRY_CLASS = "notes-toc-entry"
 # Python-Markdown private inline placeholders cannot be copied into new text.
 PLACEHOLDER = re.compile(r"\x02[^\x03]*\x03")
 
 
 def layout_attribute(tag, name, value):
     return tag == "div" and name == "class" and value in LAYOUT_CLASSES
+
+
+def heading_key(value):
+    """Accept only bounded canonical numeric identifiers, not selectors/URLs."""
+    return value if isinstance(value, str) and re.fullmatch(r"[1-9][0-9]{0,2}", value) and int(value) <= MAX_HEADINGS else None
+
+
+def heading_attribute(tag, name, value):
+    return bool(re.fullmatch(r"h[1-6]", tag) and name == HEADING_ATTR and heading_key(value))
+
+
+def toc_span_attribute(tag, name, value):
+    return tag == "span" and ((name == "class" and value == ENTRY_CLASS) or (name == HEADING_ATTR and heading_key(value) is not None))
 
 
 def mark_layout(root):
@@ -50,7 +65,7 @@ def populate_toc(root, literal=str):
         if re.fullmatch(r"h[1-6]", n.tag):
             label = " ".join(PLACEHOLDER.sub("", "".join(n.itertext())).split())
             if label:
-                headings.append((int(n.tag[1]), label[:160] + ("…" if len(label) > 160 else "")))
+                headings.append((int(n.tag[1]), label[:160] + ("…" if len(label) > 160 else ""), n))
     if not headings:
         SubElement(toc, "p").text = "No headings."
         return root
@@ -58,7 +73,9 @@ def populate_toc(root, literal=str):
     # levels. Every entry appears once, in actual document order.
     base = SubElement(toc, "ul")
     stack = []
-    for level, label in headings[:MAX_HEADINGS]:
+    for index, (level, label, heading) in enumerate(headings[:MAX_HEADINGS], 1):
+        key = str(index)
+        heading.set(HEADING_ATTR, key)
         while stack and level <= stack[-1][0]:
             stack.pop()
         target = base if not stack else stack[-1][2]
@@ -68,7 +85,7 @@ def populate_toc(root, literal=str):
             old_level, old_item, _ = stack[-1]
             stack[-1] = (old_level, old_item, target)
         item = SubElement(target, "li")
-        item.text = literal(label)
+        SubElement(item, "span", {"class": ENTRY_CLASS, HEADING_ATTR: key}).text = literal(label)
         stack.append((level, item, None))
     if len(headings) > MAX_HEADINGS:
         SubElement(toc, "p").text = f"Contents limited to the first {MAX_HEADINGS} headings."

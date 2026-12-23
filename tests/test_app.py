@@ -457,7 +457,20 @@ def test_document_layout_markers_are_explicit_and_bounded(client):
     html = response.get_json()["html"]
     assert html.count('class="notes-generated-toc"') == 1
     assert html.count('class="notes-page-break"') == 1
-    assert "<li>First<ul><li>Child</li></ul></li>" in html and "<li>Second</li>" in html
+    assert '<span class="notes-toc-entry" data-notes-heading="1">First</span>' in html
+    assert '<span class="notes-toc-entry" data-notes-heading="2">Child</span>' in html
+    assert '<h1 data-notes-heading="3">Second</h1>' in html
     assert "<strong>Contents</strong>" in html
     assert "[TOC]" in html and "[PAGEBREAK]" in html
     assert '<code class="language-text">[TOC]' in html
+
+
+def test_toc_navigation_keys_are_local_and_canonical(client):
+    source = "[TOC]\n\n# Repeated\n\n# Repeated\n\n<h2 data-notes-heading=\"999\" id=\"untrusted\">Raw</h2>"
+    response = client.post("/api/markdown/render", json={"content": source})
+    assert response.status_code == 200
+    html = response.get_json()["html"]
+    assert '<h1 data-notes-heading="1">Repeated</h1>' in html
+    assert '<h1 data-notes-heading="2">Repeated</h1>' in html
+    assert 'data-notes-heading="999"' not in html and 'id="untrusted"' not in html
+    assert 'href="#notes-heading' not in html

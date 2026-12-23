@@ -20,7 +20,8 @@ import bleach
 from .services import render_markdown
 from .inline_math import inline_tex
 from .callouts import CALLOUTS, callout_attribute
-from .document_layout import TOC_CLASS, BREAK_CLASS, layout_attribute
+from .document_layout import (TOC_CLASS, BREAK_CLASS, HEADING_ATTR, ENTRY_CLASS,
+                              layout_attribute, heading_attribute, heading_key, toc_span_attribute)
 
 MAX_SOURCE = 512 * 1024
 MAX_NODES = 20000
@@ -92,7 +93,8 @@ def model(content):
     text = bleach.clean(render_markdown(content), tags=TAGS,
                         attributes={"a": ["href"], "img": ["alt", "src"], "code": ["class"],
                                     "td": ["align"], "th": ["align"], "blockquote": callout_attribute, "div": layout_attribute,
-                                    "span": lambda tag, name, value: name == "class" and value in {"notes-inline-equation", "notes-task-marker"}},
+                                    "span": lambda tag, name, value: (name == "class" and value in {"notes-inline-equation", "notes-task-marker"}) or toc_span_attribute(tag, name, value),
+                                    **{f"h{i}": heading_attribute for i in range(1, 7)}},
                         protocols={"http", "https", "mailto"}, strip=True)
     parser = Tree()
     parser.feed(text)
@@ -176,7 +178,38 @@ def is_page_break(n):
             and n.text().strip() == "Page break")
 
 
-def html_node(n, pdf=False, layout=Layout()):
+def html_toc_links(root):
+    """Bind only unique root headings and text-only entries in the root TOC.
+    Keys are local to the exported document; never preserve user HTML IDs.
+    """
+    headings = {}
+    for node in root.children:
+        if isinstance(node, Node) and re.fullmatch(r"h[1-6]", node.tag):
+            key = heading_key(node.attrs.get(HEADING_ATTR))
+            if key is not None:
+                headings[key] = node if key not in headings else None
+    toc = next((n for n in root.children if isinstance(n, Node) and n.tag == "div"
+                and n.attrs.get("class") == TOC_CLASS), None)
+    links = {}
+    def scan(node):
+        if not isinstance(node, Node):
+            return
+        if node.tag == "span" and node.attrs.get("class") == ENTRY_CLASS and all(isinstance(c, str) for c in node.children):
+            key = heading_key(node.attrs.get(HEADING_ATTR))
+            heading = headings.get(key)
+            if heading is not None:
+                anchor = "notes-heading-" + key
+                links[id(heading)] = anchor
+                links[id(node)] = anchor
+        elif node.tag in {"div", "ul", "li"}:
+            for child in node.children:
+                scan(child)
+    if toc is not None:
+        scan(toc)
+    return links
+
+
+def html_node(n, pdf=False, layout=Layout(), toc_links=None):
     if isinstance(n, str):
         # MuPDF can clip otherwise unbreakable tokens. Insert visible line-break
         # opportunities for long tokens in PDF only; HTML/Word retain the source.
@@ -204,7 +237,10 @@ def html_node(n, pdf=False, layout=Layout()):
                 replace_whitespace=False, drop_whitespace=False, break_on_hyphens=False)) or ""
                 for line in raw.split("\n"))
         return f'<p class="source-label">{escape(label(n))}</p><pre>{escape(raw)}</pre>'
-    body = "".join(html_node(c, pdf, layout) for c in n.children)
+    body = "".join(html_node(c, pdf, layout, toc_links) for c in n.children)
+    anchor = (toc_links or {}).get(id(n)) if not pdf else None
+    if n.tag == "span" and anchor:
+        return f'<a href="#{anchor}">{body}</a>'
     # Formatted output is always expanded. Never pass a native disclosure
     # element or its open state to a static HTML/PDF rendering engine.
     if n.tag == "details":
@@ -220,6 +256,8 @@ def html_node(n, pdf=False, layout=Layout()):
     attr = f' align="{align}"' if n.tag in {"th", "td"} and align in {"left", "center", "right"} else ""
     if n.tag in VOID:
         return f"<{n.tag}>"
+    if anchor and re.fullmatch(r"h[1-6]", n.tag):
+        attr = f' id="{anchor}"'
     if n.tag == "span" and n.attrs.get("class") == "notes-task-marker":
         attr = ' class="notes-task-marker"'
     if n.tag == "div" and n.attrs.get("class") == TOC_CLASS:
@@ -273,7 +311,7 @@ def html_document(title, root, layout=Layout(), enhanced=False):
             f'<title>{escape(title)}</title><style>{CSS}body{{max-width:900px;margin:32px auto;padding:0 24px}}img{{object-fit:contain;vertical-align:middle}}'
             f'@page{{size:{layout.paper} {layout.orientation};margin:{layout.margin_mm}mm}}'
             '@media print{body{margin:0;padding:0}}</style></head><body>'
-            f'<h1>{escape(title)}</h1><p class="notice">{GRAPHIC_NOTICE if enhanced else NOTICE}</p>{html_node(root, layout=layout)}</body></html>').encode()
+            f'<h1>{escape(title)}</h1><p class="notice">{GRAPHIC_NOTICE if enhanced else NOTICE}</p>{html_node(root, layout=layout, toc_links=html_toc_links(root))}</body></html>').encode()
 
 
 def rows_of(n):
