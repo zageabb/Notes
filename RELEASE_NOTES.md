@@ -4,6 +4,7 @@
 
 ### Added
 
+- Static Markdown callouts for Note, Tip, Important, Warning and Caution in preview and formatted exports.
 - Safe inline underline, highlight, subscript and superscript in preview and formatted exports.
 - Numbered Markdown footnotes in preview and formatted exports, as static endnotes.
 - permanent note deletion from Trash, with confirmation and existing trash-first protection.

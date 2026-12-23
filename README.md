@@ -510,3 +510,17 @@ H<sub>2</sub>O and x<sup>2</sup>
 ```
 
 Preview and formatted HTML, Word and PDF exports preserve the text and supported formatting. Word uses editable runs with native underline, yellow highlighting and subscript/superscript. PDF styling depends on the rendering engine. Inline and fenced code remain literal. The highlight shorthand is a Notes extension for a single line; use explicit tags for subscript and superscript to avoid ambiguity with strikethrough, footnotes and TeX. Arbitrary tag attributes and custom styling are not supported. Markdown remains authoritative.
+
+### Markdown callouts (DEV-037)
+
+Start a Markdown blockquote with one of the five alert markers on its own line:
+
+```markdown
+> [!NOTE]
+> Record the inspection result.
+
+> [!WARNING]
+> Follow the approved procedure before you start.
+```
+
+Also use `[!TIP]`, `[!IMPORTANT]` and `[!CAUTION]`. The shared preview and formatted HTML/PDF exports show labelled, colour-accented static callouts. Word uses editable, bold coloured labels and indented body paragraphs for block-level quotes. Unknown markers and ordinary quotes retain their existing rendering. Inline and fenced code remain literal. Complex nested layout, custom titles/styles and collapsible callouts are not part of this increment.

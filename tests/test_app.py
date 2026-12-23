@@ -378,3 +378,44 @@ def test_extended_inline_markup_is_safe_and_code_stays_literal(client):
     assert "<code>==code== &lt;u&gt;code&lt;/u&gt;</code>" in html
     assert "==fenced== &lt;mark&gt;literal&lt;/mark&gt;" in html
     assert "<h1>Setext heading</h1>" in html
+
+
+def test_markdown_callouts_are_labelled_and_sanitized(client):
+    source = (
+        "> [!NOTE]\n> Read **instructions**.\n>\n> - Record result.\n\n"
+        "> [!TIP]\n> Tip body.\n\n> [!IMPORTANT]\n> Important body.\n\n"
+        "> [!WARNING]\n> Warning body.\n\n> [!CAUTION]\n> Caution body.\n\n"
+        "> [!UNKNOWN]\n> Ordinary body.\n\n"
+        "> " r"\[!NOTE]" "\n> Escaped marker.\n\n"
+        "> `[!TIP]`\n\n"
+        "```text\n> [!WARNING]\n```\n\n"
+        '<blockquote class="arbitrary" onclick="alert(1)">Raw quote.</blockquote>'
+    )
+    r = client.post("/api/markdown/render", json={"content": source})
+    assert r.status_code == 200
+    html = r.get_json()["html"]
+    for kind, label in (("note", "Note"), ("tip", "Tip"), ("important", "Important"), ("warning", "Warning"), ("caution", "Caution")):
+        assert html.count(f'class="notes-callout-{kind}"') == 1
+        assert f"<strong>{label}</strong>" in html
+    assert "Read <strong>instructions</strong>." in html
+    assert "<li>Record result.</li>" in html
+    assert "[!UNKNOWN]" in html and "[!NOTE]" in html
+    assert "<code>[!TIP]</code>" in html
+    assert "&gt; [!WARNING]" in html
+    assert 'class="arbitrary"' not in html and "onclick" not in html
+
+
+def test_callout_boundaries_do_not_split_quoted_paragraphs(client):
+    source = (
+        "> [!NOTE]\n> Body.\n>\n> [!TIP]\n> Literal second paragraph.\n\n"
+        "> [!CAUTION]\n> Another callout.\n\n"
+        "> Ordinary quote one.\n\n> Ordinary quote two."
+    )
+    response = client.post("/api/markdown/render", json={"content": source})
+    assert response.status_code == 200
+    html = response.get_json()["html"]
+    assert html.count('class="notes-callout-note"') == 1
+    assert html.count('class="notes-callout-caution"') == 1
+    assert 'class="notes-callout-tip"' not in html and "[!TIP]" in html
+    assert html.count("<blockquote>") == 1
+    assert html.count("</blockquote>") == 3

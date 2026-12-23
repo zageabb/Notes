@@ -245,3 +245,13 @@ html,body,#notes-workspace{height:100%;width:100%;overflow:hidden}
 .rendered u{text-decoration:underline}
 .rendered sub{vertical-align:sub;font-size:75%}
 .rendered sup{vertical-align:super;font-size:75%}
+
+/* Static labelled callouts: keep normal text contrast in both themes. */
+.rendered blockquote[class^="notes-callout-"]{margin:.8em 0;padding:10px 14px;border-left:4px solid var(--callout-accent);border-radius:5px;background:color-mix(in srgb,var(--panel) 93%,var(--callout-accent))}
+.rendered .notes-callout-note{--callout-accent:#3979bb}
+.rendered .notes-callout-tip{--callout-accent:#31935d}
+.rendered .notes-callout-important{--callout-accent:#9067bd}
+.rendered .notes-callout-warning{--callout-accent:#b77e20}
+.rendered .notes-callout-caution{--callout-accent:#c44d4d}
+.rendered blockquote[class^="notes-callout-"]>p:first-child{margin:0 0 .4em;font-weight:600}
+.rendered blockquote[class^="notes-callout-"]>:last-child{margin-bottom:0}
