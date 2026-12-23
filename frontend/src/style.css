@@ -267,3 +267,5 @@ html,body,#notes-workspace{height:100%;width:100%;overflow:hidden}
 .rendered .notes-generated-toc{border:1px solid var(--line);border-radius:6px;padding:12px 16px;margin:.8em 0}
 .rendered .notes-generated-toc>p:first-child{margin-bottom:.4em}
 .rendered .notes-page-break{border-top:1px dashed var(--line);text-align:center;color:var(--muted);font-size:12px;margin:1.5em 0;padding-top:6px}
+
+.rendered .notes-toc-link{display:inline;color:var(--accent);border:0;background:transparent;text-align:left;white-space:normal;padding:0;text-decoration:underline;cursor:pointer}

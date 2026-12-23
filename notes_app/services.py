@@ -24,7 +24,7 @@ from .markdown_formatting import strikethrough_extension, highlight_extension
 from .task_lists import task_list_extension
 from .footnotes import static_footnote_extension
 from .callouts import callout_extension, callout_attribute
-from .document_layout import document_layout_extension
+from .document_layout import document_layout_extension, heading_attribute, toc_span_attribute
 from .models import Account, Attachment, Note, NoteRevision, Notebook, Section, Tag, Workspace, WorkspaceMembership, WorkspaceAccessPlanEvent, db
 
 
@@ -388,7 +388,8 @@ def render_markdown(source: str) -> str:
         "blockquote": callout_attribute,
         # Native disclosure only. No grouping names, IDs, styles or events.
         "details": ["open"],
-        "span": ["class"],
+        "span": lambda tag, name, value: name == "class" or toc_span_attribute(tag, name, value),
+        **{f"h{i}": heading_attribute for i in range(1, 7)},
         "th": lambda tag, name, value: name == "align" and value in {"left", "center", "right"},
         "td": lambda tag, name, value: name == "align" and value in {"left", "center", "right"},
     }

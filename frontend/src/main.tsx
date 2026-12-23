@@ -20,6 +20,7 @@ import {KnowledgeDialog,type KnowledgeRef} from './KnowledgeDialog';
 import {blockDisplay,equationOptions,type BlockKind} from './blocks';
 import {inlineMathSource,inlineMathLimit} from './inlineMath';
 import {taskMarkerState} from './taskMarkers';
+import {bindTocNavigation} from './tocNavigation';
 import 'katex/dist/katex.min.css';
 import 'highlight.js/styles/github.css';
 
@@ -60,6 +61,7 @@ function Preview({content}:{content:string}) {
         // The Flask endpoint sanitises HTML. Do not interpolate raw Markdown.
         host.current.innerHTML=html;
         setError('');
+        bindTocNavigation(host.current);
         // The Markdown parser emits literal state markers. Upgrade only
         // text-only markers in list items to disabled checkboxes; neither
         // normal preview nor Compare can change the document through them.

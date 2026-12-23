@@ -20,8 +20,8 @@ class DocumentLayoutTests(unittest.TestCase):
         populate_toc(root)
         toc = root.find("div")
         self.assertEqual(toc.find("p/strong").text, "Contents")
-        self.assertEqual([li.text for li in toc.findall("ul/li")], ["First", "Second"])
-        self.assertEqual(toc.find("ul/li/ul/li").text, "Deep")
+        self.assertEqual([li.find("span").text for li in toc.findall("ul/li")], ["First", "Second"])
+        self.assertEqual(toc.find("ul/li/ul/li/span").text, "Deep")
         self.assertEqual(len(root.findall("div[@class='notes-page-break']")), 1)
         self.assertEqual(root[-1].text, "[PAGEBREAK]")
         self.assertEqual(root.find("blockquote/p").text, "[PAGEBREAK]")
@@ -64,3 +64,23 @@ class DocumentLayoutTests(unittest.TestCase):
             self.assertNotIn("Second page text.", pdf[0].get_text())
             self.assertIn("Second page text.", pdf[1].get_text())
             self.assertIn("Preserve lookalike content.", pdf[1].get_text())
+
+    def test_duplicate_heading_keys_and_untrusted_ids_never_link(self):
+        from notes_app.document_layout import heading_key
+        for bad in ("0", "01", "201", "1\n", "#2", "javascript:alert(1)", None):
+            self.assertIsNone(heading_key(bad))
+        root = Node("div", children=[
+            Node("div", {"class":"notes-generated-toc"}, [Node("ul", children=[
+                Node("li", children=[Node("span", {"class":"notes-toc-entry", "data-notes-heading":"1"}, ["Ambiguous"])]),
+                Node("li", children=[Node("span", {"class":"notes-toc-entry", "data-notes-heading":"2"}, ["Unique"])]),
+            ])]),
+            Node("h1", {"data-notes-heading":"1"}, ["A"]),
+            Node("h2", {"data-notes-heading":"1"}, ["B"]),
+            Node("h2", {"data-notes-heading":"2", "id":"untrusted"}, ["C"]),
+        ])
+        html = html_document("Fixture", root).decode()
+        self.assertNotIn('href="#notes-heading-1"', html)
+        self.assertNotIn('id="notes-heading-1"', html)
+        self.assertIn('<a href="#notes-heading-2">Unique</a>', html)
+        self.assertIn('<h2 id="notes-heading-2">C</h2>', html)
+        self.assertNotIn("untrusted", html)

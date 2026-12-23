@@ -43,7 +43,7 @@ try {
  await page.getByRole('button',{name:'Fixture title 0',exact:true}).waitFor({state:'hidden'});
  await page.getByRole('button',{name:'New document',exact:true}).click();
  await page.getByRole('textbox',{name:'Document title'}).fill('Browser smoke');
- await page.getByRole('textbox',{name:'Markdown source'}).fill('# Inspection\n\nPower \\(P=VI\\). Unsupported \\(\\unknownCommand\\). Price $12 and $30. Literal `\\(not_math\\)`.\n\nUse ~~old part~~ instead.\n\n> [!WARNING]\n> Confirm inspection procedure.\n\n<details markdown="1">\n<summary>Technical reference</summary>\n\n**Hidden technical text.**\n\n</details>\n\n==Review== <u>underline</u> H<sub>2</sub>O x<sup>3</sup>.\n\nRated voltage\n:   Voltage during normal operation.\n\n- [ ] Inspect panel\n- [x] Record result\n\nInspection reference.[^inspection]\n\n[^inspection]: Follow inspection procedure.\n\n| Part | Qty |\n| --- | --- |\n| Relay | 2 |\n\n```python\nprint("ok")\n```\n\n```mermaid\nflowchart LR\n A[Start] --> B[Finish]\n```\n'+Array.from({length:100},(_,i)=>'## Section '+i+'\n\nSynthetic long document paragraph.\n\n').join(''));
+ await page.getByRole('textbox',{name:'Markdown source'}).fill('# Inspection\n\nPower \\(P=VI\\). Unsupported \\(\\unknownCommand\\). Price $12 and $30. Literal `\\(not_math\\)`.\n\nUse ~~old part~~ instead.\n\n> [!WARNING]\n> Confirm inspection procedure.\n\n<details markdown="1">\n<summary>Technical reference</summary>\n\n**Hidden technical text.**\n\n</details>\n\n==Review== <u>underline</u> H<sub>2</sub>O x<sup>3</sup>.\n\nRated voltage\n:   Voltage during normal operation.\n\n- [ ] Inspect panel\n- [x] Record result\n\nInspection reference.[^inspection]\n\n[^inspection]: Follow inspection procedure.\n\n| Part | Qty |\n| --- | --- |\n| Relay | 2 |\n\n```python\nprint("ok")\n```\n\n```mermaid\nflowchart LR\n A[Start] --> B[Finish]\n```\n'+Array.from({length:100},(_,i)=>'## Section '+i+'\n\nSynthetic long document paragraph.\n\n').join('')+'[TOC]\n\n');
  // Edit only the existing table, leaving surrounding Markdown untouched.
  const beforeTableEdit=await page.getByRole('textbox',{name:'Markdown source'}).inputValue();
  await page.getByRole('button',{name:'Insert',exact:true}).click();
@@ -93,6 +93,13 @@ try {
  await disclosure.locator("summary").click();
  assert.equal(await hiddenText.isVisible(),false);
  assert.equal(await page.getByRole('textbox',{name:'Markdown source'}).inputValue(),beforeDisclosure);
+ const navSource=await page.getByRole('textbox',{name:'Markdown source'}).inputValue();
+ const navURL=page.url();
+ await page.locator(".preview .notes-generated-toc").getByRole("button",{name:"Section 0",exact:true}).click();
+ const destination=page.locator(".preview h2").filter({hasText:/^Section 0$/});
+ assert.equal(await destination.evaluate(el=>el===document.activeElement),true);
+ assert.equal(page.url(),navURL);
+ assert.equal(await page.getByRole('textbox',{name:'Markdown source'}).inputValue(),navSource);
  assert.equal(await page.locator(".preview u").textContent(),"underline");
  assert.equal(await page.locator(".preview sub").textContent(),"2");
  assert.equal(await page.locator(".preview sup").filter({hasText:/^3$/}).count(),1);

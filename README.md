@@ -545,6 +545,6 @@ Add the boolean `open` attribute to start expanded. Expand/collapse in preview i
 
 ### Contents lists and print page breaks (DEV-039)
 
-Put `[TOC]` on a standalone top-level line with blank lines before and after it. Notes generates a static hierarchical contents list from up to 200 top-level headings in document order. Only the first marker is interpreted. Empty headings are omitted and long entries are shortened without changing the heading source. PDF, HTML and Word include the list, not clickable navigation, native Word TOC fields or page-number entries.
+Put `[TOC]` on a standalone top-level line with blank lines before and after it. Notes generates a static hierarchical contents list from up to 200 top-level headings in document order. Only the first marker is interpreted. Empty headings are omitted and long entries are shortened without changing the heading source. Notes v3 preview and comparison have clickable entries scoped to their own pane; standalone HTML has local heading anchors. Word/PDF and Notes v2 retain static lists, without native Word TOC fields or page-number entries.
 
 Put `[PAGEBREAK]` on its own top-level line between content blocks, with blank lines around it. Preview shows a labelled separator; Word/PDF and printed HTML begin the subsequent content on a new page. Leading, trailing and adjacent markers stay literal. Code, escaped syntax and markers inside lists/quotes remain literal. The original Markdown is unchanged.

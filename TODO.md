@@ -80,7 +80,8 @@
 - [ ] Phase 3D.5: extended inline formatting — DEV-036, CI passed and merged; independent acceptance pending.
 - [ ] Phase 3D.6: static labelled Markdown callouts — DEV-037, CI passed and merged; independent acceptance pending.
 - [ ] Phase 3D.7: collapsible details/summary preview with expanded exports — DEV-038, CI passed and merged; independent acceptance pending.
-- [ ] Phase 3D.8: generated contents list and explicit print breaks — DEV-039, focused checks and CI/independent acceptance tracked in DEVELOPMENT.md.
+- [ ] Phase 3D.8: generated contents list and explicit print breaks — DEV-039, CI passed and merged; independent acceptance pending.
+- [ ] Phase 3D.9: pane-scoped clickable contents and standalone HTML anchors — DEV-040, focused checks and CI/independent acceptance tracked in DEVELOPMENT.md.
 - [ ] DEV-005: searchable built-in and custom Knowledge Library, scoped versioned articles, contextual help and citation-backed AI retrieval.
 - [ ] Phase 5A: library/document custom dictionary, abbreviations and approved AI terminology — DEV-019, CI/acceptance pending.
 - [ ] Phase 6A: authorised ASD-STE100 local reference import and deterministic vocabulary checker with exact word offsets and review statuses.

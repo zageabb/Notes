@@ -968,5 +968,23 @@ Implementation: early top-level tree processing recognizes exact standalone [TOC
 Evidence:
 - Files: notes_app/document_layout.py, services.py, document_export.py, knowledge.py; frontend/src/style.css; tests/test_document_layout.py, test_document_export.py, test_app.py, test_knowledge.py.
 - Local: 21 focused Python tests (3 added), five actual upstream Python-Markdown 3.11.4-to-export regressions, real Word break XML and PDF page/content placement checks passed; Flask/Bleach isolated. 19 focused frontend unit tests and Python compilation passed. Added actual sanitizer/parser/export and registry checks for ForgeBridge. Full build, API, browser and actual print/pagination visual acceptance pending.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed at fb39cdbae07fdb68c55e50ad0fe0c4eb231f4341; PR #52 merged at b17bad80b1d0ae0bf4832348b807caba4b141b76.
 - [ ] Independent browser normal/comparison, UDA and Word/PDF/printed HTML visual acceptance. Linked navigation and editable automatic Word TOC fields remain future work.
+
+### DEV-040 — Notes 3 Phase 3D.9: pane-scoped contents navigation
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: Medium
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev040-toc-navigation
+Depends on: DEV-039 merged.
+Integration status: focused parser/export and frontend checks passed; integrated ForgeBridge and independent acceptance pending.
+
+Requirement: navigate an explicit [TOC] in normal and comparison previews and standalone HTML output without altering Markdown or using global preview fragment identifiers.
+
+Implementation: assign bounded canonical positional keys to generated root heading targets and text-only contents entries. Both sanitizers validate key values. Bind native keyboard-accessible buttons to unique heading targets inside the same preview host; ambiguous or invalid targets remain inert. Focus the target and scroll the preview, preserving existing comparison scroll synchronization and leaving the URL and source unchanged. Standalone HTML produces matching generated fragment links and unique local heading IDs; raw supplied IDs do not pass the sanitizer. Word and PDF retain static contents and existing page breaks; native Word TOC fields and PDF links/page numbers remain future work. Registry v1.15 documents the feature. No dependencies, database, permissions, CI container or deployment changes.
+
+Evidence:
+- Files: notes_app/document_layout.py, services.py, document_export.py, knowledge.py; frontend/src/tocNavigation.ts, tocNavigation.test.ts, workspace.test.ts, main.tsx, style.css; tests/test_document_layout.py, test_app.py, test_document_export.py, test_knowledge.py; frontend/tests/browser-smoke.mjs.
+- Local: 22 focused Python tests and five actual Python-Markdown 3.11.4 parser-to-export regressions passed using real export engines with Flask/Bleach imports isolated; verified repeated heading titles get distinct targets. 20 focused TypeScript unit tests, Python compilation and browser script syntax passed. Added real API, export and browser cases for integrated CI and independent acceptance; full application/build/browser/visual acceptance not run locally.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent normal/comparison browser, standalone HTML, UDA and visual acceptance.
