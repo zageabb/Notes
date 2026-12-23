@@ -849,5 +849,24 @@ Implementation: bounded single-line `~~text~~` Markdown inline extension after s
 Evidence:
 - Files: notes_app/markdown_formatting.py, services.py, document_export.py, knowledge.py; frontend/src/style.css; tests/test_markdown_formatting.py, test_app.py, test_document_export.py, test_knowledge.py; frontend/tests/browser-smoke.mjs.
 - Local: 2 new isolated syntax/synthetic-tree tests (real HTML, DOCX, PDF engines), 6 prior inline/export tests and 18 focused frontend tests passed; Python compilation and browser script syntax passed. Initial PDF text assertion missed a ligature; normalized extracted text with NFKC, then passed. Flask/Markdown/Bleach and frontend dependencies remain unavailable locally; synthetic export tests isolate imports and do not exercise the real Markdown parser or browser. Added API sanitization, escaped/code syntax, actual Markdown-to-export and browser smoke regression cases for ForgeBridge and independent acceptance.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed at acd8d7bbeaade2e35941c95d698767752fe2526c; PR #46 merged at 34972297bf73bc8cd5376d7ae2538bbf5ed3196e.
 - [ ] Actual browser/Word/PDF visual and UDA acceptance. Read-only task lists, footnotes, extended formatting and comprehensive parity remain future work.
+
+
+### DEV-034 — Notes 3 Phase 3D.3: read-only Markdown task lists
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: Medium
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev034-task-list-preview
+Depends on: DEV-004/016, DEV-033 merged.
+Integration status: isolated task tree/real export and focused frontend tests passed; Flask parser/API, full build and independent browser/UDA/visual acceptance pending.
+
+Requirement: render conventional Markdown task lists in normal and comparison previews, preserve status in exports and avoid bypassing explicit edit/save approval.
+
+Implementation: pre-inline Markdown tree processor detects exact leading `[ ]`, `[x]` or `[X]` followed by whitespace or end in actual ordered/unordered list items, including tight, loose and nested list nodes. Wrap the literal state in a known sanitized span, leaving surrounding Markdown inline parsing and saved source untouched. Do not interpret standalone bracket text, escaped brackets, inline/fenced code or unknown markers. Shared v3 Preview upgrades validated text-only markers within list items to labelled disabled native checkboxes; no event handlers, data writes, source mapping or task database. Edit source and explicitly save to change status. Notes v2 and static HTML/Word/PDF preserve readable ASCII state markers; HTML/PDF style the known marker, Word remains editable text, not interactive form controls. Existing authorization, AI review, revision and export guards unchanged. Registry v1.9 describes behavior for the AI. No packages, database, CI container, permission or deployment changes.
+
+Evidence:
+- Files: notes_app/task_lists.py, services.py, document_export.py, knowledge.py; frontend/src/taskMarkers.ts, taskMarkers.test.ts, workspace.test.ts, main.tsx, style.css; tests/test_task_lists.py, test_app.py, test_document_export.py, test_knowledge.py; frontend/tests/browser-smoke.mjs.
+- Local: 2 new isolated task-marker tree/real HTML, DOCX, PDF export tests, 8 prior focused Python tests, 19 frontend unit tests (1 new + 18 prior), Python compilation and browser script syntax passed. Reset environment briefly unavailable then recovered; installed Flask/Markdown/Bleach and frontend dependencies still unavailable. Isolated synthetic tests do not exercise actual Markdown parser, full build or browser. Added real API and export regressions and browser disabled-state/source checks for CI and independent acceptance.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Actual browser normal/comparison, v2/UDA and Word/PDF visual acceptance. Interactive draft-bound task toggling, footnotes and extended Markdown parity are later work.

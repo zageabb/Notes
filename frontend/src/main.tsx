@@ -19,6 +19,7 @@ import {ExportDialog} from './ExportDialog';
 import {KnowledgeDialog,type KnowledgeRef} from './KnowledgeDialog';
 import {blockDisplay,equationOptions,type BlockKind} from './blocks';
 import {inlineMathSource,inlineMathLimit} from './inlineMath';
+import {taskMarkerState} from './taskMarkers';
 import 'katex/dist/katex.min.css';
 import 'highlight.js/styles/github.css';
 
@@ -59,6 +60,20 @@ function Preview({content}:{content:string}) {
         // The Flask endpoint sanitises HTML. Do not interpolate raw Markdown.
         host.current.innerHTML=html;
         setError('');
+        // The Markdown parser emits literal state markers. Upgrade only
+        // text-only markers in list items to disabled checkboxes; neither
+        // normal preview nor Compare can change the document through them.
+        for(const marker of host.current.querySelectorAll<HTMLElement>('span.notes-task-marker')){
+          if(marker.childElementCount||!marker.closest('li')||marker.closest('pre,code'))continue;
+          const state=taskMarkerState(marker.textContent||'');
+          if(state===null)continue;
+          const checkbox=document.createElement('input');
+          checkbox.type='checkbox';checkbox.checked=state;checkbox.disabled=true;
+          checkbox.className='notes-task-checkbox';
+          checkbox.setAttribute('aria-label',state?'Completed task (read only)':'Incomplete task (read only)');
+          marker.replaceChildren(checkbox);
+        }
+
         const hl=(await import('highlight.js')).default;
         if(cancelled||!host.current)return;
         // Render inline TeX only in server-marked, text-only spans. Use a

@@ -133,3 +133,17 @@ def test_markdown_formatting_survives_saved_document_exports():
     with fitz.open(stream=export_document("Fixture", source, "pdf"), filetype="pdf") as pdf:
         text = "\n".join(p.get_text() for p in pdf)
         assert "old part" in text and "Rated voltage" in text and "Voltage during normal operation." in text
+
+
+def test_saved_markdown_task_states_survive_exports():
+    source = "- [ ] Inspect panel\n- [x] Record result"
+    html = export_document("Fixture", source, "html").decode()
+    assert '<span class="notes-task-marker">[ ]</span> Inspect panel' in html
+    assert '<span class="notes-task-marker">[x]</span> Record result' in html
+    assert "<input" not in html
+    doc = Document(BytesIO(export_document("Fixture", source, "docx")))
+    assert any("[ ] Inspect panel" in p.text for p in doc.paragraphs)
+    assert any("[x] Record result" in p.text for p in doc.paragraphs)
+    with fitz.open(stream=export_document("Fixture", source, "pdf"), filetype="pdf") as pdf:
+        text = "\n".join(p.get_text() for p in pdf)
+        assert "[ ] Inspect panel" in text and "[x] Record result" in text

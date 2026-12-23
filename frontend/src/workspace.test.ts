@@ -267,3 +267,5 @@ import './serverDraft.test.ts';
 import './documentComparison.test.ts';
 
 import './inlineMath.test.ts';
+
+import './taskMarkers.test.ts';
