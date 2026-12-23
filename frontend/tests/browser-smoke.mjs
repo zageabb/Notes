@@ -43,7 +43,7 @@ try {
  await page.getByRole('button',{name:'Fixture title 0',exact:true}).waitFor({state:'hidden'});
  await page.getByRole('button',{name:'New document',exact:true}).click();
  await page.getByRole('textbox',{name:'Document title'}).fill('Browser smoke');
- await page.getByRole('textbox',{name:'Markdown source'}).fill('# Inspection\n\nPower \\(P=VI\\). Unsupported \\(\\unknownCommand\\). Price $12 and $30. Literal `\\(not_math\\)`.\n\nUse ~~old part~~ instead.\n\nRated voltage\n:   Voltage during normal operation.\n\n- [ ] Inspect panel\n- [x] Record result\n\n| Part | Qty |\n| --- | --- |\n| Relay | 2 |\n\n```python\nprint("ok")\n```\n\n```mermaid\nflowchart LR\n A[Start] --> B[Finish]\n```\n'+Array.from({length:100},(_,i)=>'## Section '+i+'\n\nSynthetic long document paragraph.\n\n').join(''));
+ await page.getByRole('textbox',{name:'Markdown source'}).fill('# Inspection\n\nPower \\(P=VI\\). Unsupported \\(\\unknownCommand\\). Price $12 and $30. Literal `\\(not_math\\)`.\n\nUse ~~old part~~ instead.\n\nRated voltage\n:   Voltage during normal operation.\n\n- [ ] Inspect panel\n- [x] Record result\n\nInspection reference.[^inspection]\n\n[^inspection]: Follow inspection procedure.\n\n| Part | Qty |\n| --- | --- |\n| Relay | 2 |\n\n```python\nprint("ok")\n```\n\n```mermaid\nflowchart LR\n A[Start] --> B[Finish]\n```\n'+Array.from({length:100},(_,i)=>'## Section '+i+'\n\nSynthetic long document paragraph.\n\n').join(''));
  // Edit only the existing table, leaving surrounding Markdown untouched.
  const beforeTableEdit=await page.getByRole('textbox',{name:'Markdown source'}).inputValue();
  await page.getByRole('button',{name:'Insert',exact:true}).click();
@@ -79,6 +79,8 @@ try {
  assert.equal(await taskOpen.isChecked(),false);
  assert.equal(await taskDone.isChecked(),true);
  assert.ok(await taskOpen.isDisabled()&&await taskDone.isDisabled());
+ assert.equal(await page.locator(".preview sup").first().textContent(),"[1]");
+ assert.ok((await page.locator(".preview .footnote").first().textContent()).includes("Follow inspection procedure."));
  assert.ok((await page.getByRole('textbox',{name:'Markdown source'}).inputValue()).includes('- [ ] Inspect panel\n- [x] Record result'));
 
 

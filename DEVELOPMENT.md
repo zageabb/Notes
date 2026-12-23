@@ -868,5 +868,24 @@ Implementation: pre-inline Markdown tree processor detects exact leading `[ ]`, 
 Evidence:
 - Files: notes_app/task_lists.py, services.py, document_export.py, knowledge.py; frontend/src/taskMarkers.ts, taskMarkers.test.ts, workspace.test.ts, main.tsx, style.css; tests/test_task_lists.py, test_app.py, test_document_export.py, test_knowledge.py; frontend/tests/browser-smoke.mjs.
 - Local: 2 new isolated task-marker tree/real HTML, DOCX, PDF export tests, 8 prior focused Python tests, 19 frontend unit tests (1 new + 18 prior), Python compilation and browser script syntax passed. Reset environment briefly unavailable then recovered; installed Flask/Markdown/Bleach and frontend dependencies still unavailable. Isolated synthetic tests do not exercise actual Markdown parser, full build or browser. Added real API and export regressions and browser disabled-state/source checks for CI and independent acceptance.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed at e464b12b5c4cf17f1972384a0d451f7b17f2e1be; PR #47 merged at 8d6f6630a9bd1989e1f3a49ac0c24735662c06ac.
 - [ ] Actual browser normal/comparison, v2/UDA and Word/PDF visual acceptance. Interactive draft-bound task toggling, footnotes and extended Markdown parity are later work.
+
+
+### DEV-035 — Notes 3 Phase 3D.4: static Markdown footnotes
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: Medium
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev035-footnotes
+Depends on: DEV-004/016, DEV-034 merged.
+Integration status: focused tree and real Word/PDF/HTML engine checks passed; actual Markdown parser/API, build and independent acceptance pending.
+
+Requirement: render Markdown footnote references and definitions consistently in preview and formatted export, without changing stored documents.
+
+Implementation: enable the existing Python Markdown footnotes extension, then normalize parser-generated numbered references to visible bracketed superscripts and remove generated backlink anchors after numbering and duplicate handling. Keep the ordered definition list with an explicit Footnotes heading and sanitized inline formatting. Both normal and comparison previews use the shared renderer; no duplicate fragment IDs, cross-pane navigation or active controls. HTML/PDF render superscript text and ordered definitions; Word uses editable superscript runs and numbered endnote paragraphs. Static endnotes are not native Word footnotes, page-bottom notes or clickable links; complex multi-paragraph Word layout follows the existing list exporter and is not guaranteed. Update AI capability registry v1.10. Saved Markdown, authorization, AI approval and export guards remain unchanged; no dependency, container, deployment or database change.
+
+Evidence:
+- Files: notes_app/footnotes.py, services.py, document_export.py, knowledge.py; tests/test_footnotes.py, test_app.py, test_document_export.py, test_knowledge.py; frontend/tests/browser-smoke.mjs.
+- Local: 2 new tree/real export tests and 10 previously focused Python tests passed; 19 focused frontend tests, Python compilation and browser script syntax passed. Local Flask/Markdown/Bleach and frontend dependencies are absent, so the isolated tree tests do not exercise actual Markdown parsing, API or browser. Added actual parser/API, formatted export, registry and browser regression checks for CI and independent acceptance.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Actual browser normal/comparison, UDA and Word/PDF visual acceptance. Extended Markdown formatting and full parity remain future work.

@@ -30,7 +30,7 @@ FORMATS = {
 }
 GRAPHIC_NOTICE = "Export: rendered graphics are embedded where available; unsupported diagrams/equations retain source and unavailable images use text descriptions. Original Markdown is available separately."
 NOTICE = "Export: diagrams and equations are retained as source; images are represented by text. The original Markdown is available separately."
-TAGS = set("p pre code h1 h2 h3 h4 h5 h6 table thead tbody tr th td hr br blockquote ul ol li img a strong b em i div span del dl dt dd".split())
+TAGS = set("p pre code h1 h2 h3 h4 h5 h6 table thead tbody tr th td hr br blockquote ul ol li img a strong b em i div span del dl dt dd sup".split())
 VOID = {"br", "hr", "img"}
 
 
@@ -216,6 +216,7 @@ th {background:#e4edf4;text-align:left}
 pre {font-family:monospace;font-size:9pt;background:#eff3f7;padding:8px;white-space:pre-wrap;overflow-wrap:anywhere}
 code {font-family:monospace}
 del {text-decoration:line-through}
+sup {vertical-align:super;font-size:75%}
 .notes-task-marker {font-weight:bold;font-family:monospace;white-space:nowrap}
 dt {font-weight:bold}
 dd {margin-left:1.5em;margin-bottom:0.5em}
@@ -284,11 +285,12 @@ def word_document(title, root, layout=Layout(), enhanced=False):
         else:
             p.add_run(" " + graphic_caption(n))
 
-    def inline(p, item, bold=False, italic=False, mono=False, strike=False):
+    def inline(p, item, bold=False, italic=False, mono=False, strike=False, superscript=False):
         if isinstance(item, str):
             r = p.add_run(item)
             r.bold, r.italic = bold or None, italic or None
             r.font.strike = strike or None
+            r.font.superscript = superscript or None
             if mono:
                 r.font.name = "Courier New"
                 r.font.size = Pt(9)
@@ -298,12 +300,12 @@ def word_document(title, root, layout=Layout(), enhanced=False):
         elif item.tag == "br":
             p.add_run().add_break()
         elif item.tag == "img":
-            inline(p, "[Image: " + (item.attrs.get("alt") or "no description") + "]", bold, italic, mono, strike)
+            inline(p, "[Image: " + (item.attrs.get("alt") or "no description") + "]", bold, italic, mono, strike, superscript)
         else:
             for c in item.children:
-                inline(p, c, bold or item.tag in {"strong", "b"}, italic or item.tag in {"em", "i"}, mono or item.tag == "code", strike or item.tag == "del")
+                inline(p, c, bold or item.tag in {"strong", "b"}, italic or item.tag in {"em", "i"}, mono or item.tag == "code", strike or item.tag == "del", superscript or item.tag == "sup")
             if item.tag == "a" and target(item):
-                inline(p, " (" + target(item) + ")", bold, italic, mono, strike or item.tag == "del")
+                inline(p, " (" + target(item) + ")", bold, italic, mono, strike or item.tag == "del", superscript or item.tag == "sup")
 
     def block(n, depth=0):
         if isinstance(n, str):

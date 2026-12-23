@@ -334,3 +334,25 @@ def test_markdown_task_markers_preserve_literal_state_and_inline_formatting(clie
     assert "<code>[x] code</code>" in html
     assert "- [x] fenced code" in html and "[x]without separator" in html
     assert "<input" not in html
+
+
+def test_static_footnotes_preserve_repeated_references_and_formatting(client):
+    source = (
+        "Check panel.[^check] Repeat.[^check] Other.[^other] Undefined.[^missing]\n\n"
+        r"Escaped \[^check] and literal `[^check]`." "\n\n"
+        "[^check]: Follow **procedure**.\n"
+        "[^other]: Record the result.\n\n"
+        "```text\n[^check]\n```\n"
+    )
+    response = client.post("/api/markdown/render", json={"content": source})
+    assert response.status_code == 200
+    html = response.get_json()["html"]
+    assert html.count("<sup>[1]</sup>") == 2
+    assert html.count("<sup>[2]</sup>") == 1
+    assert '<div class="footnote">' in html
+    assert "<strong>Footnotes</strong>" in html
+    assert html.count("Follow <strong>procedure</strong>.") == 1
+    assert "Record the result." in html
+    assert "[^missing]" in html and "<code>[^check]</code>" in html
+    assert "href=\"#fn" not in html and "footnote-backref" not in html
+    assert "id=\"fn" not in html
