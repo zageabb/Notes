@@ -119,3 +119,17 @@ def test_inline_equation_exports_keep_literal_tex():
     with fitz.open(stream=pdf, filetype="pdf") as doc:
         text = "\n".join(p.get_text() for p in doc)
         assert r"\(P=VI\)" in text and r"\(R=V/I\)" in text
+
+
+def test_markdown_formatting_survives_saved_document_exports():
+    source = "Use ~~old part~~ instead.\n\nRated voltage\n:   Voltage during normal operation."
+    html = export_document("Fixture", source, "html").decode()
+    assert "<del>old part</del>" in html
+    assert "<dt>Rated voltage</dt>" in html and "<dd>Voltage during normal operation.</dd>" in html
+    doc = Document(BytesIO(export_document("Fixture", source, "docx")))
+    assert any(r.text == "old part" and r.font.strike for p in doc.paragraphs for r in p.runs)
+    assert any(p.text == "Rated voltage" and p.runs[0].bold for p in doc.paragraphs)
+    assert any(p.text == "Voltage during normal operation." for p in doc.paragraphs)
+    with fitz.open(stream=export_document("Fixture", source, "pdf"), filetype="pdf") as pdf:
+        text = "\n".join(p.get_text() for p in pdf)
+        assert "old part" in text and "Rated voltage" in text and "Voltage during normal operation." in text

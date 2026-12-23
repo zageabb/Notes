@@ -459,3 +459,18 @@ Notes v2 and quick Word, PDF and HTML exports retain inline delimited TeX as rea
 ### Formatted inline equation export (DEV-032)
 
 Choose **Export → Formatted export…** and leave **Render Mermaid and equations (display and inline)** enabled. Notes can embed small equation PNGs within prose in HTML, Word and PDF. HTML alternative text and Word picture descriptions retain the literal delimited TeX; output is not a native editable equation. Existing display graphics and linked attachments take priority in the shared 16-graphic limit. Failed or oversized inline equations retain source after confirmation, and omitted or disabled graphics retain source. A fenced `math` block is preferable for large equations. No new service or container is required.
+
+
+### Markdown formatting: strikethrough and definition lists (DEV-033)
+
+Use simple single-line `~~superseded text~~` for strikethrough and the existing Markdown definition-list syntax for glossaries:
+
+```markdown
+Rated voltage
+:   Voltage during normal operation.
+
+Current
+:   Flow of electric charge.
+```
+
+The shared preview and HTML/PDF exporters preserve the semantic formatting. Word uses native struck text and editable bold terms with indented definitions, not screenshots. Code and escaped tilde syntax remain literal. Exact Markdown stays unchanged; complex nested formatting and visual parity across all export engines remain subject to acceptance. Notes v2 uses the same sanitized Markdown renderer. No new package or container is required.

@@ -830,5 +830,24 @@ Implementation: preserve only the exact inline-equation class through the export
 Evidence:
 - Files: notes_app/inline_math.py, document_export.py, export_graphics.py, knowledge.py; frontend/src/exportGraphics.ts, ExportDialog.tsx; tests/test_inline_export.py, test_export_graphics.py, test_knowledge.py; frontend/tests/browser-smoke.mjs.
 - Local: 3 synthetic-tree unit/integration cases passed using real image validation, Word and PDF generation and HTML output, plus 3 Python inline syntax and 18 focused TypeScript tests, Python compilation and JS/TS syntax. The reset environment lacks installed Flask, Markdown, Bleach and frontend dependencies; pure tree tests isolated those imports, and did not exercise the Markdown parser, API or actual browser renderer. Added real API manifest, exact revision, quick/enhanced export and browser cancellation/approval/failure regressions for ForgeBridge/independent acceptance.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed at 973d840eeb8ffa540cd513ec1cc8e8270309a1c8; PR #45 merged at 9a95b26a8b6104f82a517f8a0a28df1dfa61dfeb.
 - [ ] Full browser rasterization, actual Word/PDF visual layout and UDA acceptance. Native editable equations, exact baseline fidelity, complex tables and full Markdown parity remain future work.
+
+
+### DEV-033 — Notes 3 Phase 3D.2: strikethrough and definition-list rendering
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: Medium
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev033-markdown-formatting
+Depends on: DEV-004/016, DEV-032 merged.
+Integration status: isolated syntax and real HTML/Word/PDF synthetic-tree tests passed; actual Markdown parser/API, full build, browser/UDA and visual acceptance pending.
+
+Requirement: improve Markdown formatting parity for technical documents and glossaries. Preserve stored Markdown, provide simple double-tilde strikethrough and colon-indented definition lists in preview and exports, and update AI reference guidance.
+
+Implementation: bounded single-line `~~text~~` Markdown inline extension after standard code/escaping/links/HTML and before emphasis, with escaped tildes and longer fences left literal. Built-in Python Markdown definition-list extension activated. Permit only additional semantic del/dl/dt/dd tags in existing sanitizers (no new attributes or active controls); v3 shared preview styles terms and definitions. HTML/PDF use semantic elements and explicit CSS, Word uses native struck text, bold terms and editable indented definition paragraphs, including separate loose paragraphs and nested blocks where supported. Saved Markdown, AI approval, quick versus enhanced export and revision/asset checks unchanged. No new packages, permissions, database, CI container or production changes. Registry v1.8 records partial parity and limitations. Unsupported complex inline contexts/other HTML formatting and visual fidelity remain future work.
+
+Evidence:
+- Files: notes_app/markdown_formatting.py, services.py, document_export.py, knowledge.py; frontend/src/style.css; tests/test_markdown_formatting.py, test_app.py, test_document_export.py, test_knowledge.py; frontend/tests/browser-smoke.mjs.
+- Local: 2 new isolated syntax/synthetic-tree tests (real HTML, DOCX, PDF engines), 6 prior inline/export tests and 18 focused frontend tests passed; Python compilation and browser script syntax passed. Initial PDF text assertion missed a ligature; normalized extracted text with NFKC, then passed. Flask/Markdown/Bleach and frontend dependencies remain unavailable locally; synthetic export tests isolate imports and do not exercise the real Markdown parser or browser. Added API sanitization, escaped/code syntax, actual Markdown-to-export and browser smoke regression cases for ForgeBridge and independent acceptance.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Actual browser/Word/PDF visual and UDA acceptance. Read-only task lists, footnotes, extended formatting and comprehensive parity remain future work.

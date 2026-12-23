@@ -71,9 +71,10 @@
 - [ ] Phase 3C.1: packaged Knowledge Library and built-in reference context — DEV-016, CI passed and merged; independent acceptance pending.
 - [ ] Phase 4A.1: saved-document HTML, DOCX and PDF export — DEV-017; CI passed and merged; independent acceptance pending.
 - [ ] Phase 4A.2: graphical Mermaid/equation/linked PNG/JPEG export and page profiles — DEV-018; CI passed and merged; independent acceptance pending.
-- [ ] Phase 4A.3.1: rendered inline equation pictures in formatted HTML/Word/PDF — DEV-032, local synthetic-tree checks passed; ForgeBridge and independent acceptance pending.
+- [ ] Phase 4A.3.1: rendered inline equation pictures in formatted HTML/Word/PDF — DEV-032, CI passed and merged; independent acceptance pending.
 - [ ] Phase 4A.3 onward: editable/native technical graphics, reusable custom templates and full output parity; Graphviz rendering and DiagramBridge integration subject to separate acceptance.
-- [ ] DEV-004: complete Markdown fixture and preview/export parity.
+- [ ] Phase 3D.2: simple strikethrough and definition-list preview/export — DEV-033, local synthetic-tree tests passed; ForgeBridge and independent acceptance pending.
+- [ ] DEV-004: complete Markdown fixture and preview/export parity; task lists, footnotes and extended formatting remain.
 - [ ] DEV-005: searchable built-in and custom Knowledge Library, scoped versioned articles, contextual help and citation-backed AI retrieval.
 - [ ] Phase 5A: library/document custom dictionary, abbreviations and approved AI terminology — DEV-019, CI/acceptance pending.
 - [ ] Phase 6A: authorised ASD-STE100 local reference import and deterministic vocabulary checker with exact word offsets and review statuses.

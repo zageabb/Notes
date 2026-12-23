@@ -10,12 +10,12 @@ import hashlib
 import re
 from pathlib import Path
 
-REGISTRY_VERSION = "1.7"
+REGISTRY_VERSION = "1.8"
 # Each row states the actual Notes v3 authoring and preview contract.
 # Markdown export preserves source, not a guarantee of third-party rendering.
 CAPABILITIES = (
     ("text-formatting", "Bold, italic, headings and inline code", "supported", "supported", "Standard source Markdown."),
-    ("strikethrough", "Strikethrough and extended HTML formatting", "partial", "unsupported", "Source retained; strikethrough, underline, highlight, subscript and superscript are not rendered reliably."),
+    ("strikethrough", "Strikethrough and extended HTML formatting", "partial", "partial", "Use simple single-line ~~text~~ for strikethrough in preview and exports; Word uses native text formatting. Underline, highlight, subscript and superscript remain unsupported."),
     ("lists", "Ordered and unordered lists", "supported", "supported", "Nested lists depend on Markdown indentation."),
     ("tasks", "Task checkboxes", "partial", "unsupported", "Task syntax can be stored; interactive task rendering is not implemented."),
     ("tables", "Rectangular pipe tables and alignment", "supported", "supported", "Insert → Table; 1–50 data rows, 1–20 columns in structured editor; simple top-level tables."),
@@ -30,7 +30,7 @@ CAPABILITIES = (
     ("inline-math", "Inline mathematics", "partial", "partial", r"Use \(P=VI\) in Markdown prose in Notes v3. Local KaTeX preview; up to 100 equations per pane. Dollar delimiters are not interpreted. Formatted export can embed inline equation PNGs within prose in Word, PDF and HTML; quick exports and Notes v2 retain literal TeX. Images are not native editable equations; block graphics and attachments take priority within the shared 16 slots."),
     ("footnotes", "Footnotes", "partial", "unsupported", "Source stored, footnote extension not enabled."),
     ("abbreviations", "Abbreviations and custom dictionaries", "supported", "unsupported", "Review → Custom dictionary allows library/document terminology, abbreviations, POS, meanings, forms and explicit approval, JSON import/export and optional matching AI reference context. Markdown abbreviation markup is unsupported; custom approval is not STE approval. Review → STE vocabulary checks matches against an authorized, user-imported reference; no reference is shipped. Procedural/descriptive profiles add approximate sentence and paragraph lengths, possible passive voice, command/action and ambiguous sense review. An explicit AI rewrite proposal includes before/after findings and must be reviewed before applying. No compliance certification."),
-    ("definitions", "Definition lists", "partial", "unsupported", "Source stored, definition-list extension not enabled."),
+    ("definitions", "Definition lists", "partial", "supported", "Write a term on one line followed by a colon and indentation on the next (e.g. :   Definition). Preview and HTML/PDF use definition lists; Word exports bold terms and indented editable definitions. Complex layout fidelity is not guaranteed."),
     ("collapsible", "Collapsible HTML sections", "partial", "unsupported", "Details/summary elements are not supported by the sanitizer."),
     ("metadata", "YAML front matter", "partial", "unsupported", "Source retained; not parsed as Notes metadata."),
     ("comments-entities", "Comments and HTML entities", "partial", "partial", "Comments stripped from preview; entities generally decoded."),
@@ -49,6 +49,8 @@ SECTION_CAPS = {
 # Status of formatted exports, not source retention or preview parity.
 EXPORT_SUPPORT = {
     "text-formatting": ("supported", "supported", "supported"),
+    "strikethrough": ("partial", "partial", "partial"),
+    "definitions": ("partial", "partial", "supported"),
     "lists": ("partial", "supported", "supported"),
     "tables": ("supported", "partial", "supported"),
     "links-images": ("partial", "partial", "partial"),

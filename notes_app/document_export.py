@@ -30,7 +30,7 @@ FORMATS = {
 }
 GRAPHIC_NOTICE = "Export: rendered graphics are embedded where available; unsupported diagrams/equations retain source and unavailable images use text descriptions. Original Markdown is available separately."
 NOTICE = "Export: diagrams and equations are retained as source; images are represented by text. The original Markdown is available separately."
-TAGS = set("p pre code h1 h2 h3 h4 h5 h6 table thead tbody tr th td hr br blockquote ul ol li img a strong b em i div span".split())
+TAGS = set("p pre code h1 h2 h3 h4 h5 h6 table thead tbody tr th td hr br blockquote ul ol li img a strong b em i div span del dl dt dd".split())
 VOID = {"br", "hr", "img"}
 
 
@@ -213,6 +213,9 @@ th,td {border:1px solid #aebdca;padding:5px;vertical-align:top;overflow-wrap:any
 th {background:#e4edf4;text-align:left}
 pre {font-family:monospace;font-size:9pt;background:#eff3f7;padding:8px;white-space:pre-wrap;overflow-wrap:anywhere}
 code {font-family:monospace}
+del {text-decoration:line-through}
+dt {font-weight:bold}
+dd {margin-left:1.5em;margin-bottom:0.5em}
 blockquote {border-left:3px solid #9ab0c1;margin-left:0;padding-left:12px}
 .notice,.source-label {font-size:9pt;color:#425569}
 a {color:#235e89}
@@ -278,10 +281,11 @@ def word_document(title, root, layout=Layout(), enhanced=False):
         else:
             p.add_run(" " + graphic_caption(n))
 
-    def inline(p, item, bold=False, italic=False, mono=False):
+    def inline(p, item, bold=False, italic=False, mono=False, strike=False):
         if isinstance(item, str):
             r = p.add_run(item)
             r.bold, r.italic = bold or None, italic or None
+            r.font.strike = strike or None
             if mono:
                 r.font.name = "Courier New"
                 r.font.size = Pt(9)
@@ -291,12 +295,12 @@ def word_document(title, root, layout=Layout(), enhanced=False):
         elif item.tag == "br":
             p.add_run().add_break()
         elif item.tag == "img":
-            inline(p, "[Image: " + (item.attrs.get("alt") or "no description") + "]", bold, italic)
+            inline(p, "[Image: " + (item.attrs.get("alt") or "no description") + "]", bold, italic, mono, strike)
         else:
             for c in item.children:
-                inline(p, c, bold or item.tag in {"strong", "b"}, italic or item.tag in {"em", "i"}, mono or item.tag == "code")
+                inline(p, c, bold or item.tag in {"strong", "b"}, italic or item.tag in {"em", "i"}, mono or item.tag == "code", strike or item.tag == "del")
             if item.tag == "a" and target(item):
-                inline(p, " (" + target(item) + ")", bold, italic)
+                inline(p, " (" + target(item) + ")", bold, italic, mono, strike or item.tag == "del")
 
     def block(n, depth=0):
         if isinstance(n, str):
@@ -305,9 +309,30 @@ def word_document(title, root, layout=Layout(), enhanced=False):
             return
         if n.raster:
             picture(doc.add_paragraph(), n)
-        elif n.tag in {"div", "blockquote"}:
+        elif n.tag in {"div", "blockquote", "dl"}:
             for c in n.children:
                 block(c, depth + (n.tag == "blockquote"))
+        elif n.tag in {"dt", "dd"}:
+            # Keep definitions as ordinary editable Word paragraphs. Preserve
+            # loose definition paragraphs and nested block content in order.
+            indent = depth + (n.tag == "dd")
+            pending = []
+
+            def flush():
+                if any(isinstance(c, Node) or c.strip() for c in pending):
+                    p = doc.add_paragraph()
+                    p.paragraph_format.left_indent = Mm(5 * indent)
+                    for c in pending:
+                        inline(p, c, bold=n.tag == "dt")
+                pending.clear()
+
+            for c in n.children:
+                if isinstance(c, Node) and c.tag in {"p", "div", "blockquote", "dl", "ul", "ol", "pre", "table", "hr", "h1", "h2", "h3", "h4", "h5", "h6"}:
+                    flush()
+                    block(c, indent)
+                else:
+                    pending.append(c)
+            flush()
         elif n.tag == "table":
             rows = rows_of(n)
             if not rows:
@@ -334,7 +359,7 @@ def word_document(title, root, layout=Layout(), enhanced=False):
                 p.paragraph_format.left_indent = Mm(5*(depth+1))
                 p.add_run(f"{number}. " if n.tag == "ol" else "• ")
                 for c in li.children:
-                    if isinstance(c, Node) and c.tag in {"ol", "ul"}:
+                    if isinstance(c, Node) and c.tag in {"ol", "ul", "dl"}:
                         block(c, depth+1)
                     else:
                         inline(p, c)
