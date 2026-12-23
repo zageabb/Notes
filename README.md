@@ -486,3 +486,15 @@ Use standard Markdown list syntax for checklists:
 ```
 
 Notes v3 displays these as labelled read-only checkboxes in normal and comparison previews. Both lowercase and uppercase X indicate completion. Nested and loose lists follow the existing Markdown parser. To change the state, edit the Markdown and save normally; preview controls do not mutate documents. Static HTML, Word, PDF and Notes v2 preserve legible text markers. No interactive exported form fields or separate task database are created. The AI assistant can use the same Markdown conventions.
+
+### Markdown footnotes (DEV-035)
+
+Use a named reference and its definition:
+
+```markdown
+Inspect the panel.[^inspection]
+
+[^inspection]: Follow the approved inspection procedure.
+```
+
+Notes displays numbered superscript references and a **Footnotes** list in the shared preview and HTML, Word and PDF exports. Repeated references use the same number. Markdown remains authoritative; edit the source to change a note. These are static endnotes, not clickable cross-pane links or native Word/page-bottom footnotes. No new dependency or service is required.

@@ -14,6 +14,9 @@ def test_seed_and_runtime_registry_are_versioned():
     assert by_id["inline-math"]["preview"] == "partial"
     assert by_id["inline-math"]["word_export"] == "partial"
     assert by_id["definitions"]["preview"] == "supported"
+    assert by_id["footnotes"]["preview"] == "supported"
+    assert by_id["footnotes"]["word_export"] == "partial"
+    assert "Static endnotes" in by_id["footnotes"]["notes"]
     assert by_id["tasks"]["preview"] == "supported"
     assert "read-only" in by_id["tasks"]["notes"]
     assert by_id["strikethrough"]["word_export"] == "partial"

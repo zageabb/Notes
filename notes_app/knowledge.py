@@ -10,12 +10,12 @@ import hashlib
 import re
 from pathlib import Path
 
-REGISTRY_VERSION = "1.9"
+REGISTRY_VERSION = "1.10"
 # Each row states the actual Notes v3 authoring and preview contract.
 # Markdown export preserves source, not a guarantee of third-party rendering.
 CAPABILITIES = (
     ("text-formatting", "Bold, italic, headings and inline code", "supported", "supported", "Standard source Markdown."),
-    ("strikethrough", "Strikethrough and extended HTML formatting", "partial", "partial", "Use simple single-line ~~text~~ for strikethrough in preview and exports; Word uses native text formatting. Underline, highlight, subscript and superscript remain unsupported."),
+    ("strikethrough", "Strikethrough and extended HTML formatting", "partial", "partial", "Use simple single-line ~~text~~ for strikethrough in preview and exports; Word uses native text formatting. Underline, highlight and subscript remain unsupported; superscript HTML is allowed."),
     ("lists", "Ordered and unordered lists", "supported", "supported", "Nested lists depend on Markdown indentation."),
     ("tasks", "Task checkboxes", "partial", "supported", "Use - [ ] item or - [x] item (also [X]) at the start of a Markdown list item. Notes v3 previews show read-only disabled checkboxes; edit the source and save to change state. HTML, Word, PDF and Notes v2 retain visible text markers; no interactive export fields or task database."),
     ("tables", "Rectangular pipe tables and alignment", "supported", "supported", "Insert → Table; 1–50 data rows, 1–20 columns in structured editor; simple top-level tables."),
@@ -28,7 +28,7 @@ CAPABILITIES = (
     ("graphviz", "Graphviz DOT", "supported", "unsupported", "Insert → Graphviz source; graphical renderer deferred."),
     ("math", "Fenced display equations", "supported", "supported", "Insert → Equation; use a fenced math block with KaTeX-compatible TeX, no dollar delimiters. Formatted export can rasterize native MathML."),
     ("inline-math", "Inline mathematics", "partial", "partial", r"Use \(P=VI\) in Markdown prose in Notes v3. Local KaTeX preview; up to 100 equations per pane. Dollar delimiters are not interpreted. Formatted export can embed inline equation PNGs within prose in Word, PDF and HTML; quick exports and Notes v2 retain literal TeX. Images are not native editable equations; block graphics and attachments take priority within the shared 16 slots."),
-    ("footnotes", "Footnotes", "partial", "unsupported", "Source stored, footnote extension not enabled."),
+    ("footnotes", "Footnotes", "supported", "supported", "Use a reference such as [^source] and a definition [^source]: Note text. Preview and formatted exports show numbered references and a Footnotes list. Static endnotes, not clickable links or native Word/page-bottom footnotes; original Markdown remains editable."),
     ("abbreviations", "Abbreviations and custom dictionaries", "supported", "unsupported", "Review → Custom dictionary allows library/document terminology, abbreviations, POS, meanings, forms and explicit approval, JSON import/export and optional matching AI reference context. Markdown abbreviation markup is unsupported; custom approval is not STE approval. Review → STE vocabulary checks matches against an authorized, user-imported reference; no reference is shipped. Procedural/descriptive profiles add approximate sentence and paragraph lengths, possible passive voice, command/action and ambiguous sense review. An explicit AI rewrite proposal includes before/after findings and must be reviewed before applying. No compliance certification."),
     ("definitions", "Definition lists", "partial", "supported", "Write a term on one line followed by a colon and indentation on the next (e.g. :   Definition). Preview and HTML/PDF use definition lists; Word exports bold terms and indented editable definitions. Complex layout fidelity is not guaranteed."),
     ("collapsible", "Collapsible HTML sections", "partial", "unsupported", "Details/summary elements are not supported by the sanitizer."),
@@ -61,6 +61,7 @@ EXPORT_SUPPORT = {
     "math": ("partial", "partial", "partial"),
     "inline-math": ("partial", "partial", "partial"),
     "tasks": ("partial", "partial", "partial"),
+    "footnotes": ("partial", "partial", "supported"),
     "export": ("partial", "partial", "partial"),
     "comments-entities": ("partial", "partial", "partial"),
 }
