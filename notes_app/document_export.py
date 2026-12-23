@@ -238,7 +238,7 @@ def html_node(n, pdf=False, layout=Layout(), toc_links=None):
                 for line in raw.split("\n"))
         return f'<p class="source-label">{escape(label(n))}</p><pre>{escape(raw)}</pre>'
     body = "".join(html_node(c, pdf, layout, toc_links) for c in n.children)
-    anchor = (toc_links or {}).get(id(n)) if not pdf else None
+    anchor = (toc_links or {}).get(id(n))
     if n.tag == "span" and anchor:
         return f'<a href="#{anchor}">{body}</a>'
     # Formatted output is always expanded. Never pass a native disclosure
@@ -333,6 +333,7 @@ def word_document(title, root, layout=Layout(), enhanced=False):
     from docx.enum.section import WD_ORIENT
     from docx.shared import Mm, Pt, RGBColor
     from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
 
     doc = Document()
     section = doc.sections[0]
@@ -351,9 +352,40 @@ def word_document(title, root, layout=Layout(), enhanced=False):
         p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
         p.add_run("Page ")
         field = OxmlElement("w:fldSimple")
-        from docx.oxml.ns import qn
         field.set(qn("w:instr"), "PAGE")
         p._p.append(field)
+
+    toc_links = html_toc_links(root)
+    toc = next((n for n in root.children if isinstance(n, Node) and n.tag == "div"
+                and n.attrs.get("class") == TOC_CLASS), None)
+
+    def bookmark_name(anchor):
+        return anchor.replace("-", "_")
+
+    def field_run(kind, instruction=None):
+        run = OxmlElement("w:r")
+        if instruction is None:
+            field = OxmlElement("w:fldChar")
+            field.set(qn("w:fldCharType"), kind)
+        else:
+            field = OxmlElement("w:instrText")
+            field.set(qn("xml:space"), "preserve")
+            field.text = instruction
+        run.append(field)
+        return run
+
+    def wrap_toc_field(paragraphs):
+        # Keep current contents visible before Word performs pagination.
+        # Manual Update Field recalculates entries and page numbers using
+        # the editable native Heading styles (including later edits).
+        if not paragraphs:
+            return
+        first = paragraphs[0]._p
+        at = 1 if first.pPr is not None else 0
+        for run in (field_run("begin"), field_run(None, r' TOC \o "1-6" \h \z '), field_run("separate")):
+            first.insert(at, run)
+            at += 1
+        paragraphs[-1]._p.append(field_run("end"))
 
     def picture(p, n):
         w, h = graphic_size(n, layout)
@@ -379,7 +411,26 @@ def word_document(title, root, layout=Layout(), enhanced=False):
                 r.font.name = "Courier New"
                 r.font.size = Pt(9)
             return
-        if item.raster:
+        anchor = toc_links.get(id(item))
+        if item.tag == "span" and anchor:
+            hyperlink = OxmlElement("w:hyperlink")
+            hyperlink.set(qn("w:anchor"), bookmark_name(anchor))
+            run = OxmlElement("w:r")
+            props = OxmlElement("w:rPr")
+            color = OxmlElement("w:color")
+            color.set(qn("w:val"), "0563C1")
+            props.append(color)
+            underline_el = OxmlElement("w:u")
+            underline_el.set(qn("w:val"), "single")
+            props.append(underline_el)
+            run.append(props)
+            text_el = OxmlElement("w:t")
+            text_el.set(qn("xml:space"), "preserve")
+            text_el.text = item.text()
+            run.append(text_el)
+            hyperlink.append(run)
+            p._p.append(hyperlink)
+        elif item.raster:
             picture(p, item)
         elif item.tag == "br":
             p.add_run().add_break()
@@ -414,6 +465,15 @@ def word_document(title, root, layout=Layout(), enhanced=False):
             p.paragraph_format.left_indent = Mm(5 * depth)
             p.paragraph_format.keep_with_next = True
             inline(p, n, bold=True)
+        elif n is toc and toc_links:
+            # The label and truncation notice stay outside the field.
+            for c in n.children:
+                if isinstance(c, Node) and c.tag == "ul":
+                    before = len(doc.paragraphs)
+                    block(c, depth)
+                    wrap_toc_field(doc.paragraphs[before:])
+                else:
+                    block(c, depth)
         elif n.tag in {"div", "blockquote", "dl", "details"}:
             callout = CALLOUTS.get(n.attrs.get("class")) if n.tag == "blockquote" else None
             first = True
@@ -500,7 +560,19 @@ def word_document(title, root, layout=Layout(), enhanced=False):
             p = doc.add_heading("", int(n.tag[1])) if re.fullmatch(r"h[1-6]", n.tag) else doc.add_paragraph()
             if depth:
                 p.paragraph_format.left_indent = Mm(5*depth)
-            inline(p, n)
+            anchor = toc_links.get(id(n))
+            if anchor and re.fullmatch(r"h[1-6]", n.tag):
+                key = anchor.rsplit("-", 1)[1]
+                start = OxmlElement("w:bookmarkStart")
+                start.set(qn("w:id"), key)
+                start.set(qn("w:name"), bookmark_name(anchor))
+                p._p.append(start)
+                inline(p, n)
+                end = OxmlElement("w:bookmarkEnd")
+                end.set(qn("w:id"), key)
+                p._p.append(end)
+            else:
+                inline(p, n)
     block(root)
     out = BytesIO()
     doc.save(out)
@@ -510,7 +582,20 @@ def word_document(title, root, layout=Layout(), enhanced=False):
 def pdf_document(title, root, layout=Layout(), enhanced=False):
     import fitz
     # Only internally generated HTML and in-memory, normalized PNG assets.
-    body = f"<h1>{escape(title)}</h1><p class='notice'>{GRAPHIC_NOTICE if enhanced else NOTICE}</p>{html_node(root, True, layout)}"
+    toc_links = html_toc_links(root)
+    body = f"<h1>{escape(title)}</h1><p class='notice'>{GRAPHIC_NOTICE if enhanced else NOTICE}</p>{html_node(root, True, layout, toc_links)}"
+    headings = {toc_links[id(n)]: n for n in root.children if isinstance(n, Node)
+                and re.fullmatch(r"h[1-6]", n.tag) and id(n) in toc_links}
+    destinations = {}
+    link_rects = []
+    def position(pos, page_index):
+        if pos.id in headings and pos.open_close & 1:
+            destinations.setdefault(pos.id, (page_index, fitz.Point(pos.rect[0], pos.rect[1])))
+        if pos.href and pos.href.startswith("#") and pos.href[1:] in headings:
+            bounds = fitz.Rect(pos.rect)
+            if not bounds.is_empty and rect.contains(bounds):
+                link_rects.append((page_index, bounds, pos.href[1:]))
+
     archive = fitz.Archive()
     count = 0
     def add_assets(n):
@@ -530,9 +615,11 @@ def pdf_document(title, root, layout=Layout(), enhanced=False):
     margin = layout.margin_mm*72/25.4
     rect = page + (margin, margin, -margin, -margin)
     try:
-        for _ in range(MAX_PAGES):
+        for page_index in range(MAX_PAGES):
             device = writer.begin_page(page)
             more, filled = story.place(rect)
+            if headings:
+                story.element_positions(lambda pos: position(pos, page_index))
             story.draw(device)
             writer.end_page()
             if not more:
@@ -557,7 +644,31 @@ def pdf_document(title, root, layout=Layout(), enhanced=False):
         images = [info for p in result for info in p.get_image_info()]
         if len(images) < count or any(not (rect + (-1, -1, 1, 1)).contains(fitz.Rect(info["bbox"])) for info in images):
             raise ExportError("PDF layout could not retain all graphics within the page. Use Word or HTML export.")
-        if layout.running_header or layout.page_numbers:
+        if destinations:
+            # Match structural IDs, not extracted text (headings may repeat,
+            # wrap, or contain inline formatting). Normalize skipped levels.
+            outline = []
+            levels = []
+            for anchor, node in headings.items():
+                if anchor not in destinations:
+                    continue
+                page_index, point = destinations[anchor]
+                label = " ".join(node.text().split())[:160]
+                if not label:
+                    continue
+                level = int(node.tag[1])
+                while levels and level <= levels[-1]:
+                    levels.pop()
+                levels.append(level)
+                outline.append([len(levels), label, page_index + 1, point.y])
+            if outline:
+                result.set_toc(outline)
+            for page_index, bounds, anchor in link_rects:
+                if anchor in destinations:
+                    dest_page, point = destinations[anchor]
+                    result[page_index].insert_link({"kind": fitz.LINK_GOTO, "from": bounds,
+                                                    "page": dest_page, "to": point})
+        if destinations or layout.running_header or layout.page_numbers:
             for idx, p in enumerate(result, 1):
                 if layout.running_header:
                     # Bounded header; full title is retained in document body.

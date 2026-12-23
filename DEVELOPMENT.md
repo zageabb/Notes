@@ -986,5 +986,23 @@ Implementation: assign bounded canonical positional keys to generated root headi
 Evidence:
 - Files: notes_app/document_layout.py, services.py, document_export.py, knowledge.py; frontend/src/tocNavigation.ts, tocNavigation.test.ts, workspace.test.ts, main.tsx, style.css; tests/test_document_layout.py, test_app.py, test_document_export.py, test_knowledge.py; frontend/tests/browser-smoke.mjs.
 - Local: 22 focused Python tests and five actual Python-Markdown 3.11.4 parser-to-export regressions passed using real export engines with Flask/Bleach imports isolated; verified repeated heading titles get distinct targets. 20 focused TypeScript unit tests, Python compilation and browser script syntax passed. Added real API, export and browser cases for integrated CI and independent acceptance; full application/build/browser/visual acceptance not run locally.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed at 78b10e7a1b0767eb44a391fa6533a71537f1cc97; PR #53 merged at 59acca78388b35f018c1bdbdea80dc84e61f6c81.
 - [ ] Independent normal/comparison browser, standalone HTML, UDA and visual acceptance.
+
+### DEV-041 — Notes 3 Phase 3D.10: native Word TOC and PDF navigation
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: Medium
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev041-native-export-navigation
+Depends on: DEV-040 merged.
+Integration status: focused structural and real export checks passed; integrated CI and independent Word/PDF reader acceptance pending.
+
+Requirement: extend explicit [TOC] navigation into exported Word and PDF documents without document source changes or external references.
+
+Implementation: reuse validated unique generated heading targets. Word creates native internal bookmarks and linked cached contents paragraphs, wrapped in a native TOC field using Heading 1–6 styles. No automatic field update: the cached list is usable on opening and the authors can use Update Field / Update entire table for current page numbers and headings. Word's recalculation may include additional nested headings and entries beyond the original 200-heading limit. PDF uses MuPDF Story element positions during each actual page placement to map generated heading IDs to page coordinates and generated internal link rectangles to matching targets; it builds normalized-level hierarchical bookmarks and internal GOTO annotations after existing text and graphic completeness checks. Repeated headings resolve structurally, not via text matching; raw external links retain prior text treatment. No generated navigation without an explicit valid TOC; unresolved targets remain static. PDF entries do not show printed page numbers. Registry v1.16 documents the user and AI contract. No new dependencies, schema, authorization, container or deployment changes.
+
+Evidence:
+- Files: notes_app/document_export.py, knowledge.py; tests/test_document_layout.py, test_document_export.py, test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md.
+- Local: 24 focused Python tests and five real Python-Markdown 3.11.4 parser-to-HTML/Word/PDF regressions passed with real python-docx 1.2.0 and PyMuPDF 1.26.6; Flask/Bleach imports isolated. Verified Word field structure, bookmark pairing, cached links, repeated headings, no-TOC behavior, PDF outline hierarchy and GOTO links on two pages. Python compilation passed. No Word application field refresh or PDF reader visual acceptance performed locally.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent Word field refresh and link navigation, PDF viewer outline/link and UDA acceptance.

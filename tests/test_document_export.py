@@ -229,7 +229,12 @@ def test_contents_and_print_break_survive_markdown_exports():
     doc = Document(BytesIO(export_document("Fixture", source, "docx")))
     assert len(doc.element.xpath(".//w:br[@w:type='page']")) == 1
     assert any(p.text == "• Child" for p in doc.paragraphs)
+    assert len(doc.element.xpath(".//w:bookmarkStart")) == 3
+    assert len(doc.element.xpath(".//w:hyperlink")) == 3
+    assert len(doc.element.xpath(".//w:instrText")) == 1
     with fitz.open(stream=export_document("Fixture", source, "pdf"), filetype="pdf") as pdf:
+        assert pdf.get_toc() == [[1, "First", 1], [2, "Child", 1], [1, "Second", 2]]
+        assert [link["page"] for link in pdf[0].get_links()] == [0, 0, 1]
         assert len(pdf) == 2
         assert "First page text." in pdf[0].get_text()
         assert "Second page text." not in pdf[0].get_text()

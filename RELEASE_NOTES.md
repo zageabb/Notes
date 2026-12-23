@@ -4,6 +4,8 @@
 
 ### Added
 
+- Updateable native Word contents fields with cached links; PDF contents links and heading bookmarks.
+
 - Clickable contents entries in v3 preview/comparison and standalone HTML exports.
 - Static generated contents lists and explicit formatted-export page breaks.
 - Expandable details/summary sections in preview; all content is expanded in formatted exports.
