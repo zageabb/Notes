@@ -10,7 +10,7 @@ import hashlib
 import re
 from pathlib import Path
 
-REGISTRY_VERSION = "1.15"
+REGISTRY_VERSION = "1.16"
 # Each row states the actual Notes v3 authoring and preview contract.
 # Markdown export preserves source, not a guarantee of third-party rendering.
 CAPABILITIES = (
@@ -34,7 +34,7 @@ CAPABILITIES = (
     ("collapsible", "Collapsible HTML sections", "partial", "supported", "Use <details markdown=\"1\">, <summary>Title</summary>, blank lines around Markdown body and </details>. Omit open to start collapsed; add open to start expanded. Native preview toggles are temporary, no document mutation. Formatted HTML/Word/PDF always expand all content, including nested sections. No arbitrary attributes, grouping, persistent toggle state or guaranteed complex layout fidelity."),
     ("metadata", "YAML front matter", "partial", "unsupported", "Source retained; not parsed as Notes metadata."),
     ("comments-entities", "Comments and HTML entities", "partial", "partial", "Comments stripped from preview; entities generally decoded."),
-    ("toc-page-breaks", "Automatic TOC and print page breaks", "partial", "supported", "Put [TOC] on its own top-level line with blank lines around it to generate a nested list of up to 200 top-level headings. Click an entry in Notes v3 preview/comparison to jump to that heading in its own pane; standalone HTML export uses local anchors. Word/PDF and Notes v2 retain static lists. Put [PAGEBREAK] on its own line between content blocks for a preview marker, Word page break, PDF page break and HTML print page break. Leading, trailing and consecutive breaks remain literal. No native Word TOC field, PDF links or page-number entries yet."),
+    ("toc-page-breaks", "Automatic TOC and print page breaks", "partial", "supported", "Put [TOC] on its own top-level line with blank lines around it to generate a nested list of up to 200 top-level headings. Click an entry in Notes v3 preview/comparison to jump to that heading in its own pane; standalone HTML export uses local anchors. Word export contains an editable native contents field with a cached linked list: use Update Field in Word for current page numbers and headings. PDF has internal links and bookmarks with actual exported page destinations. Notes v2 retains a static list. Put [PAGEBREAK] on its own line between content blocks for a preview marker, Word page break, PDF page break and HTML print page break. Leading, trailing and consecutive breaks remain literal. Page numbers are not precomputed in the Word contents list; Word may include additional Heading 1–6 styles on update. PDF contents entries have no printed page numbers."),
     ("export", "Markdown, Word, PDF and HTML export", "partial", "partial", "Quick exports retain source; Formatted export embeds locally rendered Mermaid, display and inline equations, and linked PNG/JPEG attachments, with A4/Letter, orientation and margins. Word/PDF support title headers and page numbers; unsupported graphics retain source/descriptions."),
 )
 SECTION_CAPS = {
