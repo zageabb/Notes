@@ -236,3 +236,6 @@ html,body,#notes-workspace{height:100%;width:100%;overflow:hidden}
 .rendered del{text-decoration:line-through}
 .rendered dt{font-weight:600;margin-top:.5em}
 .rendered dd{margin-left:1.5em;margin-bottom:.5em}
+
+/* Read-only task states in normal and comparison previews. */
+.rendered input.notes-task-checkbox{width:1em;height:1em;margin:0 .35em 0 0;padding:0;vertical-align:middle;accent-color:var(--accent);opacity:1;cursor:default}

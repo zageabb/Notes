@@ -10,14 +10,14 @@ import hashlib
 import re
 from pathlib import Path
 
-REGISTRY_VERSION = "1.8"
+REGISTRY_VERSION = "1.9"
 # Each row states the actual Notes v3 authoring and preview contract.
 # Markdown export preserves source, not a guarantee of third-party rendering.
 CAPABILITIES = (
     ("text-formatting", "Bold, italic, headings and inline code", "supported", "supported", "Standard source Markdown."),
     ("strikethrough", "Strikethrough and extended HTML formatting", "partial", "partial", "Use simple single-line ~~text~~ for strikethrough in preview and exports; Word uses native text formatting. Underline, highlight, subscript and superscript remain unsupported."),
     ("lists", "Ordered and unordered lists", "supported", "supported", "Nested lists depend on Markdown indentation."),
-    ("tasks", "Task checkboxes", "partial", "unsupported", "Task syntax can be stored; interactive task rendering is not implemented."),
+    ("tasks", "Task checkboxes", "partial", "supported", "Use - [ ] item or - [x] item (also [X]) at the start of a Markdown list item. Notes v3 previews show read-only disabled checkboxes; edit the source and save to change state. HTML, Word, PDF and Notes v2 retain visible text markers; no interactive export fields or task database."),
     ("tables", "Rectangular pipe tables and alignment", "supported", "supported", "Insert → Table; 1–50 data rows, 1–20 columns in structured editor; simple top-level tables."),
     ("rich-tables", "Merged cells and complex rich tables", "planned", "unsupported", "Use source for unsupported formats; rich merge/split deferred."),
     ("links-images", "Links and images", "partial", "partial", "Sanitized links/images; relative files are not automatically imported; linked PNG/JPEG attachments from the same document can be embedded in Formatted export. Custom heading anchors and sizing are not guaranteed."),

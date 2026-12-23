@@ -84,13 +84,13 @@ class Tree(HTMLParser):
 def model(content):
     if len(content.encode("utf-8")) > MAX_SOURCE:
         raise ExportError("Saved document exceeds the 512 KiB formatted export limit. Use Markdown export.")
-    # The second sanitizer retains only the known code and equation classes,
+    # The second sanitizer retains only the known code, equation and task marker classes,
     # not arbitrary span classes, style, data URLs or arbitrary attributes.
     # Image source is kept only for exact local attachment recognition; no arbitrary source is passed to any rendering engine.
     text = bleach.clean(render_markdown(content), tags=TAGS,
                         attributes={"a": ["href"], "img": ["alt", "src"], "code": ["class"],
                                     "td": ["align"], "th": ["align"],
-                                    "span": lambda tag, name, value: name == "class" and value == "notes-inline-equation"},
+                                    "span": lambda tag, name, value: name == "class" and value in {"notes-inline-equation", "notes-task-marker"}},
                         protocols={"http", "https", "mailto"}, strip=True)
     parser = Tree()
     parser.feed(text)
@@ -202,6 +202,8 @@ def html_node(n, pdf=False, layout=Layout()):
     attr = f' align="{align}"' if n.tag in {"th", "td"} and align in {"left", "center", "right"} else ""
     if n.tag in VOID:
         return f"<{n.tag}>"
+    if n.tag == "span" and n.attrs.get("class") == "notes-task-marker":
+        attr = ' class="notes-task-marker"'
     return f"<{n.tag}{attr}>{body}</{n.tag}>"
 
 
@@ -214,6 +216,7 @@ th {background:#e4edf4;text-align:left}
 pre {font-family:monospace;font-size:9pt;background:#eff3f7;padding:8px;white-space:pre-wrap;overflow-wrap:anywhere}
 code {font-family:monospace}
 del {text-decoration:line-through}
+.notes-task-marker {font-weight:bold;font-family:monospace;white-space:nowrap}
 dt {font-weight:bold}
 dd {margin-left:1.5em;margin-bottom:0.5em}
 blockquote {border-left:3px solid #9ab0c1;margin-left:0;padding-left:12px}

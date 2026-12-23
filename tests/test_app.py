@@ -314,3 +314,23 @@ def test_markdown_strike_and_definitions_are_sanitized(client):
     assert "<dt>Rated voltage</dt>" in html and "<dd>Voltage during normal operation.</dd>" in html
     assert "<dt>Current</dt>" in html and "<dd>Flow of electric charge.</dd>" in html
     assert "<del>removed</del>" in html and "onclick" not in html
+
+
+def test_markdown_task_markers_preserve_literal_state_and_inline_formatting(client):
+    source = (
+        "- [ ] **Inspect panel**\n- [X] Record result\n- ordinary [x] text\n\n"
+        "1. [x] ordered\n\n"
+        r"\[x] standalone" "\n\n"
+        "- `[x] code`\n- [x]without separator\n\n"
+        "```text\n- [x] fenced code\n```\n"
+    )
+    response = client.post("/api/markdown/render", json={"content": source})
+    assert response.status_code == 200
+    html = response.get_json()["html"]
+    assert html.count('class="notes-task-marker"') == 3
+    assert '<span class="notes-task-marker">[ ]</span> <strong>Inspect panel</strong>' in html
+    assert '<span class="notes-task-marker">[X]</span> Record result' in html
+    assert '<span class="notes-task-marker">[x]</span> ordered' in html
+    assert "<code>[x] code</code>" in html
+    assert "- [x] fenced code" in html and "[x]without separator" in html
+    assert "<input" not in html
