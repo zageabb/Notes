@@ -22,7 +22,7 @@ test('strict validation rejects unknown keys, unsafe options and invalid default
     assert.throws(()=>saveProfile(emptyProfiles(),'Test',invalid as typeof settings));
   }
   assert.throws(()=>validateLibrary({...emptyProfiles(),defaultName:'missing'}));
-  assert.throws(()=>validateLibrary({...emptyProfiles(),version:3}));
+  assert.throws(()=>validateLibrary({...emptyProfiles(),version:4}));
   assert.throws(()=>decodeLibrary(' '.repeat(profileBytes+1)));
   assert.throws(()=>saveProfile(emptyProfiles(),'  ',settings));
 });
@@ -58,12 +58,16 @@ test('storage separates path and identity and refuses stale or failed writes',()
   assert.throws(()=>writeProfiles(broken,a,raw,emptyProfiles()),/Quota/);
 });
 
-test('version 1 profiles migrate losslessly to version 2 appearance defaults',()=>{
-  const {accent,tableTint,font,bodySize,coverAlignment,...legacy}=standardExportSettings();
+test('version 1 and 2 profiles migrate losslessly to version 3 defaults',()=>{
+  const {accent,tableTint,font,bodySize,coverAlignment,coverDetails,logo,...legacy}=standardExportSettings();
   const saved=decodeLibrary(JSON.stringify({version:1,profiles:[{name:'Old',settings:{...legacy,brand:'ACME',profile:'corporate'}}],defaultName:'Old'}));
-  assert.equal(saved.version,2);assert.equal(saved.defaultName,'Old');
+  assert.equal(saved.version,3);assert.equal(saved.defaultName,'Old');
   assert.deepEqual(saved.profiles[0].settings,{...standardExportSettings(),brand:'ACME',profile:'corporate'});
   const custom={...standardExportSettings(),accent:'174d55',tableTint:'eeeeee',font:'serif',bodySize:13,coverAlignment:'center'};
+  const prior={...legacy,accent:'174D55',tableTint:'EEEEEE',font:'serif',bodySize:13,coverAlignment:'center'};
+  const migrated=decodeLibrary(JSON.stringify({version:2,profiles:[{name:'V2',settings:prior}],defaultName:'V2'}));
+  assert.equal(migrated.version,3);
+  assert.deepEqual(migrated.profiles[0].settings,{...prior,coverDetails:false,logo:null});
   const newer=saveProfile(saved,'New',custom);
   assert.equal(newer.profiles[1].settings.accent,'174D55');
   assert.equal(newer.profiles[1].settings.font,'serif');
@@ -71,4 +75,34 @@ test('version 1 profiles migrate losslessly to version 2 appearance defaults',()
   for(const invalid of [{...custom,accent:'FFFFFF'},{...custom,tableTint:'000000'},{...custom,accent:'123456\n'},{...custom,font:'url(remote)'},{...custom,bodySize:15},{...custom,coverAlignment:'right'}]){
     assert.throws(()=>saveProfile(saved,'Bad',invalid));
   }
+});
+
+test('branding profiles preserve cover summary and an explicitly included raster across portable JSON',()=>{
+  const logo={base64:'iVBORw0KGgoB',mime:'image/png'};
+  const settings={...standardExportSettings(),cover:true,coverDetails:true,logo};
+  const library=setDefaultProfile(saveProfile(emptyProfiles(),'Corporate',settings),'Corporate');
+  const restored=decodeLibrary(JSON.stringify(library));
+  assert.deepEqual(restored,library);
+  assert.deepEqual(restored.profiles[0].settings.logo,logo);
+  assert.equal(restored.profiles[0].settings.coverDetails,true);
+  const removed=saveProfile(restored,'Corporate',{...settings,logo:null},'Corporate');
+  assert.equal(removed.profiles[0].settings.logo,null);
+  assert.equal(library.profiles[0].settings.logo?.base64,logo.base64);
+  assert.equal(importProfiles(emptyProfiles(),restored).defaultName,null);
+  for(const bad of [{...logo,mime:'image/svg+xml'},{...logo,base64:'https://example.invalid/logo.png'},
+    {...logo,base64:logo.base64+' '},{...logo,extra:'path'}, {base64:'PHN2Zy8+',mime:'image/png'}]){
+    assert.throws(()=>saveProfile(emptyProfiles(),'Bad',{...settings,logo:bad}));
+  }
+});
+
+test('aggregate branding cap rejects saves and imports atomically',()=>{
+  const bytes=new Uint8Array(1024*1024);
+  bytes.set([137,80,78,71,13,10,26,10]);
+  let binary='';
+  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  const settings={...standardExportSettings(),logo:{base64:btoa(binary),mime:'image/png'}};
+  const library=saveProfile(emptyProfiles(),'A',settings);
+  assert.throws(()=>saveProfile(library,'B',settings),/2 MiB/);
+  assert.throws(()=>importProfiles(library,saveProfile(emptyProfiles(),'B',settings)),/2 MiB/);
+  assert.equal(library.profiles.length,1);
 });

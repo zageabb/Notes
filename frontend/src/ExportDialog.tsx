@@ -3,7 +3,7 @@ import {api,url,type Note} from './workspace';
 import {renderExportBlock,type ExportBlock} from './exportGraphics';
 import {printSnapshotKey,previewPageInfo,previewMaxBytes} from './printPreview';
 import {encodeLogo,maxLogoBytes} from './exportLogo';
-import {decodeLibrary,emptyProfiles,profileStorageKey,saveProfile,deleteProfile,setDefaultProfile,importProfiles,writeProfiles,profileBytes,profileAppearance,previewFonts,validColour,type ExportSettings,type ExportProfileLibrary} from './exportProfiles';
+import {decodeLibrary,emptyProfiles,standardExportSettings,profileStorageKey,saveProfile,deleteProfile,setDefaultProfile,importProfiles,writeProfiles,profileBytes,profileAppearance,previewFonts,validColour,type ExportSettings,type ExportProfileLibrary} from './exportProfiles';
 
 type Mermaid=typeof import('mermaid').default;
 export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=false}:{note:Note;identity:string|null;onClose:()=>void;loadMermaid:()=>Promise<Mermaid>;printLayout?:boolean}){
@@ -13,6 +13,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
   const [profile,setProfile]=useState('standard'),[cover,setCover]=useState(false),[brand,setBrand]=useState(''),[footer,setFooter]=useState('');
   const [accent,setAccent]=useState(''),[tableTint,setTableTint]=useState(''),[font,setFont]=useState('default'),[bodySize,setBodySize]=useState(0),[coverAlignment,setCoverAlignment]=useState('left');
   const [logo,setLogo]=useState<{name:string;base64:string;mime:string}|null>(null),[logoBusy,setLogoBusy]=useState(false),[logoError,setLogoError]=useState('');
+  const [saveLogo,setSaveLogo]=useState(false);
   const [logoRevision,setLogoRevision]=useState(0),[coverDetails,setCoverDetails]=useState(false);
   const [busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState('');
   const [showPrint,setShowPrint]=useState(printLayout);
@@ -22,10 +23,11 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
   const [profileStatus,setProfileStatus]=useState(''),[profileError,setProfileError]=useState('');
   const [loadedScope,setLoadedScope]=useState<string|null>(null);
   const rawLibrary=useRef<string|null>(null);
+  const logoRead=useRef(0);
   const storageKey=profileStorageKey(new URL('.',document.baseURI).pathname,identity);
-  const canSave=!!storageKey&&loadedScope===storageKey&&!busy;
-  const settings:ExportSettings={format,paper,orientation,margin,header,numbers,graphics,profile,cover,brand,footer,accent,tableTint,font,bodySize,coverAlignment};
-  const printKey=printSnapshotKey(note.id,note.updated_at,settings)+JSON.stringify([logoRevision,coverDetails]);
+  const canSave=!!storageKey&&loadedScope===storageKey&&!busy&&!logoBusy;
+  const settings:ExportSettings={format,paper,orientation,margin,header,numbers,graphics,profile,cover,brand,footer,accent,tableTint,font,bodySize,coverAlignment,coverDetails,logo:saveLogo&&logo?{base64:logo.base64,mime:logo.mime}:null};
+  const printKey=printSnapshotKey(note.id,note.updated_at,{...settings,logo:null})+JSON.stringify([logoRevision,coverDetails]);
   const currentPrint=printPage?.key===printKey?printPage:null;
   useEffect(()=>()=>{if(printPage)URL.revokeObjectURL(printPage.src)},[printPage]);
   const appearance=profileAppearance[profile]??profileAppearance.standard;
@@ -34,10 +36,11 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
     setFormat(printLayout?'pdf':s.format);setPaper(s.paper);setOrientation(s.orientation);setMargin(s.margin);
     setHeader(s.header);setNumbers(s.numbers);setGraphics(s.graphics);setProfile(s.profile);
     setCover(s.cover);setBrand(s.brand);setFooter(s.footer);
-    setAccent(s.accent);setTableTint(s.tableTint);setFont(s.font);setBodySize(s.bodySize);setCoverAlignment(s.coverAlignment);
+    setAccent(s.accent);setTableTint(s.tableTint);setFont(s.font);setBodySize(s.bodySize);setCoverAlignment(s.coverAlignment);setCoverDetails(s.coverDetails);
+    setLogo(s.logo?{...s.logo,name:"Saved profile logo"}:null);setSaveLogo(!!s.logo);setLogoError("");setLogoRevision(v=>v+1);
   }
   useEffect(()=>{
-    setLoadedScope(null);setLibrary(emptyProfiles());setSelected('');setProfileName('');setProfileError('');setProfileStatus('');
+    setLoadedScope(null);setLibrary(emptyProfiles());setSelected('');setProfileName('');setProfileError('');setProfileStatus('');logoRead.current++;setLogoBusy(false);applySettings(standardExportSettings());
     if(!storageKey)return;
     try{
       const raw=localStorage.getItem(storageKey),saved=raw===null?emptyProfiles():decodeLibrary(raw);
@@ -62,35 +65,37 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
   }
   function saveCurrent(replace:boolean){
     const name=profileName.trim();
+    if(settings.logo&&!window.confirm('Save this corporate logo with the profile in browser storage? Exported profile JSON will include the image.'))return;
     if(changeLibrary(()=>saveProfile(library,name,settings,replace?selected:null),'Export profile saved.')){
       setSelected(name);setProfileName(name);
     }
   }
   function downloadProfiles(){
-    const blob=new Blob([JSON.stringify(library,null,2)],{type:'application/json'});
+    if(library.profiles.some(p=>p.settings.logo)&&!window.confirm('This JSON file includes saved corporate logo images. Continue?'))return;
+    const blob=new Blob([JSON.stringify(library)],{type:'application/json'});
     const objectUrl=URL.createObjectURL(blob),link=document.createElement('a');
     link.href=objectUrl;link.download='notes-export-profiles.json';document.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
   }
   async function loadProfiles(file:File|undefined){
     if(!file||!canSave)return;
-    if(file.size>profileBytes){setProfileError('Profile file exceeds 128 KiB.');return}
+    if(file.size>profileBytes){setProfileError('Profile file exceeds 2 MiB.');return}
     const expected=rawLibrary.current;
     try{
       const incoming=decodeLibrary(await file.text());
       if(rawLibrary.current!==expected)throw new Error('Saved profiles changed while reading the file. Retry the import.');
-      if(!window.confirm('Import '+incoming.profiles.length+' export profile(s)? Existing names are never overwritten.'))return;
+      if(!window.confirm('Import '+incoming.profiles.length+' export profile(s)? Existing names are never overwritten.'+(incoming.profiles.some(p=>p.settings.logo)?' The file includes corporate logos.':'') ))return;
       changeLibrary(()=>importProfiles(library,incoming),'Export profiles imported. Defaults were not changed.');
     }catch(e){setProfileError(e instanceof Error?e.message:String(e))}
   }
   async function selectLogo(file:File|undefined){
     if(!file||logoBusy||busy)return;
-    setLogo(null);setLogoError('');setLogoRevision(v=>v+1);
+    setLogo(null);setSaveLogo(false);setLogoError('');setLogoRevision(v=>v+1);
     if(file.size>maxLogoBytes){setLogoError('Logo exceeds 1 MiB.');return}
-    setLogoBusy(true);
-    try{setLogo({name:file.name,...encodeLogo(new Uint8Array(await file.arrayBuffer()))})}
-    catch(e){setLogoError(e instanceof Error?e.message:String(e))}
-    finally{setLogoBusy(false)}
+    const read=++logoRead.current;setLogoBusy(true);
+    try{const selectedLogo=encodeLogo(new Uint8Array(await file.arrayBuffer()));if(read===logoRead.current)setLogo({name:file.name,...selectedLogo})}
+    catch(e){if(read===logoRead.current)setLogoError(e instanceof Error?e.message:String(e))}
+    finally{if(read===logoRead.current)setLogoBusy(false)}
   }
   const running=useRef(false);
   useEffect(()=>{ref.current?.showModal()},[]);
@@ -139,7 +144,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
       <h2>{printLayout?'Print layout':'Formatted export'}</h2><p>{note.title}</p>
       <details className="export-profile-library" open={library.profiles.length>0||undefined}>
         <summary>Saved export profiles</summary>
-        <p className="import-hint">Saved for this browser and Notes identity only. Profile files contain export settings and your branding/footer text, not documents.</p>
+        <p className="import-hint">Saved for this browser and Notes identity only. Profile files contain export settings, branding/footer text and any explicitly saved logo images, not documents.</p>
         <label>Saved profile<select aria-label="Saved export profile" value={selected} disabled={!canSave} onChange={e=>selectProfile(e.target.value)}>
           <option value="">Choose a saved profile</option>{library.profiles.map(p=><option key={p.name} value={p.name}>{p.name}{library.defaultName===p.name?' (default)':''}</option>)}</select></label>
         <label>Profile name<input aria-label="Export profile name" value={profileName} maxLength={60} disabled={!canSave} onChange={e=>setProfileName(e.target.value)}/></label>
@@ -182,9 +187,11 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
       <label className="workspace-confirm"><input type="checkbox" disabled={busy} checked={cover} onChange={e=>setCover(e.target.checked)}/>Separate cover page</label>
       <label className="workspace-confirm"><input type="checkbox" disabled={busy||!cover} checked={cover&&coverDetails} onChange={e=>setCoverDetails(e.target.checked)}/>Include metadata summary on cover</label>
       <label>Corporate logo (PNG/JPEG)<input type="file" aria-label="Corporate logo" accept="image/png,image/jpeg" disabled={busy||logoBusy} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';void selectLogo(file)}}/></label>
-      {logo&&<div className="export-logo-selection"><img className="export-logo-sample" src={'data:'+logo.mime+';base64,'+logo.base64} alt="Selected logo file"/><span>{logo.name}</span><button type="button" disabled={busy||logoBusy} onClick={()=>{setLogo(null);setLogoRevision(v=>v+1);setLogoError('')}}>Remove logo</button></div>}
+      {logo&&<div className="export-logo-selection"><img className="export-logo-sample" src={'data:'+logo.mime+';base64,'+logo.base64} alt="Selected logo file"/><span>{logo.name}</span><button type="button" disabled={busy||logoBusy} onClick={()=>{setLogo(null);setSaveLogo(false);setLogoRevision(v=>v+1);setLogoError('')}}>Remove logo</button></div>}
+      {library.profiles.some(p=>p.settings.logo)&&<label>Reuse saved logo<select aria-label="Reuse saved logo" value="" disabled={!canSave} onChange={e=>{const saved=library.profiles.find(p=>p.name===e.target.value);if(saved?.settings.logo){setLogo({...saved.settings.logo,name:saved.name});setSaveLogo(false);setLogoRevision(v=>v+1);setLogoError('')}}}><option value="">Choose logo from profile</option>{library.profiles.filter(p=>p.settings.logo).map(p=><option key={p.name} value={p.name}>{p.name}</option>)}</select></label>}
+      {logo&&<label className="workspace-confirm"><input type="checkbox" checked={saveLogo} disabled={!canSave} onChange={e=>setSaveLogo(e.target.checked)}/>Include logo when saving profile</label>}
       {logoError&&<p role="alert" className="notice">{logoError}</p>}
-      <p className="import-hint">Logo: up to 1 MiB and 1200 px per edge after validation. Logo and cover summary apply to this export only; no image is stored in saved profiles.</p>
+      <p className="import-hint">Logo: up to 1 MiB and 1200 px per edge after validation. Cover summary is saved with the profile. Logo is temporary unless you explicitly include it when saving. Profile JSON can contain saved logos; the library is limited to 2 MiB.</p>
       <label>Organisation / branding<input aria-label="Organisation / branding" disabled={busy} maxLength={60} pattern="[ -~]*" value={brand} onChange={e=>setBrand(e.target.value)} placeholder="Optional"/></label>
       <label>Footer text<input aria-label="Footer text" disabled={busy} maxLength={60} pattern="[ -~]*" value={footer} onChange={e=>setFooter(e.target.value)} placeholder="Optional"/></label>
       <p className="import-hint">Branding and footer: up to 60 printable ASCII characters. HTML includes a static footer; Word and PDF repeat it on each page. These options apply to this export unless saved in a profile.</p>
