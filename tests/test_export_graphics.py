@@ -105,3 +105,20 @@ def test_inline_manifest_export_and_revision(tmp_path):
     assert c.get(f"/api/notes/{note}").json["content"] == source
     assert c.patch(f"/api/notes/{note}", json={"content": source + "\nchanged"}).status_code == 200
     assert c.post(f"/api/v3/export/{note}/html", json=req).status_code == 409
+
+
+def test_export_profile_request_is_read_only_and_validated(tmp_path):
+    c = fixture_client(tmp_path)
+    note = c.post("/api/notes", json={"title":"Fixture","content":"# Heading\n\nBody."}).json
+    revision = c.get(f"/api/v3/export/{note['id']}/manifest").json["revision"]
+    req = {"revision":revision, "layout":{"profile":"corporate","cover":True,
+            "brand":"ACME <Engineering>","footer":"Internal"},"assets":{}}
+    response = c.post(f"/api/v3/export/{note['id']}/html", json=req)
+    assert response.status_code == 200
+    assert 'ACME &lt;Engineering&gt;' in response.text
+    assert 'class="notes-export-cover"' in response.text
+    assert 'class="notes-export-footer">Internal' in response.text
+    assert c.get(f"/api/notes/{note['id']}").json == note
+    for invalid in ({"profile":"../../custom.docx"}, {"cover":"true"}, {"footer":"bad\ntext"}):
+        req["layout"] = invalid
+        assert c.post(f"/api/v3/export/{note['id']}/html", json=req).status_code == 422

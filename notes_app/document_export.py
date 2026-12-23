@@ -120,6 +120,19 @@ def target(n):
     return href if re.match(r"^(https?://|mailto:)", href, re.I) else ""
 
 
+# Fixed, offline export profiles. No uploaded templates or executable CSS.
+PROFILES = {
+    "standard": ("183C5A", "E4EDF4", 11),
+    "corporate": ("174D55", "DCEDEA", 11),
+    "technical": ("30343B", "E8EAED", 10),
+}
+
+
+def valid_label(value):
+    # Shared printable text subset keeps PDF built-in footer fonts reliable.
+    return isinstance(value, str) and len(value) <= 60 and all(32 <= ord(c) <= 126 for c in value)
+
+
 @dataclass(frozen=True)
 class Layout:
     paper: str = "a4"
@@ -127,6 +140,10 @@ class Layout:
     margin_mm: int = 20
     running_header: bool = False
     page_numbers: bool = False
+    profile: str = "standard"
+    cover: bool = False
+    brand: str = ""
+    footer: str = ""
 
     @property
     def dimensions(self):
@@ -135,12 +152,14 @@ class Layout:
 
 
 def parse_layout(value):
-    if not isinstance(value, dict) or set(value) - {"paper", "orientation", "margin_mm", "running_header", "page_numbers"}:
+    if not isinstance(value, dict) or set(value) - {"paper", "orientation", "margin_mm", "running_header", "page_numbers", "profile", "cover", "brand", "footer"}:
         raise ExportError("Invalid export layout.")
     result = Layout(**value)
     if (result.paper not in ("a4", "letter") or result.orientation not in ("portrait", "landscape")
             or type(result.margin_mm) is not int or result.margin_mm not in (15, 20, 25)
-            or type(result.running_header) is not bool or type(result.page_numbers) is not bool):
+            or type(result.running_header) is not bool or type(result.page_numbers) is not bool
+            or not isinstance(result.profile, str) or result.profile not in PROFILES
+            or type(result.cover) is not bool or not valid_label(result.brand) or not valid_label(result.footer)):
         raise ExportError("Invalid export layout.")
     return result
 
@@ -305,15 +324,32 @@ a {color:#235e89}
 """
 
 
+def profile_css(layout):
+    accent, tint, size = PROFILES[layout.profile]
+    return (f"body{{font-size:{size}pt}}h1,h2,h3,h4,h5,h6{{color:#{accent}}}"
+            f"th{{background:#{tint}}}.notes-export-brand{{color:#{accent};font-weight:bold}}"
+            ".notes-export-cover{padding-top:45pt;padding-bottom:24pt}"
+            ".notes-export-footer{font-size:9pt;border-top:1px solid #aebdca;padding-top:8pt}")
+
+
+def export_heading(title, layout):
+    brand = f'<p class="notes-export-brand">{escape(layout.brand)}</p>' if layout.brand else ""
+    heading = f"<h1>{escape(title)}</h1>"
+    if layout.cover:
+        return f'<div class="notes-export-cover">{brand}{heading}</div><div class="notes-page-break"></div>'
+    return brand + heading
+
+
 def html_document(title, root, layout=Layout(), enhanced=False, metadata=None):
     meta = "".join(f'<meta name="{key}" content="{escape(value, quote=True)}">' for key, value in (metadata or {}).items())
+    footer = f'<p class="notes-export-footer">{escape(layout.footer)}</p>' if layout.footer else ""
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; base-uri \'none\'; form-action \'none\'">'
-            f'{meta}<title>{escape(title)}</title><style>{CSS}body{{max-width:900px;margin:32px auto;padding:0 24px}}img{{object-fit:contain;vertical-align:middle}}'
+            f'{meta}<title>{escape(title)}</title><style>{CSS}{profile_css(layout)}body{{max-width:900px;margin:32px auto;padding:0 24px}}img{{object-fit:contain;vertical-align:middle}}'
             f'@page{{size:{layout.paper} {layout.orientation};margin:{layout.margin_mm}mm}}'
             '@media print{body{margin:0;padding:0}}</style></head><body>'
-            f'<h1>{escape(title)}</h1><p class="notice">{GRAPHIC_NOTICE if enhanced else NOTICE}</p>{html_node(root, layout=layout, toc_links=html_toc_links(root))}</body></html>').encode()
+            f'{export_heading(title, layout)}<p class="notice">{GRAPHIC_NOTICE if enhanced else NOTICE}</p>{html_node(root, layout=layout, toc_links=html_toc_links(root))}{footer}</body></html>').encode()
 
 
 def rows_of(n):
@@ -331,7 +367,7 @@ def rows_of(n):
 
 def word_document(title, root, layout=Layout(), enhanced=False, metadata=None):
     from docx import Document
-    from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX
+    from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX, WD_TAB_ALIGNMENT
     from docx.enum.section import WD_ORIENT
     from docx.shared import Mm, Pt, RGBColor
     from docx.oxml import OxmlElement
@@ -351,18 +387,41 @@ def word_document(title, root, layout=Layout(), enhanced=False, metadata=None):
     section.left_margin = section.right_margin = Mm(layout.margin_mm)
     section.top_margin = section.bottom_margin = Mm(layout.margin_mm)
     doc.styles["Normal"].font.name = "Calibri"
-    doc.styles["Normal"].font.size = Pt(11)
-    doc.add_heading(title, 0)
+    accent, tint, size = PROFILES[layout.profile]
+    doc.styles["Normal"].font.size = Pt(size)
+    if layout.profile != "standard":
+        for name in ["Title"] + [f"Heading {i}" for i in range(1, 10)]:
+            doc.styles[name].font.color.rgb = RGBColor.from_string(accent)
+    if layout.brand:
+        p = doc.add_paragraph()
+        run = p.add_run(layout.brand)
+        run.bold = True
+        run.font.color.rgb = RGBColor.from_string(accent)
+        if layout.cover:
+            p.paragraph_format.space_before = Pt(45)
+    p = doc.add_heading(title, 0)
+    if layout.cover:
+        if not layout.brand:
+            p.paragraph_format.space_before = Pt(45)
+        doc.add_page_break()
     doc.add_paragraph(GRAPHIC_NOTICE if enhanced else NOTICE, style="Caption")
     if layout.running_header:
         section.header.paragraphs[0].text = title
-    if layout.page_numbers:
+    if layout.page_numbers or layout.footer:
         p = section.footer.paragraphs[0]
-        p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        p.add_run("Page ")
-        field = OxmlElement("w:fldSimple")
-        field.set(qn("w:instr"), "PAGE")
-        p._p.append(field)
+        if layout.footer:
+            run = p.add_run(layout.footer)
+            run.font.size = Pt(8)
+        if layout.page_numbers:
+            if layout.footer:
+                p.paragraph_format.tab_stops.add_tab_stop(section.page_width - section.left_margin - section.right_margin, WD_TAB_ALIGNMENT.RIGHT)
+                p.add_run("\t")
+            else:
+                p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+            p.add_run("Page ")
+            field = OxmlElement("w:fldSimple")
+            field.set(qn("w:instr"), "PAGE")
+            p._p.append(field)
 
     toc_links = html_toc_links(root)
     toc = next((n for n in root.children if isinstance(n, Node) and n.tag == "div"
@@ -541,6 +600,10 @@ def word_document(title, root, layout=Layout(), enhanced=False, metadata=None):
                     align = {"left": WD_ALIGN_PARAGRAPH.LEFT, "center": WD_ALIGN_PARAGRAPH.CENTER, "right": WD_ALIGN_PARAGRAPH.RIGHT}
                     if cell.attrs.get("align") in align:
                         p.alignment = align[cell.attrs["align"]]
+                    if cell.tag == "th" and layout.profile != "standard":
+                        shade = OxmlElement("w:shd")
+                        shade.set(qn("w:fill"), tint)
+                        table.cell(i, j)._tc.get_or_add_tcPr().append(shade)
                     inline(p, cell, bold=cell.tag == "th")
         elif n.tag in {"ul", "ol"}:
             for number, li in enumerate((c for c in n.children if isinstance(c, Node) and c.tag == "li"), 1):
@@ -592,7 +655,7 @@ def pdf_document(title, root, layout=Layout(), enhanced=False, metadata=None):
     import fitz
     # Only internally generated HTML and in-memory, normalized PNG assets.
     toc_links = html_toc_links(root)
-    body = f"<h1>{escape(title)}</h1><p class='notice'>{GRAPHIC_NOTICE if enhanced else NOTICE}</p>{html_node(root, True, layout, toc_links)}"
+    body = f"{export_heading(title, layout)}<p class='notice'>{GRAPHIC_NOTICE if enhanced else NOTICE}</p>{html_node(root, True, layout, toc_links)}"
     headings = {toc_links[id(n)]: n for n in root.children if isinstance(n, Node)
                 and re.fullmatch(r"h[1-6]", n.tag) and id(n) in toc_links}
     destinations = {}
@@ -617,7 +680,7 @@ def pdf_document(title, root, layout=Layout(), enhanced=False, metadata=None):
         for c in n.children:
             add_assets(c)
     add_assets(root)
-    story = fitz.Story(html=body, user_css=CSS, archive=archive)
+    story = fitz.Story(html=body, user_css=CSS + profile_css(layout), archive=archive)
     out = BytesIO()
     writer = fitz.DocumentWriter(out)
     page = fitz.Rect(0, 0, *(v*72/25.4 for v in layout.dimensions))
@@ -684,13 +747,23 @@ def pdf_document(title, root, layout=Layout(), enhanced=False, metadata=None):
                 if key in metadata:
                     props[key] = metadata[key]
             result.set_metadata(props)
-        if metadata or destinations or layout.running_header or layout.page_numbers:
+        if metadata or destinations or layout.running_header or layout.page_numbers or layout.footer:
             for idx, p in enumerate(result, 1):
                 if layout.running_header:
                     # Bounded header; full title is retained in document body.
                     p.insert_text((margin, margin-12), title[:65], fontsize=8)
+                if layout.footer:
+                    y = page.height-margin+16
+                    available = rect.width - (100 if layout.page_numbers else 0)
+                    width = fitz.get_text_length(layout.footer, fontname="helv", fontsize=8)
+                    size = min(8, 8 * available / max(width, 1))
+                    if size < 6:
+                        raise ExportError("Footer text cannot fit on this page. Use a shorter footer.")
+                    p.insert_text((margin, y), layout.footer, fontsize=size)
                 if layout.page_numbers:
-                    p.insert_text((margin, page.height-margin+16), f"Page {idx} of {len(result)}", fontsize=8)
+                    page_label = f"Page {idx} of {len(result)}"
+                    x = (page.width-margin-fitz.get_text_length(page_label, fontname="helv", fontsize=8)) if layout.footer else margin
+                    p.insert_text((x, page.height-margin+16), page_label, fontsize=8)
             data = result.tobytes(garbage=3, deflate=True)
     return data
 

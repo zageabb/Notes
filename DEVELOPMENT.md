@@ -1022,5 +1022,23 @@ Implementation: recognize only an exact opening delimiter at source start and bo
 Evidence:
 - Files: notes_app/document_metadata.py, services.py, routes.py, document_export.py, knowledge.py; tests/test_document_metadata.py, test_app.py, test_document_export.py, test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md.
 - Local: 27 focused Python tests and six actual upstream Python-Markdown 3.11.4 parser-to-export regression cases passed, with real Word/PDF engines and Flask/Bleach imports isolated. Verified strict fallback, CRLF source preservation, HTML escaping, native Word/PDF properties and property table. Python compilation passed. API and actual browser/file viewer/UDA acceptance pending.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed at 3c15ca71f0f61dd09c1e6699956d63013bfce405; PR #55 merged at b09326cad55e7c18f254338b896e6b230ffb5f15.
 - [ ] Independent preview, Markdown round-trip, formatted file property and UDA acceptance.
+
+### DEV-043 — Notes 3 Phase 4A.4.1: built-in export templates and cover options
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev043-export-profiles
+Depends on: DEV-042 merged.
+Integration status: focused and actual parser/export checks passed; integrated API/frontend and independent visual acceptance pending.
+
+Requirement: reusable baseline export styles, separate optional title cover, simple organisation branding and footer with existing page controls; preserve default quick export and source.
+
+Implementation: add strict allowlisted Standard/Corporate/Technical report presets to the existing revision-bound layout options. Fixed palette and 10/11 pt body size; native Word heading styles and header cell shading; shared fixed HTML/PDF styles. Default Standard preserves original styling. Cover uses library title and optional brand followed by an explicit print/Word/PDF page break; document content/metadata remains unchanged. Optional printable ASCII organisation and footer text (60 characters max each) avoids unsupported standard PDF footer glyphs; values are escaped, never markup or CSS. Word uses native footer text and page field; PDF adds bounded repeated footer and page numbers, errors rather than silently truncating an overly wide footer. HTML has static footer and print cover break, not running headers/footers. TOC and graphic validation continue to use actual layout. Formatted export dialog offers local per-download options; no profile persistence, external logos or arbitrary template files in this increment. Registry v1.18 explains scope. No dependencies, database, authorization, CI container or deployment changes.
+
+Evidence:
+- Files: notes_app/document_export.py, knowledge.py; frontend/src/ExportDialog.tsx, frontend/tests/browser-smoke.mjs; tests/test_export_profiles.py, test_export_graphics.py, test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md.
+- Local: 30 focused Python tests and six actual upstream Python-Markdown 3.11.4 parser-to-export regression cases passed with real Word/PDF engines and isolated Flask/Bleach imports. Verified PDF 2-page cover and correct shifted TOC/bookmark/link target, repeated footer and page numbering, editable Word style/shading/page break/footer field and escaped HTML, strict invalid layout rejection. Added actual API and browser cases for integrated and independent acceptance. Python compilation, browser script syntax and 20 focused frontend unit tests passed. Full npm test could not start in the partial local checkout because the existing tables.ts module is absent; full checkout CI remains necessary. Word pagination and visual appearance, full API/build/browser and UDA acceptance remain pending.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent actual Word/HTML print/PDF and browser/UDA acceptance.

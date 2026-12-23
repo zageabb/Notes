@@ -396,6 +396,10 @@ try {
  const exportDialog=page.getByRole('dialog',{name:'Formatted export'});
  await exportDialog.getByLabel('Export format').selectOption('html');
  await exportDialog.getByLabel('Page orientation').selectOption('landscape');
+ await exportDialog.getByLabel('Export template').selectOption('corporate');
+ await exportDialog.getByLabel('Separate cover page').check();
+ await exportDialog.getByLabel('Organisation / branding').fill('Fixture Engineering');
+ await exportDialog.getByLabel('Footer text').fill('Internal use');
  // Invalid inline TeX requires an explicit choice to retain literal source.
  let fallbackMessage='';
  page.once('dialog',async d=>{fallbackMessage=d.message();await d.dismiss()});
@@ -411,6 +415,9 @@ try {
  assert.ok(html.includes(String.raw`alt="\(P=VI\)"`));
  assert.ok(html.includes(String.raw`\(\unknownCommand\)`));
  assert.match(html,/size:a4 landscape/);
+ assert.match(html,/class="notes-export-cover"/);
+ assert.match(html,/Fixture Engineering/);
+ assert.match(html,/class="notes-export-footer">Internal use/);
  assert.match(html,/graphviz source|dot source/);
  await exportDialog.getByText('Export ready. 3 rendered technical graphics.').waitFor();
  for(const [format,magic] of [['docx','PK'],['pdf','%PDF']]){

@@ -10,7 +10,7 @@ import hashlib
 import re
 from pathlib import Path
 
-REGISTRY_VERSION = "1.17"
+REGISTRY_VERSION = "1.18"
 # Each row states the actual Notes v3 authoring and preview contract.
 # Markdown export preserves source, not a guarantee of third-party rendering.
 CAPABILITIES = (
@@ -35,7 +35,7 @@ CAPABILITIES = (
     ("metadata", "YAML front matter", "partial", "supported", "Use an initial --- line, flat lowercase title, author, subject, description, keywords, date (YYYY-MM-DD), version and status key: value lines, then ---. Values are text, up to 255 characters; quote ambiguous values. Keywords are comma-separated text, not arrays. Preview and formatted files show a property table. HTML includes metadata tags; Word includes native properties except date; PDF includes title, author, subject and keywords. Date is a declared document date, not a file creation timestamp. Library title/tags/identity and stored Markdown are unchanged. Unsupported, duplicate or malformed headers remain ordinary Markdown; full YAML, comments and nested structures are not supported."),
     ("comments-entities", "Comments and HTML entities", "partial", "partial", "Comments stripped from preview; entities generally decoded."),
     ("toc-page-breaks", "Automatic TOC and print page breaks", "partial", "supported", "Put [TOC] on its own top-level line with blank lines around it to generate a nested list of up to 200 top-level headings. Click an entry in Notes v3 preview/comparison to jump to that heading in its own pane; standalone HTML export uses local anchors. Word export contains an editable native contents field with a cached linked list: use Update Field in Word for current page numbers and headings. PDF has internal links and bookmarks with actual exported page destinations. Notes v2 retains a static list. Put [PAGEBREAK] on its own line between content blocks for a preview marker, Word page break, PDF page break and HTML print page break. Leading, trailing and consecutive breaks remain literal. Page numbers are not precomputed in the Word contents list; Word may include additional Heading 1–6 styles on update. PDF contents entries have no printed page numbers."),
-    ("export", "Markdown, Word, PDF and HTML export", "partial", "partial", "Quick exports retain source; Formatted export embeds locally rendered Mermaid, display and inline equations, and linked PNG/JPEG attachments, with A4/Letter, orientation and margins. Word/PDF support title headers and page numbers; unsupported graphics retain source/descriptions."),
+    ("export", "Markdown, Word, PDF and HTML export", "partial", "partial", "Quick exports retain source; Formatted export embeds locally rendered Mermaid, display and inline equations, and linked PNG/JPEG attachments, with A4/Letter, orientation and margins. Choose Standard, Corporate or Technical report template; optionally add a separate cover, organisation branding and footer text (up to 60 printable ASCII characters each). Word/PDF support title headers, repeated footers and page numbers; HTML has a static footer and print cover break. Export choices apply to this download only; no custom template file import or logo slot yet. Unsupported graphics retain source/descriptions."),
 )
 SECTION_CAPS = {
     1: ("text-formatting", "strikethrough"), 2: ("text-formatting",), 3: ("lists", "tasks"),
@@ -124,7 +124,7 @@ def passages():
         f"- **{title}** — editor: {editor}; preview: {preview}. {detail}"
         for _, title, editor, preview, detail in CAPABILITIES)
     capability_text += (
-        "\n\nMarkdown export preserves source; static HTML, Word and PDF are available in the Export ribbon. Quick exports retain source; Formatted export embeds local Mermaid, display/inline equations and linked PNG/JPEG attachments, with bounded raster rendering and source fallback. Page size, orientation and margins are configurable; Word/PDF can include title headers and page numbers."
+        "\n\nMarkdown export preserves source; static HTML, Word and PDF are available in the Export ribbon. Quick exports retain source; Formatted export embeds local Mermaid, display/inline equations and linked PNG/JPEG attachments, with bounded raster rendering and source fallback. Page size, orientation and margins are configurable. Formatted export provides three reusable built-in templates with optional cover, branding and footer; Word/PDF can include title headers and page numbers."
         "\n\n### Current equation syntax\n\n"
         "````markdown\n```math\nP = V I\n```\n````"
         "\n\nUse Insert → Equation for this fenced display syntax. For inline mathematics in Notes v3, use the explicit delimiters \\( and \\), for example `\\(P=VI\\)`. Dollar delimiters are not interpreted; formatted exports can embed inline equation PNGs within prose, with source fallback. Quick exports retain literal TeX."

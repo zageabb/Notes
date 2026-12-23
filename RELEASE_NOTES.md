@@ -4,6 +4,8 @@
 
 ### Added
 
+- Standard, Corporate and Technical report formatted export templates with optional cover, branding and footer text.
+
 - Bounded scalar YAML front matter with document property tables and native HTML/Word/PDF file metadata.
 
 - Updateable native Word contents fields with cached links; PDF contents links and heading bookmarks.

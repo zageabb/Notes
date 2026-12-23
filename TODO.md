@@ -83,7 +83,9 @@
 - [ ] Phase 3D.8: generated contents list and explicit print breaks — DEV-039, CI passed and merged; independent acceptance pending.
 - [ ] Phase 3D.9: pane-scoped clickable contents and standalone HTML anchors — DEV-040, CI passed and merged; independent acceptance pending.
 - [ ] Phase 3D.10: native Word contents fields and PDF bookmarks/internal links — DEV-041, CI passed and merged; independent acceptance pending.
-- [ ] Phase 3D.11: bounded source-controlled document metadata and file properties — DEV-042, focused checks passed; CI and independent acceptance pending.
+- [ ] Phase 3D.11: bounded source-controlled document metadata and file properties — DEV-042, CI passed and merged; independent acceptance pending.
+- [ ] Phase 4A.4.1: reusable built-in export profiles, cover and branding/footer options — DEV-043, focused checks passed; CI and independent acceptance pending.
+- [ ] Phase 4A.4.2: saved custom export profile library, safe logo integration, richer template authoring and independent visual acceptance.
 - [ ] DEV-005: searchable built-in and custom Knowledge Library, scoped versioned articles, contextual help and citation-backed AI retrieval.
 - [ ] Phase 5A: library/document custom dictionary, abbreviations and approved AI terminology — DEV-019, CI/acceptance pending.
 - [ ] Phase 6A: authorised ASD-STE100 local reference import and deterministic vocabulary checker with exact word offsets and review statuses.
