@@ -4,6 +4,8 @@
 
 ### Added
 
+- Custom export heading/table colours, font family, body size and cover alignment, with live style sample and backward-compatible version-2 profiles.
+
 - Browser-local named export profiles, editable defaults and validated JSON import/export without overwriting existing profiles.
 
 - Standard, Corporate and Technical report formatted export templates with optional cover, branding and footer text.

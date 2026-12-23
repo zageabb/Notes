@@ -1058,5 +1058,23 @@ Implementation: version-1 bounded browser-local library (30 profiles and 128 KiB
 Evidence:
 - Files: frontend/src/exportProfiles.ts, exportProfiles.test.ts, ExportDialog.tsx, main.tsx, style.css, workspace.test.ts, frontend/tests/browser-smoke.mjs; notes_app/knowledge.py, tests/test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md.
 - Local: 24 focused Node TypeScript tests passed (four new profile validation, CRUD/default, import/cap and storage isolation/stale write tests); browser regression script syntax passed. Added normal browser save/default/reopen/JSON download/delete flow for independent acceptance. Full frontend npm test/build requires complete checkout and installed dependencies (partial local workspace lacks existing tables.ts); no actual browser, integrated build/API/UDA or visual acceptance claimed.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed at 924ff399016e030dcfefbdb672963d48537d0ab3; PR #57 merged at 2917348058f0620fba8890a9418ac39e55823647.
 - [ ] Independent browser profile operations, JSON transfer and UDA acceptance.
+
+### DEV-045 — Notes 3 Phase 4A.4.2B: custom export appearance and style sample
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev045-export-appearance
+Depends on: DEV-044 merged.
+Integration status: focused Node/Python and actual export engine checks passed; integrated CI and independent browser/visual acceptance pending.
+
+Requirement: tune exported document appearance with reusable settings and immediate visual feedback, without changing source, standard preview or existing profiles.
+
+Implementation: extend revision-bound layout and validated browser storage with optional six-digit RGB heading and table-header colours, allowlisted default/sans/serif/monospace fonts, default or 9–14 pt body font size, left/centre cover alignment. Validate colour contrast at 4.5:1 against white or dark body text in both client and server; reject malformed colours, remote fonts, arbitrary CSS and invalid options. Reset overrides to selected preset. Word native styles and header shading, fixed HTML/PDF CSS with generic font families; code/graphics/callout-specific formatting retained. Explicit Word font assignment removes heading theme fonts for selected families, while actual font availability and pagination depend on the format. Formatted export dialog includes live white-surface style sample of title/branding, example body and table, footer, colour/font and alignment; not full-document rendering or exact pagination. Main Markdown preview remains source-based; full-document styled preview and logo assets follow. Strict profile schema version 2 migrates version 1 without losing prior settings or applying imported defaults; persisted settings only change upon explicit profile writes. Quick exports unchanged. Registry v1.20 documents scope. No dependencies, schema, permissions, container or deployment changes.
+
+Evidence:
+- Files: notes_app/document_export.py, knowledge.py; frontend/src/exportProfiles.ts, exportProfiles.test.ts, ExportDialog.tsx, style.css; frontend/tests/browser-smoke.mjs; tests/test_export_profiles.py, test_export_graphics.py, test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md.
+- Local: 31 focused Python tests, six actual upstream Python-Markdown parser-to-export regressions with real DOCX/PDF engines and isolated Flask/Bleach, 25 focused Node TypeScript tests (including strict version-1 migration and custom styles), compilation and browser script syntax passed. Verified real PDF span colour and 13 pt body size, DOCX native font/size/colour/shading/cover alignment, strict contrast and injection rejection. Added integrated API and browser sample/profile persistence regressions. Full frontend/API build and independent browser/Word/PDF visual and UDA acceptance remain pending.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent browser sample/appearance, Word/PDF visual comparison and UDA acceptance.

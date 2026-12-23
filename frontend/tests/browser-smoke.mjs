@@ -400,6 +400,13 @@ try {
  await exportDialog.getByLabel('Separate cover page').check();
  await exportDialog.getByLabel('Organisation / branding').fill('Fixture Engineering');
  await exportDialog.getByLabel('Footer text').fill('Internal use');
+ await exportDialog.getByText('Custom styling and preview',{exact:true}).click();
+ await exportDialog.getByLabel('Export heading colour').fill('#234567');
+ await exportDialog.getByLabel('Export table header colour').fill('#efefef');
+ await exportDialog.getByLabel('Export font').selectOption('serif');
+ await exportDialog.getByLabel('Export body size').selectOption('12');
+ await exportDialog.getByLabel('Cover alignment').selectOption('center');
+ assert.ok(await exportDialog.getByLabel('Export style sample').isVisible());
  // Invalid inline TeX requires an explicit choice to retain literal source.
  let fallbackMessage='';
  page.once('dialog',async d=>{fallbackMessage=d.message();await d.dismiss()});
@@ -418,6 +425,8 @@ try {
  assert.match(html,/class="notes-export-cover"/);
  assert.match(html,/Fixture Engineering/);
  assert.match(html,/class="notes-export-footer">Internal use/);
+ assert.match(html,/#234567/);
+ assert.match(html,/font-size:12pt;font-family:serif/);
  assert.match(html,/graphviz source|dot source/);
  await exportDialog.getByText('Export ready. 3 rendered technical graphics.').waitFor();
  for(const [format,magic] of [['docx','PK'],['pdf','%PDF']]){
@@ -447,9 +456,11 @@ try {
  const profileDownload=page.waitForEvent('download');
  await reopenedExport.getByRole('button',{name:'Export profiles JSON',exact:true}).click();
  const profileJson=JSON.parse(await readFile(await (await profileDownload).path(),'utf8'));
- assert.equal(profileJson.version,1);
+ assert.equal(profileJson.version,2);
  assert.equal(profileJson.defaultName,'Fixture export profile');
  assert.equal(profileJson.profiles[0].settings.brand,'Fixture Engineering');
+ assert.equal(profileJson.profiles[0].settings.accent,'234567');
+ assert.equal(profileJson.profiles[0].settings.font,'serif');
  page.once('dialog',d=>d.accept());
  await reopenedExport.getByRole('button',{name:'Delete profile',exact:true}).click();
  await reopenedExport.getByText('Profile deleted.',{exact:true}).waitFor();

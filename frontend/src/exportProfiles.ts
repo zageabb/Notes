@@ -3,15 +3,16 @@ export type ExportSettings={
   format:string;paper:string;orientation:string;margin:number;
   header:boolean;numbers:boolean;graphics:boolean;profile:string;
   cover:boolean;brand:string;footer:string;
+  accent:string;tableTint:string;font:string;bodySize:number;coverAlignment:string;
 };
 export type SavedExportProfile={name:string;settings:ExportSettings};
-export type ExportProfileLibrary={version:1;profiles:SavedExportProfile[];defaultName:string|null};
+export type ExportProfileLibrary={version:2;profiles:SavedExportProfile[];defaultName:string|null};
 export const profileLimit=30;
 export const profileBytes=128*1024;
-export const emptyProfiles=():ExportProfileLibrary=>({version:1,profiles:[],defaultName:null});
+export const emptyProfiles=():ExportProfileLibrary=>({version:2,profiles:[],defaultName:null});
 export const standardExportSettings=():ExportSettings=>({
   format:'docx',paper:'a4',orientation:'portrait',margin:20,header:false,numbers:false,graphics:true,
-  profile:'standard',cover:false,brand:'',footer:''
+  profile:'standard',cover:false,brand:'',footer:'',accent:'',tableTint:'',font:'default',bodySize:0,coverAlignment:'left'
 });
 const fail=():never=>{throw new Error('Invalid export profile configuration.')};
 function record(value:unknown,keys:string[]):Record<string,unknown>{
@@ -36,25 +37,44 @@ function bool(value:unknown):boolean{
   if(typeof value!=='boolean')return fail();
   return value;
 }
+const legacyKeys=['format','paper','orientation','margin','header','numbers','graphics','profile','cover','brand','footer'];
+export const profileAppearance:Record<string,{accent:string;tint:string;size:number}>={
+  standard:{accent:'183C5A',tint:'E4EDF4',size:11},
+  corporate:{accent:'174D55',tint:'DCEDEA',size:11},
+  technical:{accent:'30343B',tint:'E8EAED',size:10}
+};
+export const previewFonts:Record<string,string>={default:'sans-serif',sans:'Arial, sans-serif',serif:'Times New Roman, serif',mono:'Courier New, monospace'};
+export function validColour(value:unknown,against:string):value is string{
+  if(typeof value!=='string')return false;
+  if(value==='')return true;
+  if(!/^[0-9a-fA-F]{6}$/.test(value)||value.length!==6)return false;
+  const lum=(hex:string)=>[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255)
+    .map(c=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4)
+    .reduce((sum,c,i)=>sum+c*[0.2126,0.7152,0.0722][i],0);
+  const a=lum(value),b=lum(against);
+  return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)>=4.5;
+}
 export function validateExportSettings(value:unknown):ExportSettings{
   const obj=record(value,Object.keys(standardExportSettings()));
-  if(typeof obj.margin!=='number'||![15,20,25].includes(obj.margin)||!label(obj.brand)||!label(obj.footer))return fail();
+  if(typeof obj.margin!=='number'||![15,20,25].includes(obj.margin)||!label(obj.brand)||!label(obj.footer)||!validColour(obj.accent,'FFFFFF')||!validColour(obj.tableTint,'182536')||typeof obj.bodySize!=='number'||![0,9,10,11,12,13,14].includes(obj.bodySize))return fail();
   return {format:option(obj.format,['docx','pdf','html']),paper:option(obj.paper,['a4','letter']),
     orientation:option(obj.orientation,['portrait','landscape']),margin:obj.margin,
     header:bool(obj.header),numbers:bool(obj.numbers),graphics:bool(obj.graphics),
-    profile:option(obj.profile,['standard','corporate','technical']),cover:bool(obj.cover),brand:obj.brand,footer:obj.footer};
+    profile:option(obj.profile,['standard','corporate','technical']),cover:bool(obj.cover),brand:obj.brand,footer:obj.footer,accent:obj.accent.toUpperCase(),tableTint:obj.tableTint.toUpperCase(),
+    font:option(obj.font,['default','sans','serif','mono']),bodySize:obj.bodySize,coverAlignment:option(obj.coverAlignment,['left','center'])};
 }
 export function validateLibrary(value:unknown):ExportProfileLibrary{
   const obj=record(value,['version','profiles','defaultName']);
-  if(obj.version!==1||!Array.isArray(obj.profiles)||obj.profiles.length>profileLimit)return fail();
+  if((obj.version!==1&&obj.version!==2)||!Array.isArray(obj.profiles)||obj.profiles.length>profileLimit)return fail();
   const profiles:SavedExportProfile[]=[];
   for(const raw of obj.profiles){
     const item=record(raw,['name','settings']),name=profileName(item.name);
     if(profiles.some(p=>sameName(p.name,name)))return fail();
-    profiles.push({name,settings:validateExportSettings(item.settings)});
+    const settings=obj.version===1?{...standardExportSettings(),...record(item.settings,legacyKeys)}:item.settings;
+    profiles.push({name,settings:validateExportSettings(settings)});
   }
   if(obj.defaultName!==null&&(typeof obj.defaultName!=='string'||!profiles.some(p=>p.name===obj.defaultName)))return fail();
-  return {version:1,profiles,defaultName:obj.defaultName as string|null};
+  return {version:2,profiles,defaultName:obj.defaultName as string|null};
 }
 export function decodeLibrary(raw:string):ExportProfileLibrary{
   if(new TextEncoder().encode(raw).length>profileBytes)return fail();
@@ -72,10 +92,10 @@ export function saveProfile(library:ExportProfileLibrary,name:string,settings:Ex
   if(previous<0&&library.profiles.length>=profileLimit)throw new Error('The saved profile library is full.');
   const entry={name,settings:validateExportSettings(settings)},profiles=[...library.profiles];
   if(previous<0)profiles.push(entry);else profiles[previous]=entry;
-  return validateLibrary({version:1,profiles,defaultName:replace!==null&&library.defaultName===replace?name:library.defaultName});
+  return validateLibrary({version:2,profiles,defaultName:replace!==null&&library.defaultName===replace?name:library.defaultName});
 }
 export function deleteProfile(library:ExportProfileLibrary,name:string):ExportProfileLibrary{
-  return validateLibrary({version:1,profiles:library.profiles.filter(p=>p.name!==name),
+  return validateLibrary({version:2,profiles:library.profiles.filter(p=>p.name!==name),
     defaultName:library.defaultName===name?null:library.defaultName});
 }
 export function setDefaultProfile(library:ExportProfileLibrary,name:string|null):ExportProfileLibrary{
@@ -84,7 +104,7 @@ export function setDefaultProfile(library:ExportProfileLibrary,name:string|null)
 export function importProfiles(library:ExportProfileLibrary,incoming:ExportProfileLibrary):ExportProfileLibrary{
   const safe=validateLibrary(incoming);
   // Atomic, non-overwriting import; an incoming default is never activated.
-  return validateLibrary({version:1,profiles:[...library.profiles,...safe.profiles],defaultName:library.defaultName});
+  return validateLibrary({version:2,profiles:[...library.profiles,...safe.profiles],defaultName:library.defaultName});
 }
 export function writeProfiles(storage:Pick<Storage,'getItem'|'setItem'>,key:string,expected:string|null,library:ExportProfileLibrary):string{
   if(storage.getItem(key)!==expected)throw new Error('Saved profiles changed in another tab. Close and reopen this dialog.');

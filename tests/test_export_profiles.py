@@ -60,3 +60,31 @@ class ExportProfileTests(unittest.TestCase):
         with fitz.open(stream=pdf_document("Fixture",root),filetype="pdf") as pdf:
             self.assertEqual(len(pdf),1)
             self.assertIn("Body text.",pdf[0].get_text())
+
+    def test_custom_styles_and_contrast(self):
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+        layout = parse_layout({"accent":"234567","table_tint":"EFEFEF","font":"serif","body_size":13,
+                               "cover":True,"cover_alignment":"center","brand":"Fixture Engineering"})
+        root = Node("div",children=[Node("h2",children=["Body heading"]),Node("p",children=["Body text."]),
+            Node("table",children=[Node("tr",children=[Node("th",children=["Part"])])])])
+        html = html_document("Fixture",root,layout).decode()
+        assert "#234567" in html and "#EFEFEF" in html
+        assert "font-size:13pt;font-family:serif" in html and "text-align:center" in html
+        doc = Document(BytesIO(word_document("Fixture",root,layout)))
+        assert doc.styles["Normal"].font.name == "Times New Roman"
+        assert doc.styles["Normal"].font.size.pt == 13
+        assert doc.styles["Heading 2"].font.name == "Times New Roman"
+        assert str(doc.styles["Heading 2"].font.color.rgb) == "234567"
+        assert "EFEFEF" in doc.tables[0]._tbl.xml
+        assert doc.paragraphs[0].alignment == WD_ALIGN_PARAGRAPH.CENTER
+        assert doc.paragraphs[1].alignment == WD_ALIGN_PARAGRAPH.CENTER
+        with fitz.open(stream=pdf_document("Fixture",root,layout),filetype="pdf") as pdf:
+            assert len(pdf) == 2
+            spans=[span for block in pdf[1].get_text("dict")["blocks"] if "lines" in block for line in block["lines"] for span in line["spans"]]
+            assert any("Body text." in span["text"] and abs(span["size"]-13)<0.1 for span in spans)
+            assert any("Body heading" in span["text"] and span["color"]==0x234567 for span in spans)
+        for invalid in ({"accent":"ffffff"},{"accent":"123456\n"},{"accent":"#234567"},
+                        {"table_tint":"000000"},{"font":"url(remote)"},{"font":[]},
+                        {"body_size":True},{"body_size":15},{"cover_alignment":"right"}):
+            with self.subTest(value=invalid),self.assertRaises(ExportError):
+                parse_layout(invalid)

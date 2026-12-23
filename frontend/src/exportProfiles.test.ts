@@ -22,7 +22,7 @@ test('strict validation rejects unknown keys, unsafe options and invalid default
     assert.throws(()=>saveProfile(emptyProfiles(),'Test',invalid as typeof settings));
   }
   assert.throws(()=>validateLibrary({...emptyProfiles(),defaultName:'missing'}));
-  assert.throws(()=>validateLibrary({...emptyProfiles(),version:2}));
+  assert.throws(()=>validateLibrary({...emptyProfiles(),version:3}));
   assert.throws(()=>decodeLibrary(' '.repeat(profileBytes+1)));
   assert.throws(()=>saveProfile(emptyProfiles(),'  ',settings));
 });
@@ -56,4 +56,19 @@ test('storage separates path and identity and refuses stale or failed writes',()
   assert.equal(values.get(a),raw);assert.equal(storage.getItem(b),null);
   const broken={...storage,setItem:()=>{throw new Error('Quota exceeded')}};
   assert.throws(()=>writeProfiles(broken,a,raw,emptyProfiles()),/Quota/);
+});
+
+test('version 1 profiles migrate losslessly to version 2 appearance defaults',()=>{
+  const {accent,tableTint,font,bodySize,coverAlignment,...legacy}=standardExportSettings();
+  const saved=decodeLibrary(JSON.stringify({version:1,profiles:[{name:'Old',settings:{...legacy,brand:'ACME',profile:'corporate'}}],defaultName:'Old'}));
+  assert.equal(saved.version,2);assert.equal(saved.defaultName,'Old');
+  assert.deepEqual(saved.profiles[0].settings,{...standardExportSettings(),brand:'ACME',profile:'corporate'});
+  const custom={...standardExportSettings(),accent:'174d55',tableTint:'eeeeee',font:'serif',bodySize:13,coverAlignment:'center'};
+  const newer=saveProfile(saved,'New',custom);
+  assert.equal(newer.profiles[1].settings.accent,'174D55');
+  assert.equal(newer.profiles[1].settings.font,'serif');
+  assert.deepEqual(decodeLibrary(JSON.stringify(newer)),newer);
+  for(const invalid of [{...custom,accent:'FFFFFF'},{...custom,tableTint:'000000'},{...custom,accent:'123456\n'},{...custom,font:'url(remote)'},{...custom,bodySize:15},{...custom,coverAlignment:'right'}]){
+    assert.throws(()=>saveProfile(saved,'Bad',invalid));
+  }
 });

@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {api,url,type Note} from './workspace';
 import {renderExportBlock,type ExportBlock} from './exportGraphics';
-import {decodeLibrary,emptyProfiles,profileStorageKey,saveProfile,deleteProfile,setDefaultProfile,importProfiles,writeProfiles,profileBytes,type ExportSettings,type ExportProfileLibrary} from './exportProfiles';
+import {decodeLibrary,emptyProfiles,profileStorageKey,saveProfile,deleteProfile,setDefaultProfile,importProfiles,writeProfiles,profileBytes,profileAppearance,previewFonts,validColour,type ExportSettings,type ExportProfileLibrary} from './exportProfiles';
 
 type Mermaid=typeof import('mermaid').default;
 export function ExportDialog({note,identity,onClose,loadMermaid}:{note:Note;identity:string|null;onClose:()=>void;loadMermaid:()=>Promise<Mermaid>}){
@@ -9,6 +9,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid}:{note:Note;iden
   const [format,setFormat]=useState('docx'),[paper,setPaper]=useState('a4'),[orientation,setOrientation]=useState('portrait'),[margin,setMargin]=useState(20);
   const [header,setHeader]=useState(false),[numbers,setNumbers]=useState(false),[graphics,setGraphics]=useState(true);
   const [profile,setProfile]=useState('standard'),[cover,setCover]=useState(false),[brand,setBrand]=useState(''),[footer,setFooter]=useState('');
+  const [accent,setAccent]=useState(''),[tableTint,setTableTint]=useState(''),[font,setFont]=useState('default'),[bodySize,setBodySize]=useState(0),[coverAlignment,setCoverAlignment]=useState('left');
   const [busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState('');
   const [library,setLibrary]=useState<ExportProfileLibrary>(emptyProfiles),[selected,setSelected]=useState(''),[profileName,setProfileName]=useState('');
   const [profileStatus,setProfileStatus]=useState(''),[profileError,setProfileError]=useState('');
@@ -16,11 +17,14 @@ export function ExportDialog({note,identity,onClose,loadMermaid}:{note:Note;iden
   const rawLibrary=useRef<string|null>(null);
   const storageKey=profileStorageKey(new URL('.',document.baseURI).pathname,identity);
   const canSave=!!storageKey&&loadedScope===storageKey&&!busy;
-  const settings:ExportSettings={format,paper,orientation,margin,header,numbers,graphics,profile,cover,brand,footer};
+  const settings:ExportSettings={format,paper,orientation,margin,header,numbers,graphics,profile,cover,brand,footer,accent,tableTint,font,bodySize,coverAlignment};
+  const appearance=profileAppearance[profile]??profileAppearance.standard;
+  const colourError=!validColour(accent,'FFFFFF')||!validColour(tableTint,'182536');
   function applySettings(s:ExportSettings){
     setFormat(s.format);setPaper(s.paper);setOrientation(s.orientation);setMargin(s.margin);
     setHeader(s.header);setNumbers(s.numbers);setGraphics(s.graphics);setProfile(s.profile);
     setCover(s.cover);setBrand(s.brand);setFooter(s.footer);
+    setAccent(s.accent);setTableTint(s.tableTint);setFont(s.font);setBodySize(s.bodySize);setCoverAlignment(s.coverAlignment);
   }
   useEffect(()=>{
     setLoadedScope(null);setLibrary(emptyProfiles());setSelected('');setProfileName('');setProfileError('');setProfileStatus('');
@@ -72,7 +76,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid}:{note:Note;iden
   const running=useRef(false);
   useEffect(()=>{ref.current?.showModal()},[]);
   async function submit(e:React.FormEvent){
-    e.preventDefault();if(running.current)return;running.current=true;setBusy(true);setError('');setStatus('Preparing saved document…');
+    e.preventDefault();if(running.current||colourError)return;running.current=true;setBusy(true);setError('');setStatus('Preparing saved document…');
     try{
       const manifest=await api<{revision:string;updated_at:string;blocks:ExportBlock[];omitted:number}>('api/v3/export/'+note.id+'/manifest');
       if(manifest.updated_at!==note.updated_at)throw new Error('Saved document changed. Reopen it before exporting.');
@@ -86,7 +90,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid}:{note:Note;iden
       }
       if(failures.length&&!window.confirm('Could not render '+failures.join(', ')+'. Continue with source text for those graphics?')){setStatus('Export cancelled.');return}
       setStatus('Building '+format.toUpperCase()+'…');
-      const response=await fetch(url('api/v3/export/'+note.id+'/'+format),{method:'POST',headers:{'Content-Type':'application/json','X-Notes-Request':'1'},body:JSON.stringify({revision:manifest.revision,assets,layout:{paper,orientation,margin_mm:margin,running_header:format!=='html'&&header,page_numbers:format!=='html'&&numbers,profile,cover,brand,footer}})});
+      const response=await fetch(url('api/v3/export/'+note.id+'/'+format),{method:'POST',headers:{'Content-Type':'application/json','X-Notes-Request':'1'},body:JSON.stringify({revision:manifest.revision,assets,layout:{paper,orientation,margin_mm:margin,running_header:format!=='html'&&header,page_numbers:format!=='html'&&numbers,profile,cover,brand,footer,accent,table_tint:tableTint,font,body_size:bodySize,cover_alignment:coverAlignment}})});
       if(!response.ok){const data=await response.json().catch(()=>null);throw new Error(data?.error||'Export failed ('+response.status+')')}
       const blob=await response.blob();const objectUrl=URL.createObjectURL(blob);
       const link=document.createElement('a');link.href=objectUrl;link.download='note-'+note.id+'.'+format;document.body.append(link);link.click();link.remove();
@@ -105,8 +109,8 @@ export function ExportDialog({note,identity,onClose,loadMermaid}:{note:Note;iden
           <option value="">Choose a saved profile</option>{library.profiles.map(p=><option key={p.name} value={p.name}>{p.name}{library.defaultName===p.name?' (default)':''}</option>)}</select></label>
         <label>Profile name<input aria-label="Export profile name" value={profileName} maxLength={60} disabled={!canSave} onChange={e=>setProfileName(e.target.value)}/></label>
         <div className="actions">
-          <button type="button" disabled={!canSave||!profileName.trim()} onClick={()=>saveCurrent(false)}>Save new profile</button>
-          <button type="button" disabled={!canSave||!selected||!profileName.trim()} onClick={()=>saveCurrent(true)}>Update selected</button>
+          <button type="button" disabled={!canSave||colourError||!profileName.trim()} onClick={()=>saveCurrent(false)}>Save new profile</button>
+          <button type="button" disabled={!canSave||colourError||!selected||!profileName.trim()} onClick={()=>saveCurrent(true)}>Update selected</button>
           <button type="button" disabled={!canSave||!selected} onClick={()=>{if(window.confirm('Delete saved export profile '+selected+'?')&&changeLibrary(()=>deleteProfile(library,selected),'Profile deleted.')){setSelected('');setProfileName('')}}}>Delete profile</button>
           <button type="button" disabled={!canSave||!selected} onClick={()=>changeLibrary(()=>setDefaultProfile(library,selected),'Default profile set.')}>Set default</button>
           <button type="button" disabled={!canSave||!library.defaultName} onClick={()=>changeLibrary(()=>setDefaultProfile(library,null),'Default cleared.')}>Clear default</button>
@@ -118,6 +122,27 @@ export function ExportDialog({note,identity,onClose,loadMermaid}:{note:Note;iden
       </details>
       <label>Format<select aria-label="Export format" disabled={busy} value={format} onChange={e=>setFormat(e.target.value)}><option value="docx">Word (.docx)</option><option value="pdf">PDF</option><option value="html">HTML</option></select></label>
       <label>Template<select aria-label="Export template" disabled={busy} value={profile} onChange={e=>setProfile(e.target.value)}><option value="standard">Standard</option><option value="corporate">Corporate</option><option value="technical">Technical report</option></select></label>
+      <details className="export-profile-library">
+        <summary>Custom styling and preview</summary>
+        <label>Heading colour<input type="color" aria-label="Export heading colour" disabled={busy} value={'#'+(accent||appearance.accent)} onChange={e=>setAccent(e.target.value.slice(1).toUpperCase())}/></label>
+        <button type="button" disabled={busy||!accent} onClick={()=>setAccent('')}>Reset heading colour</button>
+        <label>Table header colour<input type="color" aria-label="Export table header colour" disabled={busy} value={'#'+(tableTint||appearance.tint)} onChange={e=>setTableTint(e.target.value.slice(1).toUpperCase())}/></label>
+        <button type="button" disabled={busy||!tableTint} onClick={()=>setTableTint('')}>Reset table colour</button>
+        <label>Font<select aria-label="Export font" disabled={busy} value={font} onChange={e=>setFont(e.target.value)}><option value="default">Template default</option><option value="sans">Sans serif</option><option value="serif">Serif</option><option value="mono">Monospace</option></select></label>
+        <label>Body text size<select aria-label="Export body size" disabled={busy} value={bodySize} onChange={e=>setBodySize(Number(e.target.value))}><option value={0}>Template default</option>{[9,10,11,12,13,14].map(n=><option key={n} value={n}>{n} pt</option>)}</select></label>
+        <label>Cover alignment<select aria-label="Cover alignment" disabled={busy||!cover} value={coverAlignment} onChange={e=>setCoverAlignment(e.target.value)}><option value="left">Left</option><option value="center">Centre</option></select></label>
+        {colourError&&<p role="alert" className="notice">Choose a darker heading colour or lighter table header colour for readable contrast.</p>}
+        <div className="export-style-sample" aria-label="Export style sample" style={{fontFamily:previewFonts[font],fontSize:(bodySize||appearance.size)+'pt'}}>
+          <div style={{textAlign:cover&&coverAlignment==='center'?'center':'left'}}>
+            {brand&&<div style={{color:'#'+(accent||appearance.accent),fontWeight:600}}>{brand}</div>}
+            <h3 style={{color:'#'+(accent||appearance.accent)}}>{note.title}</h3>
+          </div>
+          <p>Body text sample.</p>
+          <table><thead><tr><th style={{backgroundColor:'#'+(tableTint||appearance.tint)}}>Property</th><th style={{backgroundColor:'#'+(tableTint||appearance.tint)}}>Value</th></tr></thead><tbody><tr><td>Status</td><td>Draft</td></tr></tbody></table>
+          {footer&&<small>{footer}</small>}
+        </div>
+        <p className="import-hint">Style sample only. The main Markdown preview is unchanged; exact fonts, page breaks and output layout depend on the file format.</p>
+      </details>
       <label className="workspace-confirm"><input type="checkbox" disabled={busy} checked={cover} onChange={e=>setCover(e.target.checked)}/>Separate cover page</label>
       <label>Organisation / branding<input aria-label="Organisation / branding" disabled={busy} maxLength={60} pattern="[ -~]*" value={brand} onChange={e=>setBrand(e.target.value)} placeholder="Optional"/></label>
       <label>Footer text<input aria-label="Footer text" disabled={busy} maxLength={60} pattern="[ -~]*" value={footer} onChange={e=>setFooter(e.target.value)} placeholder="Optional"/></label>
@@ -130,7 +155,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid}:{note:Note;iden
       <label className="workspace-confirm"><input type="checkbox" disabled={busy} checked={graphics} onChange={e=>setGraphics(e.target.checked)}/>Render Mermaid and equations (display and inline)</label>
       <p className="import-hint">PNG/JPEG images linked from this document’s attachments are embedded automatically, within 16 eligible graphics (blocks and attachments first) (4 MiB each, 12 MiB combined). Unsupported or unavailable blocks retain source or image descriptions. No external images are downloaded.</p>
       {status&&<p role="status">{status}</p>}{error&&<p role="alert" className="notice">{error}</p>}
-      <div className="actions"><button type="submit" className="primary" disabled={busy}>{busy?'Exporting…':'Download'}</button><button type="button" disabled={busy} onClick={onClose}>Close</button></div>
+      <div className="actions"><button type="submit" className="primary" disabled={busy||colourError}>{busy?'Exporting…':'Download'}</button><button type="button" disabled={busy} onClick={onClose}>Close</button></div>
     </form>
   </dialog>
 }
