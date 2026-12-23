@@ -498,3 +498,15 @@ Inspect the panel.[^inspection]
 ```
 
 Notes displays numbered superscript references and a **Footnotes** list in the shared preview and HTML, Word and PDF exports. Repeated references use the same number. Markdown remains authoritative; edit the source to change a note. These are static endnotes, not clickable cross-pane links or native Word/page-bottom footnotes. No new dependency or service is required.
+
+### Extended inline formatting (DEV-036)
+
+Use simple inline formatting in Markdown:
+
+```markdown
+==Check this== or <mark>Check this</mark>
+<u>Underlined text</u>
+H<sub>2</sub>O and x<sup>2</sup>
+```
+
+Preview and formatted HTML, Word and PDF exports preserve the text and supported formatting. Word uses editable runs with native underline, yellow highlighting and subscript/superscript. PDF styling depends on the rendering engine. Inline and fenced code remain literal. The highlight shorthand is a Notes extension for a single line; use explicit tags for subscript and superscript to avoid ambiguity with strikethrough, footnotes and TeX. Arbitrary tag attributes and custom styling are not supported. Markdown remains authoritative.

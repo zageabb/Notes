@@ -887,10 +887,29 @@ Implementation: enable the existing Python Markdown footnotes extension, then no
 Evidence:
 - Files: notes_app/footnotes.py, services.py, document_export.py, knowledge.py; tests/test_footnotes.py, test_app.py, test_document_export.py, test_knowledge.py; frontend/tests/browser-smoke.mjs.
 - Local: 2 new tree/real export tests and 10 previously focused Python tests passed; 19 focused frontend tests, Python compilation and browser script syntax passed. Local Flask/Markdown/Bleach and frontend dependencies are absent, so the isolated tree tests do not exercise actual Markdown parsing, API or browser. Added actual parser/API, formatted export, registry and browser regression checks for CI and independent acceptance.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge repair-head CI passed; PR #48 merged (see remediation below).
 - [ ] Actual browser normal/comparison, UDA and Word/PDF visual acceptance. Extended Markdown formatting and full parity remain future work.
 
 #### DEV-035 CI remediation
 - ForgeBridge job 266 reported failure on exact head 2b3a47c85533479e08a1190222761f61aa16d87f. The dashboard has no detailed log for this job; do not claim the precise failing assertion was confirmed from CI.
 - Reproduced a Word export regression with the real upstream Python-Markdown 3.11.4 source in an isolated temporary test directory: the loose footnote list contained serialization whitespace, causing a line break between the number and text. Removed parser-only backlink spacing and ignored structural list whitespace around block elements in Word, preserving ordinary inline spacing.
-- Verified actual parser output and real DOCX/PDF generation for the failing scenario locally with sanitizers isolated; all 12 focused Python regressions passed and Python compiled. Added whitespace-specific fixtures and an exact paragraph assertion. Full Flask/Bleach and frontend acceptance remain unavailable in this environment. Re-run ForgeBridge on the repair head before merge.
+- Verified actual parser output and real DOCX/PDF generation for the failing scenario locally with sanitizers isolated; all 12 focused Python regressions passed and Python compiled. Added whitespace-specific fixtures and an exact paragraph assertion. Full Flask/Bleach and frontend acceptance remain unavailable in this environment. ForgeBridge exact-head CI passed on 4f55540d4806371c47df25edff39e8c48eb73786; PR #48 merged at 8aae0fb24c7351d693f0bbba92c57c68f9bf8c1f. Independent browser/UDA and visual acceptance remains pending.
+
+
+### DEV-036 — Notes 3 Phase 3D.5: extended inline formatting
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: Medium
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev036-inline-formatting
+Depends on: DEV-004/016, DEV-035 merged.
+Integration status: focused syntax/tree and actual upstream Markdown-to-Word/PDF tests passed; full sanitized API/build and independent browser/UDA/visual acceptance pending.
+
+Requirement: add readable highlight, underline, subscript and superscript across technical-document preview and formatted export without changing authoritative Markdown.
+
+Implementation: explicit <mark>, <u>, <sub>, <sup> inline tags and bounded single-line ==text== shorthand for highlights, after code/escaping/link/raw HTML handling and before emphasis. No arbitrary custom attributes, styles, scripts, additional HTML controls or ambiguous tilde/caret subscript syntax. The shared sanitizer retains only the three additional semantic tags (sup already allowed for footnotes), the formatted export sanitizer preserves them without attributes, and shared preview CSS provides legible highlighting in both themes. Word uses native editable highlight, underline and vertical alignment runs; nested formatting propagates, inner vertical alignment takes precedence and formatting does not leak to neighbouring text. HTML/PDF use semantic markup and explicit CSS; PDF visual fidelity is dependent on its engine. Original Markdown, AI review safeguards, isolation and version-bound export unchanged. Registry v1.11 and README describe syntax. No new packages, database, authorization, CI container or deployment changes.
+
+Evidence:
+- Files: notes_app/markdown_formatting.py, services.py, document_export.py, knowledge.py; frontend/src/style.css; tests/test_markdown_formatting.py, test_document_export.py, test_app.py, test_knowledge.py; frontend/tests/browser-smoke.mjs.
+- Local: 14 focused Python tests (2 added) and two real Markdown parser-to-export regressions (including prior footnotes) passed, using upstream Python-Markdown 3.11.4 in temporary test files and real DOCX/PDF engines, with Flask and Bleach imports isolated. Actual parser confirmed nested emphasis, escapes and literal inline code. 19 focused frontend unit tests, Python compilation and browser script syntax passed. Actual sanitizer, full application/build, browser normal/comparison and visual acceptance remain pending; added API and browser regressions.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent UDA, browser and Word/PDF visual acceptance. Further standards, interactive task toggles and complete renderer parity remain future work.

@@ -239,3 +239,9 @@ html,body,#notes-workspace{height:100%;width:100%;overflow:hidden}
 
 /* Read-only task states in normal and comparison previews. */
 .rendered input.notes-task-checkbox{width:1em;height:1em;margin:0 .35em 0 0;padding:0;vertical-align:middle;accent-color:var(--accent);opacity:1;cursor:default}
+
+/* Shared preview uses legible highlighting in both themes. */
+.rendered mark{background:#fff19e;color:#182536}
+.rendered u{text-decoration:underline}
+.rendered sub{vertical-align:sub;font-size:75%}
+.rendered sup{vertical-align:super;font-size:75%}

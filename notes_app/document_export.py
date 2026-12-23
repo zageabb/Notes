@@ -30,7 +30,7 @@ FORMATS = {
 }
 GRAPHIC_NOTICE = "Export: rendered graphics are embedded where available; unsupported diagrams/equations retain source and unavailable images use text descriptions. Original Markdown is available separately."
 NOTICE = "Export: diagrams and equations are retained as source; images are represented by text. The original Markdown is available separately."
-TAGS = set("p pre code h1 h2 h3 h4 h5 h6 table thead tbody tr th td hr br blockquote ul ol li img a strong b em i div span del dl dt dd sup".split())
+TAGS = set("p pre code h1 h2 h3 h4 h5 h6 table thead tbody tr th td hr br blockquote ul ol li img a strong b em i div span del dl dt dd sup sub u mark".split())
 VOID = {"br", "hr", "img"}
 
 
@@ -217,6 +217,9 @@ pre {font-family:monospace;font-size:9pt;background:#eff3f7;padding:8px;white-sp
 code {font-family:monospace}
 del {text-decoration:line-through}
 sup {vertical-align:super;font-size:75%}
+sub {vertical-align:sub;font-size:75%}
+u {text-decoration:underline}
+mark {background-color:#fff19e;color:#182536}
 .notes-task-marker {font-weight:bold;font-family:monospace;white-space:nowrap}
 dt {font-weight:bold}
 dd {margin-left:1.5em;margin-bottom:0.5em}
@@ -251,7 +254,7 @@ def rows_of(n):
 
 def word_document(title, root, layout=Layout(), enhanced=False):
     from docx import Document
-    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX
     from docx.enum.section import WD_ORIENT
     from docx.shared import Mm, Pt
     from docx.oxml import OxmlElement
@@ -285,12 +288,18 @@ def word_document(title, root, layout=Layout(), enhanced=False):
         else:
             p.add_run(" " + graphic_caption(n))
 
-    def inline(p, item, bold=False, italic=False, mono=False, strike=False, superscript=False):
+    def inline(p, item, bold=False, italic=False, mono=False, strike=False, vertical=None, underline=False, highlight=False):
         if isinstance(item, str):
             r = p.add_run(item)
             r.bold, r.italic = bold or None, italic or None
             r.font.strike = strike or None
-            r.font.superscript = superscript or None
+            r.underline = underline or None
+            if highlight:
+                r.font.highlight_color = WD_COLOR_INDEX.YELLOW
+            if vertical == "sup":
+                r.font.superscript = True
+            elif vertical == "sub":
+                r.font.subscript = True
             if mono:
                 r.font.name = "Courier New"
                 r.font.size = Pt(9)
@@ -300,12 +309,21 @@ def word_document(title, root, layout=Layout(), enhanced=False):
         elif item.tag == "br":
             p.add_run().add_break()
         elif item.tag == "img":
-            inline(p, "[Image: " + (item.attrs.get("alt") or "no description") + "]", bold, italic, mono, strike, superscript)
+            inline(p, "[Image: " + (item.attrs.get("alt") or "no description") + "]", bold, italic, mono, strike, vertical, underline, highlight)
         else:
+            formatting = (
+                bold or item.tag in {"strong", "b"},
+                italic or item.tag in {"em", "i"},
+                mono or item.tag == "code",
+                strike or item.tag == "del",
+                item.tag if item.tag in {"sup", "sub"} else vertical,
+                underline or item.tag == "u",
+                highlight or item.tag == "mark",
+            )
             for c in item.children:
-                inline(p, c, bold or item.tag in {"strong", "b"}, italic or item.tag in {"em", "i"}, mono or item.tag == "code", strike or item.tag == "del", superscript or item.tag == "sup")
+                inline(p, c, *formatting)
             if item.tag == "a" and target(item):
-                inline(p, " (" + target(item) + ")", bold, italic, mono, strike or item.tag == "del", superscript or item.tag == "sup")
+                inline(p, " (" + target(item) + ")", *formatting)
 
     def block(n, depth=0):
         if isinstance(n, str):

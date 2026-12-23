@@ -10,12 +10,12 @@ import hashlib
 import re
 from pathlib import Path
 
-REGISTRY_VERSION = "1.10"
+REGISTRY_VERSION = "1.11"
 # Each row states the actual Notes v3 authoring and preview contract.
 # Markdown export preserves source, not a guarantee of third-party rendering.
 CAPABILITIES = (
     ("text-formatting", "Bold, italic, headings and inline code", "supported", "supported", "Standard source Markdown."),
-    ("strikethrough", "Strikethrough and extended HTML formatting", "partial", "partial", "Use simple single-line ~~text~~ for strikethrough in preview and exports; Word uses native text formatting. Underline, highlight and subscript remain unsupported; superscript HTML is allowed."),
+    ("strikethrough", "Strikethrough and extended HTML formatting", "partial", "partial", "Use simple single-line ~~text~~ for strikethrough in preview and exports; Word uses native text formatting. Use ==text== or <mark>text</mark> for highlighting, <u>text</u> for underline, H<sub>2</sub>O for subscript and x<sup>2</sup> for superscript. These safe inline tags and simple highlight syntax are supported in the shared preview and formatted exports; Word uses editable text. PDF appearance depends on the rendering engine; attributes and arbitrary styling are not supported."),
     ("lists", "Ordered and unordered lists", "supported", "supported", "Nested lists depend on Markdown indentation."),
     ("tasks", "Task checkboxes", "partial", "supported", "Use - [ ] item or - [x] item (also [X]) at the start of a Markdown list item. Notes v3 previews show read-only disabled checkboxes; edit the source and save to change state. HTML, Word, PDF and Notes v2 retain visible text markers; no interactive export fields or task database."),
     ("tables", "Rectangular pipe tables and alignment", "supported", "supported", "Insert → Table; 1–50 data rows, 1–20 columns in structured editor; simple top-level tables."),

@@ -162,3 +162,18 @@ def test_footnotes_survive_saved_document_exports():
         text = "\n".join(p.get_text() for p in pdf)
         assert text.count("[1]") == 2
         assert "Footnotes" in text and "Follow procedure." in text
+
+
+def test_extended_inline_formatting_survives_markdown_exports():
+    from docx.enum.text import WD_COLOR_INDEX
+    source = "==Review **now**== <u>underline</u> H<sub>2</sub>O x<sup>3</sup>."
+    html = export_document("Fixture", source, "html").decode()
+    assert "<mark>Review <strong>now</strong></mark>" in html
+    assert "<u>underline</u> H<sub>2</sub>O x<sup>3</sup>" in html
+    doc = Document(BytesIO(export_document("Fixture", source, "docx")))
+    runs = {r.text:r for p in doc.paragraphs for r in p.runs}
+    assert runs["now"].bold and runs["now"].font.highlight_color == WD_COLOR_INDEX.YELLOW
+    assert runs["underline"].underline and runs["2"].font.subscript and runs["3"].font.superscript
+    with fitz.open(stream=export_document("Fixture", source, "pdf"), filetype="pdf") as pdf:
+        text = "".join("".join(p.get_text().split()) for p in pdf)
+        assert "ReviewnowunderlineH2Ox3." in text

@@ -4,6 +4,7 @@
 
 ### Added
 
+- Safe inline underline, highlight, subscript and superscript in preview and formatted exports.
 - Numbered Markdown footnotes in preview and formatted exports, as static endnotes.
 - permanent note deletion from Trash, with confirmation and existing trash-first protection.
 - notebook deletion controls; deleting a notebook moves its notes to Inbox rather than deleting them.

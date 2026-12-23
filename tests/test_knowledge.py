@@ -20,6 +20,8 @@ def test_seed_and_runtime_registry_are_versioned():
     assert by_id["tasks"]["preview"] == "supported"
     assert "read-only" in by_id["tasks"]["notes"]
     assert by_id["strikethrough"]["word_export"] == "partial"
+    assert "==text==" in by_id["strikethrough"]["notes"]
+    assert "<sub>" in by_id["strikethrough"]["notes"]
     assert "inline equation PNGs" in by_id["inline-math"]["notes"]
     assert by_id["graphviz"]["preview"] == "unsupported"
     assert by_id["tables"]["word_export"] == "supported"
