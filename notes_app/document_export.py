@@ -20,6 +20,7 @@ import bleach
 from .services import render_markdown
 from .inline_math import inline_tex
 from .callouts import CALLOUTS, callout_attribute
+from .document_layout import TOC_CLASS, BREAK_CLASS, layout_attribute
 
 MAX_SOURCE = 512 * 1024
 MAX_NODES = 20000
@@ -90,7 +91,7 @@ def model(content):
     # Image source is kept only for exact local attachment recognition; no arbitrary source is passed to any rendering engine.
     text = bleach.clean(render_markdown(content), tags=TAGS,
                         attributes={"a": ["href"], "img": ["alt", "src"], "code": ["class"],
-                                    "td": ["align"], "th": ["align"], "blockquote": callout_attribute,
+                                    "td": ["align"], "th": ["align"], "blockquote": callout_attribute, "div": layout_attribute,
                                     "span": lambda tag, name, value: name == "class" and value in {"notes-inline-equation", "notes-task-marker"}},
                         protocols={"http", "https", "mailto"}, strip=True)
     parser = Tree()
@@ -167,6 +168,14 @@ def graphic_size(n, layout):
     return n.raster.width*scale, n.raster.height*scale
 
 
+def is_page_break(n):
+    # Exact known marker only; a raw HTML lookalike with actual content must
+    # not discard that content or unexpectedly introduce a page break.
+    return (n.tag == "div" and n.attrs.get("class") == BREAK_CLASS
+            and all(isinstance(c, str) for c in n.children)
+            and n.text().strip() == "Page break")
+
+
 def html_node(n, pdf=False, layout=Layout()):
     if isinstance(n, str):
         # MuPDF can clip otherwise unbreakable tokens. Insert visible line-break
@@ -174,6 +183,8 @@ def html_node(n, pdf=False, layout=Layout()):
         if pdf:
             n = re.sub(r"\S{61,}", lambda m: " ".join(textwrap.wrap(m.group(), 60, break_on_hyphens=False)), n)
         return escape(n)
+    if is_page_break(n):
+        return '<div class="notes-page-break"></div>'
     if n.raster:
         src = n.raster_name if pdf else "data:image/png;base64," + base64.b64encode(n.raster.data).decode("ascii")
         w, h = graphic_size(n, layout)
@@ -211,6 +222,8 @@ def html_node(n, pdf=False, layout=Layout()):
         return f"<{n.tag}>"
     if n.tag == "span" and n.attrs.get("class") == "notes-task-marker":
         attr = ' class="notes-task-marker"'
+    if n.tag == "div" and n.attrs.get("class") == TOC_CLASS:
+        attr = ' class="notes-generated-toc"'
     if n.tag == "blockquote" and n.attrs.get("class") in CALLOUTS:
         attr = f' class="{n.attrs["class"]}"'
     return f"<{n.tag}{attr}>{body}</{n.tag}>"
@@ -246,6 +259,8 @@ blockquote {border-left:3px solid #9ab0c1;margin-left:0;padding-left:12px}
 .notes-callout-caution > p:first-child {color:#a63232}
 .notes-expanded-section {border-left:2px solid #aebdca;padding:4px 10px;margin:8px 0}
 .notes-expanded-summary {font-weight:bold;color:#183c5a;page-break-after:avoid}
+.notes-generated-toc {border-left:2px solid #aebdca;padding-left:10px}
+.notes-page-break {page-break-before:always;break-before:page}
 .notice,.source-label {font-size:9pt;color:#425569}
 a {color:#235e89}
 """
@@ -352,7 +367,9 @@ def word_document(title, root, layout=Layout(), enhanced=False):
             if n.strip():
                 doc.add_paragraph(n.strip())
             return
-        if n.raster:
+        if is_page_break(n):
+            doc.add_page_break()
+        elif n.raster:
             picture(doc.add_paragraph(), n)
         elif n.tag == "summary":
             p = doc.add_paragraph()

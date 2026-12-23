@@ -19,6 +19,8 @@ def test_seed_and_runtime_registry_are_versioned():
     assert "Static endnotes" in by_id["footnotes"]["notes"]
     assert by_id["callouts"]["preview"] == "supported"
     assert by_id["collapsible"]["preview"] == "supported"
+    assert by_id["toc-page-breaks"]["preview"] == "supported"
+    assert "[PAGEBREAK]" in by_id["toc-page-breaks"]["notes"]
     assert by_id["collapsible"]["html_export"] == "supported"
     assert "always expand" in by_id["collapsible"]["notes"]
     assert by_id["callouts"]["html_export"] == "supported"

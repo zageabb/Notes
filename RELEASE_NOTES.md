@@ -4,6 +4,7 @@
 
 ### Added
 
+- Static generated contents lists and explicit formatted-export page breaks.
 - Expandable details/summary sections in preview; all content is expanded in formatted exports.
 - Static Markdown callouts for Note, Tip, Important, Warning and Caution in preview and formatted exports.
 - Safe inline underline, highlight, subscript and superscript in preview and formatted exports.
