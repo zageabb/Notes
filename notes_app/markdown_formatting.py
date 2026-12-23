@@ -34,3 +34,32 @@ def strikethrough_extension():
             md.inlinePatterns.register(Strike(STRIKE_PATTERN, md), "notes-strike", 75)
 
     return StrikeExtension()
+
+
+# Explicit, single-line ==highlight==; do not take longer equals runs,
+# Setext heading separators or code/escaped syntax.
+HIGHLIGHT_PATTERN = r"(?<!=)==(?!=|\s)(?P<body>[^=\r\n]{1,10000}?)(?<!\s)==(?!=)"
+HIGHLIGHT_RE = re.compile(HIGHLIGHT_PATTERN)
+
+
+def highlight_extension():
+    from xml.etree.ElementTree import Element
+
+    from markdown.extensions import Extension
+    from markdown.inlinepatterns import InlineProcessor
+
+    class Highlight(InlineProcessor):
+        ANCESTOR_EXCLUDES = ("code", "pre", "mark")
+
+        def handleMatch(self, match, data):
+            node = Element("mark")
+            node.text = match.group("body")
+            return node, match.start(0), match.end(0)
+
+    class HighlightExtension(Extension):
+        def extendMarkdown(self, md):
+            if "=" not in md.ESCAPED_CHARS:
+                md.ESCAPED_CHARS = [*md.ESCAPED_CHARS, "="]
+            md.inlinePatterns.register(Highlight(HIGHLIGHT_PATTERN, md), "notes-highlight", 74)
+
+    return HighlightExtension()

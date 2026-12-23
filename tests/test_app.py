@@ -356,3 +356,25 @@ def test_static_footnotes_preserve_repeated_references_and_formatting(client):
     assert "[^missing]" in html and "<code>[^check]</code>" in html
     assert "href=\"#fn" not in html and "footnote-backref" not in html
     assert "id=\"fn" not in html
+
+
+def test_extended_inline_markup_is_safe_and_code_stays_literal(client):
+    source = (
+        "==Review **now**== <u onclick=\"alert(1)\">underline</u> "
+        "H<sub style=\"color:red\">2</sub>O x<sup id=\"unsafe\">3</sup> "
+        "<mark class=\"unknown\">explicit</mark>.\n\n"
+        r"Escaped \=\=literal\=\=; " "`==code== <u>code</u>`.\n\n"
+        "```text\n==fenced== <mark>literal</mark>\n```\n\n"
+        "Setext heading\n======\n"
+    )
+    response = client.post("/api/markdown/render", json={"content": source})
+    assert response.status_code == 200
+    html = response.get_json()["html"]
+    assert "<mark>Review <strong>now</strong></mark>" in html
+    assert "<u>underline</u>" in html and "H<sub>2</sub>O x<sup>3</sup>" in html
+    assert "<mark>explicit</mark>" in html
+    assert "onclick" not in html and "style=" not in html and 'id="unsafe"' not in html and 'class="unknown"' not in html
+    assert "==literal==" in html and "<mark>literal</mark>" not in html
+    assert "<code>==code== &lt;u&gt;code&lt;/u&gt;</code>" in html
+    assert "==fenced== &lt;mark&gt;literal&lt;/mark&gt;" in html
+    assert "<h1>Setext heading</h1>" in html
