@@ -441,7 +441,12 @@ try {
    await exportDialog.getByText('Export ready. 3 rendered technical graphics.').waitFor();
  }
  await exportDialog.getByText('Saved export profiles',{exact:true}).click();
+ await exportDialog.getByLabel('Corporate logo').setInputFiles({name:'saved.png',mimeType:'image/png',buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAD0lEQVR4nGOIwgEYhpYEAGBOQ4Fu9qW8AAAAAElFTkSuQmCC",'base64')});
+ await exportDialog.getByRole('img',{name:'Selected logo file'}).waitFor();
+ await exportDialog.getByLabel('Include logo when saving profile').check();
+ await exportDialog.getByLabel('Include metadata summary on cover').check();
  await exportDialog.getByLabel('Export profile name').fill('Fixture export profile');
+ page.once('dialog',d=>d.accept());
  await exportDialog.getByRole('button',{name:'Save new profile',exact:true}).click();
  await exportDialog.getByText('Export profile saved.',{exact:true}).waitFor();
  await exportDialog.getByRole('button',{name:'Set default',exact:true}).click();
@@ -453,10 +458,19 @@ try {
  assert.equal(await reopenedExport.getByLabel('Saved export profile').inputValue(),'Fixture export profile');
  assert.equal(await reopenedExport.getByLabel('Export template').inputValue(),'corporate');
  assert.equal(await reopenedExport.getByLabel('Organisation / branding').inputValue(),'Fixture Engineering');
+ await reopenedExport.getByRole('img',{name:'Selected logo file'}).waitFor();
+ assert.equal(await reopenedExport.getByLabel('Include metadata summary on cover').isChecked(),true);
  const profileDownload=page.waitForEvent('download');
+ page.once('dialog',d=>d.accept());
  await reopenedExport.getByRole('button',{name:'Export profiles JSON',exact:true}).click();
  const profileJson=JSON.parse(await readFile(await (await profileDownload).path(),'utf8'));
- assert.equal(profileJson.version,2);
+ assert.equal(profileJson.version,3);
+ assert.equal(profileJson.profiles[0].settings.logo.mime,"image/png");
+ assert.equal(profileJson.profiles[0].settings.coverDetails,true);
+ await reopenedExport.getByRole("button",{name:"Remove logo",exact:true}).click();
+ await reopenedExport.getByLabel("Reuse saved logo").selectOption("Fixture export profile");
+ await reopenedExport.getByRole("img",{name:"Selected logo file"}).waitFor();
+ assert.equal(await reopenedExport.getByLabel("Include logo when saving profile").isChecked(),false);
  assert.equal(profileJson.defaultName,'Fixture export profile');
  assert.equal(profileJson.profiles[0].settings.brand,'Fixture Engineering');
  assert.equal(profileJson.profiles[0].settings.accent,'234567');

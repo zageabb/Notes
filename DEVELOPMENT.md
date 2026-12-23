@@ -1107,5 +1107,18 @@ Depends on: DEV-046 merged.
 Implementation: select one explicit local PNG/JPEG raster up to 1 MiB and normalized 1200 px edge, using the existing image normalizer and aggregate graphics budget. No remote fetch, file path or executable image. Render bounded logo on cover or first page using HTML embedded PNG, native Word image and PDF raster archive; optional cover summary uses declared subject, author, date, version and status, shortened on the cover only. Both choices are temporary dialog settings, not saved in profiles. Print-layout snapshot invalidation includes logo and summary. Quick export, source and existing profiles remain unchanged. No recurring header logo, uploaded Word templates, schema, permissions, dependencies, container or deployment changes.
 
 Evidence: 35 focused Python tests passed with actual Word/PDF and synthetic trees (Flask/Bleach isolated), including new logo, cover, raster preview and invalid input regressions. 28 focused Node TypeScript tests, Python compilation and browser script syntax passed. Added scoped API and browser regressions for independent acceptance. Registry v1.22. Full app build/API/browser and independent visual acceptance not performed locally.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed at a417a9dce56d7bdb713cb5e0e274d98f3150e9c1; PR #60 merged at 0d63eb9c2e34f4ddf20836483621f0194d219b26.
 - [ ] Independent browser, Word/PDF/HTML visual and UDA acceptance.
+
+### DEV-048 — Notes 3 Phase 4A.4.2E: reusable corporate branding and cover profiles
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev048-reusable-branding
+Depends on: DEV-047 merged.
+
+Implementation: browser-local export profile version 3 adds cover summary and optional explicitly saved corporate raster. Strictly migrate v1/v2 with existing settings and defaults preserved; new fields default false/null. Save/update requires opt-in and confirmation for logo persistence. Apply a full profile or reuse only its image; newly selected/reused logo is temporary unless opted in. Include saved images in portable JSON only with confirmation; incoming files never overwrite names or activate defaults. Validate canonical bounded base64 and MIME/signature on load/import/save; existing server independently validates actual image dimensions and bytes when exporting. Total library cap 2 MiB compact JSON, 30 profiles; quota errors and stale writes do not overwrite stored data. Existing identity/path scope retained; reset local settings and invalidate outstanding logo reads on scope changes. Preview invalidates on image or cover settings change. No document content, attachment ID, server storage, dependencies, database, container, or deployment changes. More advanced layout variants and server synchronisation remain future work.
+
+Evidence: frontend/src/exportLogo.ts, exportProfiles.ts, exportProfiles.test.ts, ExportDialog.tsx; frontend/tests/browser-smoke.mjs; notes_app/knowledge.py, tests/test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md. 30 focused Node TypeScript tests passed, including v1/v2 migration, logo/summary round trip, hostile values, aggregate caps and atomic import; browser smoke syntax passed. Added browser default restore, JSON confirmation and reuse-only regression. Full application build and actual browser/independent visual/UDA acceptance pending; local partial workspace lacks installed frontend dependencies. Registry v1.23.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent browser profile operations, visual and UDA acceptance.
