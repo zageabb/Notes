@@ -67,11 +67,12 @@
 - [ ] Phase 3A: structured Markdown table editor — DEV-014, CI passed and merged; independent acceptance pending.
 - [ ] Phase 3B: technical block editor, local equation preview and Graphviz source — DEV-015, CI passed and merged; independent acceptance pending.
 - [ ] Structured rich editor, graphical Graphviz rendering and format adapters; rich table merge/split remain later.
-- [ ] Phase 3D.1: inline TeX preview with explicit delimiters and source export fallback — DEV-031, local targeted checks passed; ForgeBridge and independent acceptance pending.
+- [ ] Phase 3D.1: inline TeX preview with explicit delimiters and source export fallback — DEV-031, CI passed and merged; independent acceptance pending.
 - [ ] Phase 3C.1: packaged Knowledge Library and built-in reference context — DEV-016, CI passed and merged; independent acceptance pending.
 - [ ] Phase 4A.1: saved-document HTML, DOCX and PDF export — DEV-017; CI passed and merged; independent acceptance pending.
 - [ ] Phase 4A.2: graphical Mermaid/equation/linked PNG/JPEG export and page profiles — DEV-018; CI passed and merged; independent acceptance pending.
-- [ ] Phase 4A.3: editable/native technical graphics, reusable custom templates and full output parity; Graphviz rendering and DiagramBridge integration subject to separate acceptance.
+- [ ] Phase 4A.3.1: rendered inline equation pictures in formatted HTML/Word/PDF — DEV-032, local synthetic-tree checks passed; ForgeBridge and independent acceptance pending.
+- [ ] Phase 4A.3 onward: editable/native technical graphics, reusable custom templates and full output parity; Graphviz rendering and DiagramBridge integration subject to separate acceptance.
 - [ ] DEV-004: complete Markdown fixture and preview/export parity.
 - [ ] DEV-005: searchable built-in and custom Knowledge Library, scoped versioned articles, contextual help and citation-backed AI retrieval.
 - [ ] Phase 5A: library/document custom dictionary, abbreviations and approved AI terminology — DEV-019, CI/acceptance pending.

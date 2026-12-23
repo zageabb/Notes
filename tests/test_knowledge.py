@@ -13,6 +13,7 @@ def test_seed_and_runtime_registry_are_versioned():
     assert by_id["math"]["preview"] == "supported"
     assert by_id["inline-math"]["preview"] == "partial"
     assert by_id["inline-math"]["word_export"] == "partial"
+    assert "inline equation PNGs" in by_id["inline-math"]["notes"]
     assert by_id["graphviz"]["preview"] == "unsupported"
     assert by_id["tables"]["word_export"] == "supported"
     assert by_id["mermaid"]["pdf_export"] == "partial"

@@ -359,23 +359,33 @@ try {
  const exportDialog=page.getByRole('dialog',{name:'Formatted export'});
  await exportDialog.getByLabel('Export format').selectOption('html');
  await exportDialog.getByLabel('Page orientation').selectOption('landscape');
+ // Invalid inline TeX requires an explicit choice to retain literal source.
+ let fallbackMessage='';
+ page.once('dialog',async d=>{fallbackMessage=d.message();await d.dismiss()});
+ await exportDialog.getByRole('button',{name:'Download',exact:true}).click();
+ await exportDialog.getByText('Export cancelled.',{exact:true}).waitFor();
+ assert.match(fallbackMessage,/inline-math/);
  const downloaded=page.waitForEvent('download');
+ page.once('dialog',d=>d.accept());
  await exportDialog.getByRole('button',{name:'Download',exact:true}).click();
  const file=await downloaded;
  const html=await readFile(await file.path(),'utf8');
- assert.equal((html.match(/data:image\/png;base64,/g)||[]).length,2);
+ assert.equal((html.match(/data:image\/png;base64,/g)||[]).length,3);
+ assert.ok(html.includes(String.raw`alt="\(P=VI\)"`));
+ assert.ok(html.includes(String.raw`\(\unknownCommand\)`));
  assert.match(html,/size:a4 landscape/);
  assert.match(html,/graphviz source|dot source/);
- await exportDialog.getByText('Export ready. 2 rendered technical graphics.').waitFor();
+ await exportDialog.getByText('Export ready. 3 rendered technical graphics.').waitFor();
  for(const [format,magic] of [['docx','PK'],['pdf','%PDF']]){
    await exportDialog.getByLabel('Export format').selectOption(format);
    await exportDialog.getByLabel('Document title in header').check();
    await exportDialog.getByLabel('Page numbers').check();
    const pending=page.waitForEvent('download');
+   page.once('dialog',d=>d.accept());
    await exportDialog.getByRole('button',{name:'Download',exact:true}).click();
    const binary=await readFile(await (await pending).path());
    assert.equal(binary.subarray(0,magic.length).toString(),magic);
-   await exportDialog.getByText('Export ready. 2 rendered technical graphics.').waitFor();
+   await exportDialog.getByText('Export ready. 3 rendered technical graphics.').waitFor();
  }
  await exportDialog.getByRole('button',{name:'Close',exact:true}).click();
  await page.getByRole('button',{name:'Home',exact:true}).click();
