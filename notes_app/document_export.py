@@ -31,7 +31,7 @@ FORMATS = {
 }
 GRAPHIC_NOTICE = "Export: rendered graphics are embedded where available; unsupported diagrams/equations retain source and unavailable images use text descriptions. Original Markdown is available separately."
 NOTICE = "Export: diagrams and equations are retained as source; images are represented by text. The original Markdown is available separately."
-TAGS = set("p pre code h1 h2 h3 h4 h5 h6 table thead tbody tr th td hr br blockquote ul ol li img a strong b em i div span del dl dt dd sup sub u mark".split())
+TAGS = set("p pre code h1 h2 h3 h4 h5 h6 table thead tbody tr th td hr br blockquote ul ol li img a strong b em i div span del dl dt dd sup sub u mark details summary".split())
 VOID = {"br", "hr", "img"}
 
 
@@ -194,6 +194,12 @@ def html_node(n, pdf=False, layout=Layout()):
                 for line in raw.split("\n"))
         return f'<p class="source-label">{escape(label(n))}</p><pre>{escape(raw)}</pre>'
     body = "".join(html_node(c, pdf, layout) for c in n.children)
+    # Formatted output is always expanded. Never pass a native disclosure
+    # element or its open state to a static HTML/PDF rendering engine.
+    if n.tag == "details":
+        return f'<div class="notes-expanded-section">{body}</div>'
+    if n.tag == "summary":
+        return f'<p class="notes-expanded-summary"><strong>{body}</strong></p>'
     if n.tag == "a":
         href = target(n)
         if href:
@@ -238,6 +244,8 @@ blockquote {border-left:3px solid #9ab0c1;margin-left:0;padding-left:12px}
 .notes-callout-important > p:first-child {color:#7149a0}
 .notes-callout-warning > p:first-child {color:#965b09}
 .notes-callout-caution > p:first-child {color:#a63232}
+.notes-expanded-section {border-left:2px solid #aebdca;padding:4px 10px;margin:8px 0}
+.notes-expanded-summary {font-weight:bold;color:#183c5a;page-break-after:avoid}
 .notice,.source-label {font-size:9pt;color:#425569}
 a {color:#235e89}
 """
@@ -346,7 +354,12 @@ def word_document(title, root, layout=Layout(), enhanced=False):
             return
         if n.raster:
             picture(doc.add_paragraph(), n)
-        elif n.tag in {"div", "blockquote", "dl"}:
+        elif n.tag == "summary":
+            p = doc.add_paragraph()
+            p.paragraph_format.left_indent = Mm(5 * depth)
+            p.paragraph_format.keep_with_next = True
+            inline(p, n, bold=True)
+        elif n.tag in {"div", "blockquote", "dl", "details"}:
             callout = CALLOUTS.get(n.attrs.get("class")) if n.tag == "blockquote" else None
             first = True
             for c in n.children:
@@ -379,7 +392,7 @@ def word_document(title, root, layout=Layout(), enhanced=False):
                 pending.clear()
 
             for c in n.children:
-                if isinstance(c, Node) and c.tag in {"p", "div", "blockquote", "dl", "ul", "ol", "pre", "table", "hr", "h1", "h2", "h3", "h4", "h5", "h6"}:
+                if isinstance(c, Node) and c.tag in {"p", "div", "blockquote", "dl", "ul", "ol", "pre", "table", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "details", "summary"}:
                     flush()
                     block(c, indent)
                 else:
@@ -416,9 +429,9 @@ def word_document(title, root, layout=Layout(), enhanced=False):
                     # that formatting whitespace into Word line breaks.
                     if isinstance(c, str) and "\n" in c and not c.strip():
                         adjacent = li.children[max(0, index - 1):index] + li.children[index + 1:index + 2]
-                        if any(isinstance(v, Node) and v.tag in {"p", "ol", "ul", "dl"} for v in adjacent):
+                        if any(isinstance(v, Node) and v.tag in {"p", "ol", "ul", "dl", "details", "summary"} for v in adjacent):
                             continue
-                    if isinstance(c, Node) and c.tag in {"ol", "ul", "dl"}:
+                    if isinstance(c, Node) and c.tag in {"ol", "ul", "dl", "details", "summary"}:
                         block(c, depth+1)
                     else:
                         inline(p, c)

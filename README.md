@@ -524,3 +524,21 @@ Start a Markdown blockquote with one of the five alert markers on its own line:
 ```
 
 Also use `[!TIP]`, `[!IMPORTANT]` and `[!CAUTION]`. The shared preview and formatted HTML/PDF exports show labelled, colour-accented static callouts. Word uses editable, bold coloured labels and indented body paragraphs for block-level quotes. Unknown markers and ordinary quotes retain their existing rendering. Inline and fenced code remain literal. Complex nested layout, custom titles/styles and collapsible callouts are not part of this increment.
+
+### Collapsible sections (DEV-038)
+
+Use native HTML disclosure tags within Markdown. Add `markdown="1"` and blank lines around the body to render Markdown inside the section:
+
+```markdown
+<details markdown="1">
+<summary>Technical reference</summary>
+
+**Inspection notes**
+
+- Record the result.
+- Attach the supporting evidence.
+
+</details>
+```
+
+Add the boolean `open` attribute to start expanded. Expand/collapse in preview is temporary and does not edit or save the document; rendering again resets to the source setting. Nested sections are supported. Formatted HTML, Word and PDF always include the expanded content (even if closed in preview), with static labels instead of disclosure controls. Code fences remain literal where shown as code. The built-in Markdown-in-HTML extension also interprets explicit `markdown` attributes on supported HTML containers; all output still passes the existing sanitizers. Arbitrary attributes, scripts, grouped disclosures, persistent expansion state and complex nested layout parity are not supported.

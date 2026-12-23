@@ -370,12 +370,12 @@ def search_notes_for_ai(question: str, limit: int = 12) -> list[Note]:
 def render_markdown(source: str) -> str:
     html = markdown.markdown(
         source or "",
-        extensions=["fenced_code", "tables", "sane_lists", "def_list", "footnotes", "nl2br", inline_equation_extension(), strikethrough_extension(), highlight_extension(), task_list_extension(), static_footnote_extension(), callout_extension()],
+        extensions=["fenced_code", "tables", "sane_lists", "def_list", "footnotes", "md_in_html", "nl2br", inline_equation_extension(), strikethrough_extension(), highlight_extension(), task_list_extension(), static_footnote_extension(), callout_extension()],
         extension_configs={"tables": {"use_align_attribute": True}},
     )
     allowed_tags = set(bleach.sanitizer.ALLOWED_TAGS).union({
         "p", "pre", "code", "h1", "h2", "h3", "h4", "h5", "h6", "table", "thead", "tbody", "tr", "th", "td",
-        "hr", "br", "blockquote", "ul", "ol", "li", "input", "img", "span", "div", "del", "dl", "dt", "dd", "sup", "sub", "u", "mark",
+        "hr", "br", "blockquote", "ul", "ol", "li", "input", "img", "span", "div", "del", "dl", "dt", "dd", "sup", "sub", "u", "mark", "details", "summary",
     })
     attrs = {
         "a": ["href", "title", "target", "rel"],
@@ -385,6 +385,8 @@ def render_markdown(source: str) -> str:
         "img": ["src", "alt", "title"],
         "div": ["class"],
         "blockquote": callout_attribute,
+        # Native disclosure only. No grouping names, IDs, styles or events.
+        "details": ["open"],
         "span": ["class"],
         "th": lambda tag, name, value: name == "align" and value in {"left", "center", "right"},
         "td": lambda tag, name, value: name == "align" and value in {"left", "center", "right"},

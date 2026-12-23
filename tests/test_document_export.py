@@ -194,3 +194,25 @@ def test_markdown_callouts_survive_formatted_exports():
     with fitz.open(stream=export_document("Fixture", source, "pdf"), filetype="pdf") as pdf:
         text = "\n".join(p.get_text() for p in pdf)
         assert all(word in text for word in ("Warning", "Inspect panel.", "Record result.", "Ordinary quote."))
+
+
+def test_collapsed_markdown_sections_always_export_expanded():
+    source = (
+        '<details markdown="1">\n<summary>Reference</summary>\n\n'
+        '**Hidden body.**\n\n- Supporting evidence.\n\n'
+        '<details open markdown="1">\n<summary>Nested reference</summary>\n\n'
+        'Nested body.\n\n</details>\n\n</details>\n\nAfter section.'
+    )
+    html = export_document("Fixture", source, "html").decode()
+    assert html.count('<div class="notes-expanded-section">') == 2
+    assert "<details" not in html and "<summary" not in html
+    assert "<strong>Hidden body.</strong>" in html and "Nested body." in html
+    doc = Document(BytesIO(export_document("Fixture", source, "docx")))
+    paras = {p.text:p for p in doc.paragraphs}
+    assert paras["Reference"].runs[0].bold and paras["Nested reference"].runs[0].bold
+    assert paras["Hidden body."].runs[0].bold
+    assert any("Supporting evidence." in p.text for p in doc.paragraphs)
+    assert "Nested body." in paras and "After section." in paras
+    with fitz.open(stream=export_document("Fixture", source, "pdf"), filetype="pdf") as pdf:
+        text = "\n".join(p.get_text() for p in pdf)
+        assert all(phrase in text for phrase in ("Reference", "Hidden body.", "Supporting evidence.", "Nested reference", "Nested body.", "After section."))

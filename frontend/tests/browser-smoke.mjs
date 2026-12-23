@@ -43,7 +43,7 @@ try {
  await page.getByRole('button',{name:'Fixture title 0',exact:true}).waitFor({state:'hidden'});
  await page.getByRole('button',{name:'New document',exact:true}).click();
  await page.getByRole('textbox',{name:'Document title'}).fill('Browser smoke');
- await page.getByRole('textbox',{name:'Markdown source'}).fill('# Inspection\n\nPower \\(P=VI\\). Unsupported \\(\\unknownCommand\\). Price $12 and $30. Literal `\\(not_math\\)`.\n\nUse ~~old part~~ instead.\n\n> [!WARNING]\n> Confirm inspection procedure.\n\n==Review== <u>underline</u> H<sub>2</sub>O x<sup>3</sup>.\n\nRated voltage\n:   Voltage during normal operation.\n\n- [ ] Inspect panel\n- [x] Record result\n\nInspection reference.[^inspection]\n\n[^inspection]: Follow inspection procedure.\n\n| Part | Qty |\n| --- | --- |\n| Relay | 2 |\n\n```python\nprint("ok")\n```\n\n```mermaid\nflowchart LR\n A[Start] --> B[Finish]\n```\n'+Array.from({length:100},(_,i)=>'## Section '+i+'\n\nSynthetic long document paragraph.\n\n').join(''));
+ await page.getByRole('textbox',{name:'Markdown source'}).fill('# Inspection\n\nPower \\(P=VI\\). Unsupported \\(\\unknownCommand\\). Price $12 and $30. Literal `\\(not_math\\)`.\n\nUse ~~old part~~ instead.\n\n> [!WARNING]\n> Confirm inspection procedure.\n\n<details markdown="1">\n<summary>Technical reference</summary>\n\n**Hidden technical text.**\n\n</details>\n\n==Review== <u>underline</u> H<sub>2</sub>O x<sup>3</sup>.\n\nRated voltage\n:   Voltage during normal operation.\n\n- [ ] Inspect panel\n- [x] Record result\n\nInspection reference.[^inspection]\n\n[^inspection]: Follow inspection procedure.\n\n| Part | Qty |\n| --- | --- |\n| Relay | 2 |\n\n```python\nprint("ok")\n```\n\n```mermaid\nflowchart LR\n A[Start] --> B[Finish]\n```\n'+Array.from({length:100},(_,i)=>'## Section '+i+'\n\nSynthetic long document paragraph.\n\n').join(''));
  // Edit only the existing table, leaving surrounding Markdown untouched.
  const beforeTableEdit=await page.getByRole('textbox',{name:'Markdown source'}).inputValue();
  await page.getByRole('button',{name:'Insert',exact:true}).click();
@@ -83,6 +83,16 @@ try {
  assert.equal(await page.locator(".preview mark").textContent(),"Review");
  assert.equal(await page.locator(".preview blockquote.notes-callout-warning strong").textContent(),"Warning");
  assert.ok((await page.locator(".preview blockquote.notes-callout-warning").textContent()).includes("Confirm inspection procedure."));
+ const disclosure=page.locator(".preview details");
+ const hiddenText=disclosure.getByText("Hidden technical text.",{exact:true});
+ const beforeDisclosure=await page.getByRole('textbox',{name:'Markdown source'}).inputValue();
+ assert.equal(await disclosure.locator("summary").textContent(),"Technical reference");
+ assert.equal(await hiddenText.isVisible(),false);
+ await disclosure.locator("summary").click();
+ assert.equal(await hiddenText.isVisible(),true);
+ await disclosure.locator("summary").click();
+ assert.equal(await hiddenText.isVisible(),false);
+ assert.equal(await page.getByRole('textbox',{name:'Markdown source'}).inputValue(),beforeDisclosure);
  assert.equal(await page.locator(".preview u").textContent(),"underline");
  assert.equal(await page.locator(".preview sub").textContent(),"2");
  assert.equal(await page.locator(".preview sup").filter({hasText:/^3$/}).count(),1);

@@ -419,3 +419,28 @@ def test_callout_boundaries_do_not_split_quoted_paragraphs(client):
     assert 'class="notes-callout-tip"' not in html and "[!TIP]" in html
     assert html.count("<blockquote>") == 1
     assert html.count("</blockquote>") == 3
+
+
+def test_markdown_details_are_native_and_allow_only_open(client):
+    import re
+    source = (
+        '<details markdown="1" id="unsafe" name="group" onclick="alert(1)" style="color:red">\n'
+        '<summary class="unsafe">Reference</summary>\n\n'
+        '**Hidden body.**\n\n- Supporting evidence.\n\n'
+        '<details open markdown="1">\n<summary>Nested reference</summary>\n\nNested **body**.\n\n</details>\n\n'
+        '</details>\n\n'
+        '<details><summary>Plain HTML</summary><p>Plain body.</p></details>\n\n'
+        '```html\n<details><summary>Literal</summary></details>\n```'
+    )
+    response = client.post("/api/markdown/render", json={"content": source})
+    assert response.status_code == 200
+    html = response.get_json()["html"]
+    assert html.count("<details") == 3
+    assert "<details>" in html and re.search(r'<details\s+open(?:="[^"]*")?>', html)
+    assert "<summary>Reference</summary>" in html
+    assert "<strong>Hidden body.</strong>" in html
+    assert "<li>Supporting evidence.</li>" in html
+    assert "<summary>Nested reference</summary>" in html and "Nested <strong>body</strong>." in html
+    assert "<summary>Plain HTML</summary>" in html
+    assert "onclick" not in html and 'style="color:red"' not in html and 'name="group"' not in html and 'id="unsafe"' not in html and 'class="unsafe"' not in html
+    assert "&lt;details&gt;&lt;summary&gt;Literal&lt;/summary&gt;&lt;/details&gt;" in html
