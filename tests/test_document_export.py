@@ -216,3 +216,19 @@ def test_collapsed_markdown_sections_always_export_expanded():
     with fitz.open(stream=export_document("Fixture", source, "pdf"), filetype="pdf") as pdf:
         text = "\n".join(p.get_text() for p in pdf)
         assert all(phrase in text for phrase in ("Reference", "Hidden body.", "Supporting evidence.", "Nested reference", "Nested body.", "After section."))
+
+
+def test_contents_and_print_break_survive_markdown_exports():
+    source = "[TOC]\n\n# First\n\n## Child\n\nFirst page text.\n\n[PAGEBREAK]\n\n# Second\n\nSecond page text."
+    html = export_document("Fixture", source, "html").decode()
+    assert '<div class="notes-generated-toc">' in html
+    assert '<div class="notes-page-break"></div>' in html
+    assert "<li>First<ul><li>Child</li></ul></li>" in html
+    doc = Document(BytesIO(export_document("Fixture", source, "docx")))
+    assert len(doc.element.xpath(".//w:br[@w:type='page']")) == 1
+    assert any(p.text == "• Child" for p in doc.paragraphs)
+    with fitz.open(stream=export_document("Fixture", source, "pdf"), filetype="pdf") as pdf:
+        assert len(pdf) == 2
+        assert "First page text." in pdf[0].get_text()
+        assert "Second page text." not in pdf[0].get_text()
+        assert "Second page text." in pdf[1].get_text()

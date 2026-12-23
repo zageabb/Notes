@@ -949,5 +949,24 @@ Implementation: allow native details/summary and only the boolean open attribute
 Evidence:
 - Files: notes_app/services.py, document_export.py, knowledge.py; frontend/src/style.css; tests/test_collapsible.py, test_document_export.py, test_app.py, test_knowledge.py; frontend/tests/browser-smoke.mjs.
 - Local: 18 focused Python tests (1 new) and four actual upstream Python-Markdown 3.11.4-to-Word/PDF regression cases (new collapsed sections and prior callouts, extended formatting, footnotes) passed, real export engines with Flask/Bleach isolated. Nested closed/open section, editable label, retained table cell and code block verified in synthetic tree/real exports. 19 focused TypeScript tests, Python compilation and browser script syntax passed. Added actual sanitizer, export, registry and native browser toggle/source-immutability checks for CI and independent acceptance; full API/build/browser and visual/UDA acceptance remain pending.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed at f399c30a28b10ce3ffb1d440d8b2dec441704140; PR #51 merged at 9231fe3ed3d5327fa5c93fd33944a72c940ea415.
 - [ ] Independent UDA, browser normal/comparison and visual acceptance.
+
+
+### DEV-039 — Notes 3 Phase 3D.8: generated contents and print page breaks
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: Medium
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev039-document-layout
+Depends on: DEV-004/016, DEV-038 merged.
+Integration status: focused tests and actual Markdown-to-HTML/Word/PDF checks passed; full sanitized API/build and independent visual/UDA acceptance pending.
+
+Requirement: explicit source-controlled document contents and print pagination markers, shared by preview and formatted outputs; preserve stored Markdown.
+
+Implementation: early top-level tree processing recognizes exact standalone [TOC] and [PAGEBREAK] paragraphs before escaping/inline resolution. First TOC only, up to 200 nonempty top-level Markdown headings with bounded labels and a visible truncation notice. Late tree processing creates a static nested contents list in document order, removing private parser placeholders from labels. No generated fragment IDs, cross-pane navigation, Word automatic field or page-number entries. Breaks require preceding/following root blocks and are not interpreted at the start/end or next to another break. Preview uses a labelled separator. Export sanitizer preserves exactly the two known class names; exact text-only break nodes become native Word breaks and static HTML/CSS print or PDF page breaks; lookalike nodes containing other text do not discard content. Existing code, escaped and nested markers remain literal. PDF retains existing page count and character/graphic validation. Registry v1.14 and README describe scope. No dependencies, schema, authorization, CI container or deployment changes.
+
+Evidence:
+- Files: notes_app/document_layout.py, services.py, document_export.py, knowledge.py; frontend/src/style.css; tests/test_document_layout.py, test_document_export.py, test_app.py, test_knowledge.py.
+- Local: 21 focused Python tests (3 added), five actual upstream Python-Markdown 3.11.4-to-export regressions, real Word break XML and PDF page/content placement checks passed; Flask/Bleach isolated. 19 focused frontend unit tests and Python compilation passed. Added actual sanitizer/parser/export and registry checks for ForgeBridge. Full build, API, browser and actual print/pagination visual acceptance pending.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent browser normal/comparison, UDA and Word/PDF/printed HTML visual acceptance. Linked navigation and editable automatic Word TOC fields remain future work.

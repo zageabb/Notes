@@ -542,3 +542,9 @@ Use native HTML disclosure tags within Markdown. Add `markdown="1"` and blank li
 ```
 
 Add the boolean `open` attribute to start expanded. Expand/collapse in preview is temporary and does not edit or save the document; rendering again resets to the source setting. Nested sections are supported. Formatted HTML, Word and PDF always include the expanded content (even if closed in preview), with static labels instead of disclosure controls. Code fences remain literal where shown as code. The built-in Markdown-in-HTML extension also interprets explicit `markdown` attributes on supported HTML containers; all output still passes the existing sanitizers. Arbitrary attributes, scripts, grouped disclosures, persistent expansion state and complex nested layout parity are not supported.
+
+### Contents lists and print page breaks (DEV-039)
+
+Put `[TOC]` on a standalone top-level line with blank lines before and after it. Notes generates a static hierarchical contents list from up to 200 top-level headings in document order. Only the first marker is interpreted. Empty headings are omitted and long entries are shortened without changing the heading source. PDF, HTML and Word include the list, not clickable navigation, native Word TOC fields or page-number entries.
+
+Put `[PAGEBREAK]` on its own top-level line between content blocks, with blank lines around it. Preview shows a labelled separator; Word/PDF and printed HTML begin the subsequent content on a new page. Leading, trailing and adjacent markers stay literal. Code, escaped syntax and markers inside lists/quotes remain literal. The original Markdown is unchanged.

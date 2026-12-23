@@ -444,3 +444,20 @@ def test_markdown_details_are_native_and_allow_only_open(client):
     assert "<summary>Plain HTML</summary>" in html
     assert "onclick" not in html and 'style="color:red"' not in html and 'name="group"' not in html and 'id="unsafe"' not in html and 'class="unsafe"' not in html
     assert "&lt;details&gt;&lt;summary&gt;Literal&lt;/summary&gt;&lt;/details&gt;" in html
+
+
+def test_document_layout_markers_are_explicit_and_bounded(client):
+    source = (
+        "[TOC]\n\n# First\n\n## **Child**\n\nFirst page.\n\n[PAGEBREAK]\n\n"
+        "# Second\n\nSecond page.\n\n[TOC]\n\n"
+        r"\[PAGEBREAK]" "\n\n> [TOC]\n\n```text\n[TOC]\n[PAGEBREAK]\n```"
+    )
+    response = client.post("/api/markdown/render", json={"content": source})
+    assert response.status_code == 200
+    html = response.get_json()["html"]
+    assert html.count('class="notes-generated-toc"') == 1
+    assert html.count('class="notes-page-break"') == 1
+    assert "<li>First<ul><li>Child</li></ul></li>" in html and "<li>Second</li>" in html
+    assert "<strong>Contents</strong>" in html
+    assert "[TOC]" in html and "[PAGEBREAK]" in html
+    assert '<code class="language-text">[TOC]' in html

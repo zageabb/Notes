@@ -262,3 +262,8 @@ html,body,#notes-workspace{height:100%;width:100%;overflow:hidden}
 .rendered details>summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .rendered details[open]>summary{margin-bottom:.65em}
 .rendered details>:last-child{margin-bottom:0}
+
+/* Layout markers are preview-only and do not edit the draft. */
+.rendered .notes-generated-toc{border:1px solid var(--line);border-radius:6px;padding:12px 16px;margin:.8em 0}
+.rendered .notes-generated-toc>p:first-child{margin-bottom:.4em}
+.rendered .notes-page-break{border-top:1px dashed var(--line);text-align:center;color:var(--muted);font-size:12px;margin:1.5em 0;padding-top:6px}
