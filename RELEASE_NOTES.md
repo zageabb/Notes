@@ -4,6 +4,7 @@
 
 ### Added
 
+- Expandable details/summary sections in preview; all content is expanded in formatted exports.
 - Static Markdown callouts for Note, Tip, Important, Warning and Caution in preview and formatted exports.
 - Safe inline underline, highlight, subscript and superscript in preview and formatted exports.
 - Numbered Markdown footnotes in preview and formatted exports, as static endnotes.

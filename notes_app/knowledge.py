@@ -10,7 +10,7 @@ import hashlib
 import re
 from pathlib import Path
 
-REGISTRY_VERSION = "1.12"
+REGISTRY_VERSION = "1.13"
 # Each row states the actual Notes v3 authoring and preview contract.
 # Markdown export preserves source, not a guarantee of third-party rendering.
 CAPABILITIES = (
@@ -31,7 +31,7 @@ CAPABILITIES = (
     ("footnotes", "Footnotes", "supported", "supported", "Use a reference such as [^source] and a definition [^source]: Note text. Preview and formatted exports show numbered references and a Footnotes list. Static endnotes, not clickable links or native Word/page-bottom footnotes; original Markdown remains editable."),
     ("abbreviations", "Abbreviations and custom dictionaries", "supported", "unsupported", "Review → Custom dictionary allows library/document terminology, abbreviations, POS, meanings, forms and explicit approval, JSON import/export and optional matching AI reference context. Markdown abbreviation markup is unsupported; custom approval is not STE approval. Review → STE vocabulary checks matches against an authorized, user-imported reference; no reference is shipped. Procedural/descriptive profiles add approximate sentence and paragraph lengths, possible passive voice, command/action and ambiguous sense review. An explicit AI rewrite proposal includes before/after findings and must be reviewed before applying. No compliance certification."),
     ("definitions", "Definition lists", "partial", "supported", "Write a term on one line followed by a colon and indentation on the next (e.g. :   Definition). Preview and HTML/PDF use definition lists; Word exports bold terms and indented editable definitions. Complex layout fidelity is not guaranteed."),
-    ("collapsible", "Collapsible HTML sections", "partial", "unsupported", "Details/summary elements are not supported by the sanitizer."),
+    ("collapsible", "Collapsible HTML sections", "partial", "supported", "Use <details markdown=\"1\">, <summary>Title</summary>, blank lines around Markdown body and </details>. Omit open to start collapsed; add open to start expanded. Native preview toggles are temporary, no document mutation. Formatted HTML/Word/PDF always expand all content, including nested sections. No arbitrary attributes, grouping, persistent toggle state or guaranteed complex layout fidelity."),
     ("metadata", "YAML front matter", "partial", "unsupported", "Source retained; not parsed as Notes metadata."),
     ("comments-entities", "Comments and HTML entities", "partial", "partial", "Comments stripped from preview; entities generally decoded."),
     ("toc-page-breaks", "Automatic TOC and print page breaks", "planned", "unsupported", "No structured TOC or page-break output yet."),
@@ -57,6 +57,7 @@ EXPORT_SUPPORT = {
     "code": ("partial", "partial", "partial"),
     "quotes": ("partial", "supported", "supported"),
     "callouts": ("partial", "partial", "supported"),
+    "collapsible": ("partial", "partial", "supported"),
     "mermaid": ("partial", "partial", "partial"),
     "graphviz": ("partial", "partial", "partial"),
     "math": ("partial", "partial", "partial"),

@@ -930,5 +930,24 @@ Implementation: recognize standalone [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], 
 Evidence:
 - Files: notes_app/callouts.py, services.py, document_export.py, knowledge.py; frontend/src/style.css; tests/test_callouts.py, test_document_export.py, test_app.py, test_knowledge.py; frontend/tests/browser-smoke.mjs.
 - Local: 17 focused Python tests (3 added), three actual Markdown parser-to-export regression cases (callout, footnotes, extended formatting), and five adjacent callout parser checks passed using upstream Python-Markdown 3.11.4 temporary source and real DOCX/PDF engines with Flask/Bleach imports isolated. Initial parser investigation exposed adjacent blockquote merging and MuPDF rejection of an attribute-prefix CSS selector; corrected both and reran without those errors. Added actual API boundary, sanitizer, export and browser cases for CI and independent acceptance. 19 focused frontend unit tests, Python compilation and browser script syntax passed. Full integrated API/build/visual and UDA acceptance pending.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed on 3601fe8fce1caec6cdf718fe8565fe68ddb1403e; PR #50 merged at 30bccf7f4c4d67e59a275b764d063c3ef4a41024.
 - [ ] Independent normal/comparison browser, UDA and visual acceptance.
+
+
+### DEV-038 — Notes 3 Phase 3D.7: collapsible Markdown sections
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: Medium
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev038-collapsible-sections
+Depends on: DEV-004/016, DEV-037 merged.
+Integration status: focused and actual Markdown-to-HTML/Word/PDF checks passed; sanitized API/build and independent browser/UDA/visual acceptance pending.
+
+Requirement: let authors fold supporting content in normal and comparison previews while ensuring formatted exports never omit content because a section is closed.
+
+Implementation: allow native details/summary and only the boolean open attribute in the shared preview sanitizer (no event, style, ID, group name or custom attributes). Enable the existing Python-Markdown md_in_html extension for opt-in Markdown body parsing in HTML containers with markdown="1"; this also enables explicit markdown attributes on other supported HTML containers, all still sanitized. Native disclosure is local to each preview, resets on re-render and does not write to the source or database. CSS provides clear labels and keyboard focus. Export sanitizer keeps details/summary without open or other attributes; HTML/PDF always flatten to static expanded sections with bold summaries, and Word recursively exports editable bold label paragraphs with keep-with-next and full contents. Nested details and common lists, tables and code are retained; complex nesting/layout and actual in-collapsed-section technical graphics visual fidelity need independent review. No persisted expansion state, grouped controls, new libraries, schema, permissions, CI container or deployment changes. Registry v1.13 and README explain the contract.
+
+Evidence:
+- Files: notes_app/services.py, document_export.py, knowledge.py; frontend/src/style.css; tests/test_collapsible.py, test_document_export.py, test_app.py, test_knowledge.py; frontend/tests/browser-smoke.mjs.
+- Local: 18 focused Python tests (1 new) and four actual upstream Python-Markdown 3.11.4-to-Word/PDF regression cases (new collapsed sections and prior callouts, extended formatting, footnotes) passed, real export engines with Flask/Bleach isolated. Nested closed/open section, editable label, retained table cell and code block verified in synthetic tree/real exports. 19 focused TypeScript tests, Python compilation and browser script syntax passed. Added actual sanitizer, export, registry and native browser toggle/source-immutability checks for CI and independent acceptance; full API/build/browser and visual/UDA acceptance remain pending.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent UDA, browser normal/comparison and visual acceptance.
