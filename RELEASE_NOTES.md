@@ -4,6 +4,8 @@
 
 ### Added
 
+- Browser-local named export profiles, editable defaults and validated JSON import/export without overwriting existing profiles.
+
 - Standard, Corporate and Technical report formatted export templates with optional cover, branding and footer text.
 
 - Bounded scalar YAML front matter with document property tables and native HTML/Word/PDF file metadata.

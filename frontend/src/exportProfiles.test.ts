@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {emptyProfiles,standardExportSettings,saveProfile,deleteProfile,setDefaultProfile,
+  decodeLibrary,validateLibrary,importProfiles,profileStorageKey,writeProfiles,profileLimit,profileBytes} from './exportProfiles.ts';
+
+test('save, rename, update, default and delete preserve explicit export settings',()=>{
+  const settings={...standardExportSettings(),profile:'corporate',brand:'ACME',footer:'Draft',cover:true};
+  let library=saveProfile(emptyProfiles(),'Corporate A4',settings);
+  library=setDefaultProfile(library,'Corporate A4');
+  library=saveProfile(library,'Corporate Letter',{...settings,paper:'letter'},'Corporate A4');
+  assert.equal(library.defaultName,'Corporate Letter');
+  assert.equal(library.profiles[0].settings.paper,'letter');
+  assert.deepEqual(decodeLibrary(JSON.stringify(library)),library);
+  assert.throws(()=>saveProfile(library,'corporate letter',settings),/already exists/);
+  assert.deepEqual(deleteProfile(library,'Corporate Letter'),emptyProfiles());
+});
+
+test('strict validation rejects unknown keys, unsafe options and invalid defaults',()=>{
+  const settings=standardExportSettings();
+  for(const invalid of [{...settings,documentId:1},{...settings,brand:'bad\n'}, {...settings,cover:1},
+     {...settings,profile:'../../template'}, {...settings,margin:0},{...settings,footer:'x'.repeat(61)}]){
+    assert.throws(()=>saveProfile(emptyProfiles(),'Test',invalid as typeof settings));
+  }
+  assert.throws(()=>validateLibrary({...emptyProfiles(),defaultName:'missing'}));
+  assert.throws(()=>validateLibrary({...emptyProfiles(),version:2}));
+  assert.throws(()=>decodeLibrary(' '.repeat(profileBytes+1)));
+  assert.throws(()=>saveProfile(emptyProfiles(),'  ',settings));
+});
+
+test('import is atomic, case-insensitive, capped and never activates incoming default',()=>{
+  const settings=standardExportSettings();
+  const a=setDefaultProfile(saveProfile(emptyProfiles(),'A',settings),'A');
+  const b=setDefaultProfile(saveProfile(emptyProfiles(),'B',settings),'B');
+  assert.equal(importProfiles(a,b).defaultName,'A');
+  assert.equal(importProfiles(emptyProfiles(),b).defaultName,null);
+  assert.throws(()=>importProfiles(a,saveProfile(emptyProfiles(),'a',settings)));
+  let full=emptyProfiles();
+  for(let i=0;i<profileLimit;i++)full=saveProfile(full,'Profile '+i,settings);
+  assert.throws(()=>importProfiles(full,b));
+  assert.throws(()=>saveProfile(full,'Overflow',settings));
+  assert.equal(a.profiles.length,1);
+});
+
+test('storage separates path and identity and refuses stale or failed writes',()=>{
+  const a=profileStorageKey('/apps/notes/','owner A')!;
+  const b=profileStorageKey('/apps/notes/','owner B')!;
+  assert.notEqual(a,b);
+  assert.notEqual(a,profileStorageKey('/notes/','owner A'));
+  assert.equal(profileStorageKey('/apps/notes/',null),null);
+  const values=new Map<string,string>();
+  const storage={getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>{values.set(k,v)}};
+  const library=saveProfile(emptyProfiles(),'A',standardExportSettings());
+  const raw=writeProfiles(storage,a,null,library);
+  assert.deepEqual(decodeLibrary(values.get(a)!),library);
+  assert.throws(()=>writeProfiles(storage,a,null,emptyProfiles()),/another tab/);
+  assert.equal(values.get(a),raw);assert.equal(storage.getItem(b),null);
+  const broken={...storage,setItem:()=>{throw new Error('Quota exceeded')}};
+  assert.throws(()=>writeProfiles(broken,a,raw,emptyProfiles()),/Quota/);
+});

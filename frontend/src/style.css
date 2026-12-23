@@ -269,3 +269,9 @@ html,body,#notes-workspace{height:100%;width:100%;overflow:hidden}
 .rendered .notes-page-break{border-top:1px dashed var(--line);text-align:center;color:var(--muted);font-size:12px;margin:1.5em 0;padding-top:6px}
 
 .rendered .notes-toc-link{display:inline;color:var(--accent);border:0;background:transparent;text-align:left;white-space:normal;padding:0;text-decoration:underline;cursor:pointer}
+
+.export-profile-library{border:1px solid var(--line);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:9px}
+.export-profile-library summary{cursor:pointer;font-size:13px;font-weight:600}
+.export-profile-library[open] summary{margin-bottom:9px}
+.export-profile-library[open]>label,.export-profile-library[open]>.actions,.export-profile-library[open]>p{margin-top:8px}
+.export-profile-library .actions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px}

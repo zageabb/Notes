@@ -271,3 +271,5 @@ import './inlineMath.test.ts';
 import './taskMarkers.test.ts';
 
 import './tocNavigation.test.ts';
+
+import './exportProfiles.test.ts';

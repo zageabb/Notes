@@ -43,6 +43,8 @@ def test_seed_and_runtime_registry_are_versioned():
     assert by_id["export"]["html_export"] == "partial"
     assert "Technical report" in by_id["export"]["notes"]
     assert "cover" in by_id["export"]["notes"]
+    assert "browser-local" in by_id["export"]["notes"]
+    assert "never overwrite" in by_id["export"]["notes"]
     assert all(cap in by_id for p in refs for cap in p.capability_ids)
 
 

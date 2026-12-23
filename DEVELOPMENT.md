@@ -1040,5 +1040,23 @@ Implementation: add strict allowlisted Standard/Corporate/Technical report prese
 Evidence:
 - Files: notes_app/document_export.py, knowledge.py; frontend/src/ExportDialog.tsx, frontend/tests/browser-smoke.mjs; tests/test_export_profiles.py, test_export_graphics.py, test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md.
 - Local: 30 focused Python tests and six actual upstream Python-Markdown 3.11.4 parser-to-export regression cases passed with real Word/PDF engines and isolated Flask/Bleach imports. Verified PDF 2-page cover and correct shifted TOC/bookmark/link target, repeated footer and page numbering, editable Word style/shading/page break/footer field and escaped HTML, strict invalid layout rejection. Added actual API and browser cases for integrated and independent acceptance. Python compilation, browser script syntax and 20 focused frontend unit tests passed. Full npm test could not start in the partial local checkout because the existing tables.ts module is absent; full checkout CI remains necessary. Word pagination and visual appearance, full API/build/browser and UDA acceptance remain pending.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed at ee3f384590d9dff0c6d6c59e62f46f07b10fb995; PR #56 merged at 19d678f9c3db6988dfd19f02186149d87dde8eb7.
 - [ ] Independent actual Word/HTML print/PDF and browser/UDA acceptance.
+
+### DEV-044 — Notes 3 Phase 4A.4.2A: saved export profile library
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev044-saved-export-profiles
+Depends on: DEV-043 merged.
+Integration status: focused frontend tests and browser script syntax passed; full CI and independent browser/UDA acceptance pending.
+
+Requirement: explicitly save, edit, select, delete, default and transfer formatted export configuration while retaining normal export behavior and avoiding a database migration.
+
+Implementation: version-1 bounded browser-local library (30 profiles and 128 KiB JSON imports), keyed by app base path and confirmed Notes identity, not a security boundary or shared server storage. Save and update explicitly snapshot only the allowlisted validated export settings (format, paper, orientation, margin, header/numbers, graphics, preset, cover, brand/footer). Name uniqueness is case-insensitive; delete confirms, default rename follows and default removal clears. Default is applied on opening Formatted export only; quick exports unchanged. Import JSON is validated before confirmation and merged atomically, rejecting conflicts, malformed items, unknown fields and over-limit imports; incoming defaults are not applied. JSON download contains only profile settings and names. Check expected raw storage state before writes to avoid overwriting changes from another tab; storage failures and invalid stored JSON do not silently erase data or block ordinary export. Branding/footer/name fields are local plaintext, so warn against sensitive values on shared browsers. No new server API, database, authorization, dependencies, container or deployment changes. Server-synchronised profiles, configurable typography/colours and safe logo attachments are future work. Registry v1.19 explains support.
+
+Evidence:
+- Files: frontend/src/exportProfiles.ts, exportProfiles.test.ts, ExportDialog.tsx, main.tsx, style.css, workspace.test.ts, frontend/tests/browser-smoke.mjs; notes_app/knowledge.py, tests/test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md.
+- Local: 24 focused Node TypeScript tests passed (four new profile validation, CRUD/default, import/cap and storage isolation/stale write tests); browser regression script syntax passed. Added normal browser save/default/reopen/JSON download/delete flow for independent acceptance. Full frontend npm test/build requires complete checkout and installed dependencies (partial local workspace lacks existing tables.ts); no actual browser, integrated build/API/UDA or visual acceptance claimed.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent browser profile operations, JSON transfer and UDA acceptance.
