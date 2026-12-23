@@ -22,7 +22,7 @@ test('strict validation rejects unknown keys, unsafe options and invalid default
     assert.throws(()=>saveProfile(emptyProfiles(),'Test',invalid as typeof settings));
   }
   assert.throws(()=>validateLibrary({...emptyProfiles(),defaultName:'missing'}));
-  assert.throws(()=>validateLibrary({...emptyProfiles(),version:4}));
+  assert.throws(()=>validateLibrary({...emptyProfiles(),version:5}));
   assert.throws(()=>decodeLibrary(' '.repeat(profileBytes+1)));
   assert.throws(()=>saveProfile(emptyProfiles(),'  ',settings));
 });
@@ -58,16 +58,16 @@ test('storage separates path and identity and refuses stale or failed writes',()
   assert.throws(()=>writeProfiles(broken,a,raw,emptyProfiles()),/Quota/);
 });
 
-test('version 1 and 2 profiles migrate losslessly to version 3 defaults',()=>{
-  const {accent,tableTint,font,bodySize,coverAlignment,coverDetails,logo,...legacy}=standardExportSettings();
+test('version 1, 2 and 3 profiles migrate losslessly to version 4 defaults',()=>{
+  const {accent,tableTint,font,bodySize,coverAlignment,coverDetails,logo,coverStyle,coverSubtitle,...legacy}=standardExportSettings();
   const saved=decodeLibrary(JSON.stringify({version:1,profiles:[{name:'Old',settings:{...legacy,brand:'ACME',profile:'corporate'}}],defaultName:'Old'}));
-  assert.equal(saved.version,3);assert.equal(saved.defaultName,'Old');
+  assert.equal(saved.version,4);assert.equal(saved.defaultName,'Old');
   assert.deepEqual(saved.profiles[0].settings,{...standardExportSettings(),brand:'ACME',profile:'corporate'});
   const custom={...standardExportSettings(),accent:'174d55',tableTint:'eeeeee',font:'serif',bodySize:13,coverAlignment:'center'};
   const prior={...legacy,accent:'174D55',tableTint:'EEEEEE',font:'serif',bodySize:13,coverAlignment:'center'};
   const migrated=decodeLibrary(JSON.stringify({version:2,profiles:[{name:'V2',settings:prior}],defaultName:'V2'}));
-  assert.equal(migrated.version,3);
-  assert.deepEqual(migrated.profiles[0].settings,{...prior,coverDetails:false,logo:null});
+  assert.equal(migrated.version,4);
+  assert.deepEqual(migrated.profiles[0].settings,{...prior,coverDetails:false,logo:null,coverStyle:"classic",coverSubtitle:""});
   const newer=saveProfile(saved,'New',custom);
   assert.equal(newer.profiles[1].settings.accent,'174D55');
   assert.equal(newer.profiles[1].settings.font,'serif');
@@ -105,4 +105,18 @@ test('aggregate branding cap rejects saves and imports atomically',()=>{
   assert.throws(()=>saveProfile(library,'B',settings),/2 MiB/);
   assert.throws(()=>importProfiles(library,saveProfile(emptyProfiles(),'B',settings)),/2 MiB/);
   assert.equal(library.profiles.length,1);
+});
+
+test('cover layouts and subtitle migrate and round trip without changing document data',()=>{
+  const logo={base64:'iVBORw0KGgoB',mime:'image/png'};
+  const {coverStyle,coverSubtitle,...prior}=standardExportSettings();
+  const v3=decodeLibrary(JSON.stringify({version:3,profiles:[{name:'Brand',settings:{...prior,logo,coverDetails:true}}],defaultName:'Brand'}));
+  assert.equal(v3.version,4);
+  assert.deepEqual(v3.profiles[0].settings,{...prior,logo,coverDetails:true,coverStyle:'classic',coverSubtitle:''});
+  const settings={...v3.profiles[0].settings,cover:true,coverStyle:'report',coverSubtitle:'Engineering specification'};
+  const library=saveProfile(v3,'Report',settings);
+  assert.deepEqual(decodeLibrary(JSON.stringify(library)),library);
+  for(const invalid of [{...settings,coverStyle:'custom CSS'},{...settings,coverSubtitle:'a\nb'},{...settings,coverSubtitle:'x'.repeat(61)}]){
+    assert.throws(()=>saveProfile(v3,'Bad',invalid));
+  }
 });

@@ -170,3 +170,18 @@ def test_logo_export_preview_and_revision_guard(tmp_path):
     assert c.get(f"/api/notes/{note['id']}").json == note
     assert c.patch(f"/api/notes/{note['id']}",json={"content":"Changed"}).status_code == 200
     assert c.post(path+"/html",json=req).status_code == 409
+
+def test_cover_styles_scoped_export_and_preview(tmp_path):
+    c = fixture_client(tmp_path)
+    note = c.post("/api/notes",json={"title":"Report","content":"Saved body."}).json
+    path = f"/api/v3/export/{note['id']}"
+    rev = c.get(path+"/manifest").json["revision"]
+    req = {"revision":rev,"assets":{},"layout":{"cover":True,"cover_style":"report","cover_subtitle":"Technical specification"}}
+    response = c.post(path+"/html",json=req)
+    assert response.status_code == 200 and "Technical specification" in response.text
+    assert ".notes-export-cover h1{font-size:30pt}" in response.text
+    response = c.post(path+"/preview",json={**req,"page":1})
+    assert response.status_code == 200 and response.headers["X-Notes-Page-Count"] == "2"
+    for invalid in [{"cover_style":"custom"},{"cover_subtitle":"x"*61}]:
+        assert c.post(path+"/html",json={**req,"layout":invalid}).status_code == 422
+    assert c.get(f"/api/notes/{note['id']}").json == note

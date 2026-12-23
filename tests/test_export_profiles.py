@@ -88,3 +88,31 @@ class ExportProfileTests(unittest.TestCase):
                         {"body_size":True},{"body_size":15},{"cover_alignment":"right"}):
             with self.subTest(value=invalid),self.assertRaises(ExportError):
                 parse_layout(invalid)
+
+    def test_cover_variants_and_subtitle_actual_renderers(self):
+        root = Node("div", children=[Node("h2", children=["Body heading"]), Node("p", children=["Body text."])])
+        for style, size in (("compact", 18), ("report", 30)):
+            with self.subTest(style=style):
+                layout = parse_layout({"cover":True,"cover_style":style,"cover_subtitle":"Panel <inspection>",
+                                       "cover_details":True,"cover_alignment":"center","accent":"234567"})
+                meta = {"author":"Gez","status":"Draft"}
+                html = html_document("Fixture",root,layout,metadata=meta).decode()
+                self.assertIn("Panel &lt;inspection&gt;",html)
+                self.assertIn(f".notes-export-cover h1{{font-size:{size}pt}}",html)
+                doc = Document(BytesIO(word_document("Fixture",root,layout,metadata=meta)))
+                title = next(p for p in doc.paragraphs if p.text=="Fixture")
+                self.assertEqual(title.runs[0].font.size.pt,size)
+                self.assertIn("Panel <inspection>",[p.text for p in doc.paragraphs])
+                self.assertEqual("w:pBdr" in title._p.xml,style=="report")
+                with fitz.open(stream=pdf_document("Fixture",root,layout,metadata=meta),filetype="pdf") as pdf:
+                    self.assertEqual(len(pdf),2)
+                    spans=[span for block in pdf[0].get_text("dict")["blocks"] if "lines" in block for line in block["lines"] for span in line["spans"]]
+                    self.assertTrue(any("Fixture" in span["text"] and abs(span["size"]-size)<0.1 for span in spans))
+                    self.assertIn("Panel <inspection>",pdf[0].get_text())
+                    self.assertIn("Author: Gez",pdf[0].get_text())
+                    self.assertIn("Body text.",pdf[1].get_text())
+        plain = html_document("Fixture",root,Layout(cover_style="report",cover_subtitle="Hidden")).decode()
+        self.assertNotIn("Hidden",plain)
+        for invalid in ({"cover_style":"url(remote)"},{"cover_style":[]},{"cover_subtitle":"x"*61},{"cover_subtitle":"bad\ntext"}):
+            with self.assertRaises(ExportError):
+                parse_layout(invalid)

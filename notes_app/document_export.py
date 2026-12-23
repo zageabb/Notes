@@ -172,6 +172,8 @@ class Layout:
     body_size: int = 0
     cover_alignment: str = "left"
     cover_details: bool = False
+    cover_style: str = "classic"
+    cover_subtitle: str = ""
 
     @property
     def appearance(self):
@@ -185,7 +187,7 @@ class Layout:
 
 
 def parse_layout(value):
-    if not isinstance(value, dict) or set(value) - {"paper", "orientation", "margin_mm", "running_header", "page_numbers", "profile", "cover", "brand", "footer", "accent", "table_tint", "font", "body_size", "cover_alignment", "cover_details"}:
+    if not isinstance(value, dict) or set(value) - {"paper", "orientation", "margin_mm", "running_header", "page_numbers", "profile", "cover", "brand", "footer", "accent", "table_tint", "font", "body_size", "cover_alignment", "cover_details", "cover_style", "cover_subtitle"}:
         raise ExportError("Invalid export layout.")
     result = Layout(**value)
     if (result.paper not in ("a4", "letter") or result.orientation not in ("portrait", "landscape")
@@ -196,7 +198,8 @@ def parse_layout(value):
             or not valid_colour(result.accent, "FFFFFF") or not valid_colour(result.table_tint, "182536")
             or not isinstance(result.font, str) or result.font not in FONT_CHOICES
             or type(result.body_size) is not int or result.body_size not in (0, 9, 10, 11, 12, 13, 14)
-            or result.cover_alignment not in ("left", "center") or type(result.cover_details) is not bool):
+            or result.cover_alignment not in ("left", "center") or type(result.cover_details) is not bool
+            or result.cover_style not in ("classic", "compact", "report") or not valid_label(result.cover_subtitle)):
         raise ExportError("Invalid export layout.")
     return result
 
@@ -361,13 +364,22 @@ a {color:#235e89}
 """
 
 
+# Fixed cover variants, never raw user CSS. Values are in points.
+COVER_STYLES = {"classic": (45, 24, None), "compact": (8, 12, 18), "report": (24, 24, 30)}
+
+
 def profile_css(layout):
     accent, tint, size = layout.appearance
     family, _ = FONT_CHOICES[layout.font]
     font_css = f";font-family:{family}" if family else ""
+    padding, bottom, title_size = COVER_STYLES[layout.cover_style]
+    cover_title_css = f".notes-export-cover h1{{font-size:{title_size}pt}}" if title_size else ""
+    if layout.cover_style == "report":
+        cover_title_css += f".notes-export-cover h1{{border-bottom:2pt solid #{accent};padding-bottom:8pt}}"
     return (f"body{{font-size:{size}pt{font_css}}}h1,h2,h3,h4,h5,h6{{color:#{accent}}}"
             f"th{{background:#{tint}}}.notes-export-brand{{color:#{accent};font-weight:bold}}"
-            f".notes-export-cover{{padding-top:45pt;padding-bottom:24pt;text-align:{layout.cover_alignment}}}"
+            f".notes-export-cover{{padding-top:{padding}pt;padding-bottom:{bottom}pt;text-align:{layout.cover_alignment}}}"
+            f"{cover_title_css}.notes-cover-subtitle{{color:#{accent};font-weight:bold}}"
             ".notes-export-footer{font-size:9pt;border-top:1px solid #aebdca;padding-top:8pt}")
 
 
@@ -394,7 +406,8 @@ def export_heading(title, layout, metadata=None, logo=None, pdf=False):
         logo_html = f'<p><img src="{src}" alt="Corporate logo" style="width:{w:.2f}pt;height:{h:.2f}pt"></p>'
     if layout.cover:
         summary = "".join(f"<p>{escape(line)}</p>" for line in cover_summary(layout, metadata))
-        return f'<div class="notes-export-cover">{logo_html}{brand}{heading}{summary}</div><div class="notes-page-break"></div>'
+        subtitle = f'<p class="notes-cover-subtitle">{escape(layout.cover_subtitle)}</p>' if layout.cover_subtitle else ""
+        return f'<div class="notes-export-cover">{logo_html}{brand}{heading}{subtitle}{summary}</div><div class="notes-page-break"></div>'
     return logo_html + brand + heading
 
 
@@ -460,13 +473,14 @@ def word_document(title, root, layout=Layout(), enhanced=False, metadata=None, l
             fonts = style.element.rPr.rFonts
             for attr in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme", "csTheme"):
                 fonts.attrib.pop(qn("w:"+attr), None)
+    cover_padding, _, cover_title_size = COVER_STYLES[layout.cover_style]
     if logo:
         p = doc.add_paragraph()
         w, h = logo_size(logo)
         image = p.add_run().add_picture(BytesIO(logo.data), width=Pt(w), height=Pt(h))
         image._inline.docPr.set("descr", "Corporate logo")
         if layout.cover:
-            p.paragraph_format.space_before = Pt(45)
+            p.paragraph_format.space_before = Pt(cover_padding)
             if layout.cover_alignment == "center":
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     if layout.brand:
@@ -476,7 +490,7 @@ def word_document(title, root, layout=Layout(), enhanced=False, metadata=None, l
         run.font.color.rgb = RGBColor.from_string(accent)
         if layout.cover:
             if not logo:
-                p.paragraph_format.space_before = Pt(45)
+                p.paragraph_format.space_before = Pt(cover_padding)
             if layout.cover_alignment == "center":
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p = doc.add_heading(title, 0)
@@ -484,7 +498,25 @@ def word_document(title, root, layout=Layout(), enhanced=False, metadata=None, l
         if layout.cover_alignment == "center":
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         if not layout.brand and not logo:
-            p.paragraph_format.space_before = Pt(45)
+            p.paragraph_format.space_before = Pt(cover_padding)
+        if cover_title_size:
+            for run in p.runs:
+                run.font.size = Pt(cover_title_size)
+                run.font.color.rgb = RGBColor.from_string(accent)
+        if layout.cover_style == "report":
+            borders = OxmlElement("w:pBdr")
+            border = OxmlElement("w:bottom")
+            for attr, value in {"val":"single", "sz":"16", "space":"8", "color":accent}.items():
+                border.set(qn("w:"+attr), value)
+            borders.append(border)
+            p._p.get_or_add_pPr().insert_element_before(borders, "w:shd", "w:tabs", "w:spacing", "w:ind", "w:contextualSpacing", "w:jc", "w:rPr", "w:sectPr", "w:pPrChange")
+        if layout.cover_subtitle:
+            p = doc.add_paragraph()
+            run = p.add_run(layout.cover_subtitle)
+            run.bold = True
+            run.font.color.rgb = RGBColor.from_string(accent)
+            if layout.cover_alignment == "center":
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         for line in cover_summary(layout, metadata):
             p = doc.add_paragraph(line)
             if layout.cover_alignment == "center":

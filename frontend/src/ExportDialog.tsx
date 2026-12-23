@@ -13,6 +13,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
   const [profile,setProfile]=useState('standard'),[cover,setCover]=useState(false),[brand,setBrand]=useState(''),[footer,setFooter]=useState('');
   const [accent,setAccent]=useState(''),[tableTint,setTableTint]=useState(''),[font,setFont]=useState('default'),[bodySize,setBodySize]=useState(0),[coverAlignment,setCoverAlignment]=useState('left');
   const [logo,setLogo]=useState<{name:string;base64:string;mime:string}|null>(null),[logoBusy,setLogoBusy]=useState(false),[logoError,setLogoError]=useState('');
+  const [coverStyle,setCoverStyle]=useState("classic"),[coverSubtitle,setCoverSubtitle]=useState("");
   const [saveLogo,setSaveLogo]=useState(false);
   const [logoRevision,setLogoRevision]=useState(0),[coverDetails,setCoverDetails]=useState(false);
   const [busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState('');
@@ -26,17 +27,18 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
   const logoRead=useRef(0);
   const storageKey=profileStorageKey(new URL('.',document.baseURI).pathname,identity);
   const canSave=!!storageKey&&loadedScope===storageKey&&!busy&&!logoBusy;
-  const settings:ExportSettings={format,paper,orientation,margin,header,numbers,graphics,profile,cover,brand,footer,accent,tableTint,font,bodySize,coverAlignment,coverDetails,logo:saveLogo&&logo?{base64:logo.base64,mime:logo.mime}:null};
+  const settings:ExportSettings={format,paper,orientation,margin,header,numbers,graphics,profile,cover,brand,footer,accent,tableTint,font,bodySize,coverAlignment,coverDetails,coverStyle,coverSubtitle,logo:saveLogo&&logo?{base64:logo.base64,mime:logo.mime}:null};
   const printKey=printSnapshotKey(note.id,note.updated_at,{...settings,logo:null})+JSON.stringify([logoRevision,coverDetails]);
   const currentPrint=printPage?.key===printKey?printPage:null;
   useEffect(()=>()=>{if(printPage)URL.revokeObjectURL(printPage.src)},[printPage]);
   const appearance=profileAppearance[profile]??profileAppearance.standard;
   const colourError=!validColour(accent,'FFFFFF')||!validColour(tableTint,'182536');
+  const subtitleError=coverSubtitle.length>60||[...coverSubtitle].some(c=>c.charCodeAt(0)<32||c.charCodeAt(0)>126);
   function applySettings(s:ExportSettings){
     setFormat(printLayout?'pdf':s.format);setPaper(s.paper);setOrientation(s.orientation);setMargin(s.margin);
     setHeader(s.header);setNumbers(s.numbers);setGraphics(s.graphics);setProfile(s.profile);
     setCover(s.cover);setBrand(s.brand);setFooter(s.footer);
-    setAccent(s.accent);setTableTint(s.tableTint);setFont(s.font);setBodySize(s.bodySize);setCoverAlignment(s.coverAlignment);setCoverDetails(s.coverDetails);
+    setAccent(s.accent);setTableTint(s.tableTint);setFont(s.font);setBodySize(s.bodySize);setCoverAlignment(s.coverAlignment);setCoverDetails(s.coverDetails);setCoverStyle(s.coverStyle);setCoverSubtitle(s.coverSubtitle);
     setLogo(s.logo?{...s.logo,name:"Saved profile logo"}:null);setSaveLogo(!!s.logo);setLogoError("");setLogoRevision(v=>v+1);
   }
   useEffect(()=>{
@@ -100,7 +102,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
   const running=useRef(false);
   useEffect(()=>{ref.current?.showModal()},[]);
   async function build(page:number|null){
-    if(running.current||colourError||logoBusy)return;
+    if(running.current||colourError||subtitleError||logoBusy)return;
     const preview=page!==null;
     if(preview){setShowPrint(true);setPrintPage(null)}
     running.current=true;setBusy(true);setError('');setStatus('Preparing saved document…');
@@ -122,7 +124,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
         if(preview)prepared.current=snapshot;
       }
       setStatus(preview?'Rendering print preview…':'Building '+format.toUpperCase()+'…');
-      const response=await fetch(url('api/v3/export/'+note.id+'/'+(preview?'preview':format)),{method:'POST',headers:{'Content-Type':'application/json','X-Notes-Request':'1'},body:JSON.stringify({revision:snapshot.revision,assets:snapshot.assets,layout:{paper,orientation,margin_mm:margin,running_header:(preview||format!=='html')&&header,page_numbers:(preview||format!=='html')&&numbers,profile,cover,brand,footer,accent,table_tint:tableTint,font,body_size:bodySize,cover_alignment:coverAlignment,cover_details:coverDetails},...(preview?{page}:{}),...(logo?{logo:logo.base64}:{})})});
+      const response=await fetch(url('api/v3/export/'+note.id+'/'+(preview?'preview':format)),{method:'POST',headers:{'Content-Type':'application/json','X-Notes-Request':'1'},body:JSON.stringify({revision:snapshot.revision,assets:snapshot.assets,layout:{paper,orientation,margin_mm:margin,running_header:(preview||format!=='html')&&header,page_numbers:(preview||format!=='html')&&numbers,profile,cover,brand,footer,accent,table_tint:tableTint,font,body_size:bodySize,cover_alignment:coverAlignment,cover_details:coverDetails,cover_style:coverStyle,cover_subtitle:coverSubtitle},...(preview?{page}:{}),...(logo?{logo:logo.base64}:{})})});
       if(!response.ok){const data=await response.json().catch(()=>null);if(preview||response.status===409){prepared.current=null;setPrintPage(null)}throw new Error(data?.error||'Export failed ('+response.status+')')}
       if(preview){
         const info=previewPageInfo(response.headers,page!);
@@ -149,8 +151,8 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
           <option value="">Choose a saved profile</option>{library.profiles.map(p=><option key={p.name} value={p.name}>{p.name}{library.defaultName===p.name?' (default)':''}</option>)}</select></label>
         <label>Profile name<input aria-label="Export profile name" value={profileName} maxLength={60} disabled={!canSave} onChange={e=>setProfileName(e.target.value)}/></label>
         <div className="actions">
-          <button type="button" disabled={!canSave||colourError||!profileName.trim()} onClick={()=>saveCurrent(false)}>Save new profile</button>
-          <button type="button" disabled={!canSave||colourError||!selected||!profileName.trim()} onClick={()=>saveCurrent(true)}>Update selected</button>
+          <button type="button" disabled={!canSave||colourError||subtitleError||!profileName.trim()} onClick={()=>saveCurrent(false)}>Save new profile</button>
+          <button type="button" disabled={!canSave||colourError||subtitleError||!selected||!profileName.trim()} onClick={()=>saveCurrent(true)}>Update selected</button>
           <button type="button" disabled={!canSave||!selected} onClick={()=>{if(window.confirm('Delete saved export profile '+selected+'?')&&changeLibrary(()=>deleteProfile(library,selected),'Profile deleted.')){setSelected('');setProfileName('')}}}>Delete profile</button>
           <button type="button" disabled={!canSave||!selected} onClick={()=>changeLibrary(()=>setDefaultProfile(library,selected),'Default profile set.')}>Set default</button>
           <button type="button" disabled={!canSave||!library.defaultName} onClick={()=>changeLibrary(()=>setDefaultProfile(library,null),'Default cleared.')}>Clear default</button>
@@ -173,10 +175,11 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
         <label>Cover alignment<select aria-label="Cover alignment" disabled={busy||!cover} value={coverAlignment} onChange={e=>setCoverAlignment(e.target.value)}><option value="left">Left</option><option value="center">Centre</option></select></label>
         {colourError&&<p role="alert" className="notice">Choose a darker heading colour or lighter table header colour for readable contrast.</p>}
         <div className="export-style-sample" aria-label="Export style sample" style={{fontFamily:previewFonts[font],fontSize:(bodySize||appearance.size)+'pt'}}>
-          <div style={{textAlign:cover&&coverAlignment==='center'?'center':'left'}}>
+          <div style={{textAlign:cover&&coverAlignment==='center'?'center':'left',paddingTop:cover?(coverStyle==='compact'?4:coverStyle==='report'?12:20):0}}>
             {logo&&<img className="export-logo-sample" src={'data:'+logo.mime+';base64,'+logo.base64} alt="Selected corporate logo"/>}
             {brand&&<div style={{color:'#'+(accent||appearance.accent),fontWeight:600}}>{brand}</div>}
-            <h3 style={{color:'#'+(accent||appearance.accent)}}>{note.title}</h3>
+            <h3 style={{color:'#'+(accent||appearance.accent),fontSize:cover&&coverStyle!=='classic'?(coverStyle==='compact'?'18pt':'30pt'):undefined,borderBottom:cover&&coverStyle==='report'?'2px solid #'+(accent||appearance.accent):undefined}}>{note.title}</h3>
+            {cover&&coverSubtitle&&<p style={{color:'#'+(accent||appearance.accent),fontWeight:600}}>{coverSubtitle}</p>}
           </div>
           <p>Body text sample.</p>
           <table><thead><tr><th style={{backgroundColor:'#'+(tableTint||appearance.tint)}}>Property</th><th style={{backgroundColor:'#'+(tableTint||appearance.tint)}}>Value</th></tr></thead><tbody><tr><td>Status</td><td>Draft</td></tr></tbody></table>
@@ -185,6 +188,9 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
         <p className="import-hint">Style sample only. Use Generate print preview for actual PDF pages; the main Markdown preview is unchanged.</p>
       </details>
       <label className="workspace-confirm"><input type="checkbox" disabled={busy} checked={cover} onChange={e=>setCover(e.target.checked)}/>Separate cover page</label>
+      <label>Cover layout<select aria-label="Cover layout" disabled={busy||!cover} value={coverStyle} onChange={e=>setCoverStyle(e.target.value)}><option value="classic">Classic</option><option value="compact">Compact</option><option value="report">Report</option></select></label>
+      <label>Cover subtitle<input aria-label="Cover subtitle" disabled={busy||!cover} maxLength={60} pattern="[ -~]*" value={coverSubtitle} onChange={e=>setCoverSubtitle(e.target.value)} placeholder="Optional"/></label>
+      {subtitleError&&<p role="alert" className="notice">Cover subtitle must contain up to 60 printable ASCII characters.</p>}
       <label className="workspace-confirm"><input type="checkbox" disabled={busy||!cover} checked={cover&&coverDetails} onChange={e=>setCoverDetails(e.target.checked)}/>Include metadata summary on cover</label>
       <label>Corporate logo (PNG/JPEG)<input type="file" aria-label="Corporate logo" accept="image/png,image/jpeg" disabled={busy||logoBusy} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';void selectLogo(file)}}/></label>
       {logo&&<div className="export-logo-selection"><img className="export-logo-sample" src={'data:'+logo.mime+';base64,'+logo.base64} alt="Selected logo file"/><span>{logo.name}</span><button type="button" disabled={busy||logoBusy} onClick={()=>{setLogo(null);setSaveLogo(false);setLogoRevision(v=>v+1);setLogoError('')}}>Remove logo</button></div>}
@@ -203,7 +209,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
       <label className="workspace-confirm"><input type="checkbox" disabled={busy} checked={graphics} onChange={e=>setGraphics(e.target.checked)}/>Render Mermaid and equations (display and inline)</label>
       <p className="import-hint">PNG/JPEG images linked from this document’s attachments are embedded automatically, within 16 eligible graphics (blocks and attachments first) (4 MiB each, 12 MiB combined). Unsupported or unavailable blocks retain source or image descriptions. No external images are downloaded.</p>
       {status&&<p role="status">{status}</p>}{error&&<p role="alert" className="notice">{error}</p>}
-      <div className="actions"><button type="button" disabled={busy||colourError||logoBusy} onClick={()=>void build(1)}>Generate print preview</button><button type="submit" className="primary" disabled={busy||colourError||logoBusy}>{busy?'Exporting…':'Download'}</button><button type="button" disabled={busy} onClick={onClose}>Close</button></div>
+      <div className="actions"><button type="button" disabled={busy||colourError||subtitleError||logoBusy} onClick={()=>void build(1)}>Generate print preview</button><button type="submit" className="primary" disabled={busy||colourError||subtitleError||logoBusy}>{busy?'Exporting…':'Download'}</button><button type="button" disabled={busy} onClick={onClose}>Close</button></div>
     </form>
     {showPrint&&<section className="print-layout-pane" aria-label="Print preview">
       <div className="print-layout-toolbar">
