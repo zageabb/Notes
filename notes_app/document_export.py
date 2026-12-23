@@ -19,6 +19,7 @@ import bleach
 
 from .services import render_markdown
 from .inline_math import inline_tex
+from .callouts import CALLOUTS, callout_attribute
 
 MAX_SOURCE = 512 * 1024
 MAX_NODES = 20000
@@ -84,12 +85,12 @@ class Tree(HTMLParser):
 def model(content):
     if len(content.encode("utf-8")) > MAX_SOURCE:
         raise ExportError("Saved document exceeds the 512 KiB formatted export limit. Use Markdown export.")
-    # The second sanitizer retains only the known code, equation and task marker classes,
+    # The second sanitizer retains only the known code, equation, task marker and callout classes,
     # not arbitrary span classes, style, data URLs or arbitrary attributes.
     # Image source is kept only for exact local attachment recognition; no arbitrary source is passed to any rendering engine.
     text = bleach.clean(render_markdown(content), tags=TAGS,
                         attributes={"a": ["href"], "img": ["alt", "src"], "code": ["class"],
-                                    "td": ["align"], "th": ["align"],
+                                    "td": ["align"], "th": ["align"], "blockquote": callout_attribute,
                                     "span": lambda tag, name, value: name == "class" and value in {"notes-inline-equation", "notes-task-marker"}},
                         protocols={"http", "https", "mailto"}, strip=True)
     parser = Tree()
@@ -204,6 +205,8 @@ def html_node(n, pdf=False, layout=Layout()):
         return f"<{n.tag}>"
     if n.tag == "span" and n.attrs.get("class") == "notes-task-marker":
         attr = ' class="notes-task-marker"'
+    if n.tag == "blockquote" and n.attrs.get("class") in CALLOUTS:
+        attr = f' class="{n.attrs["class"]}"'
     return f"<{n.tag}{attr}>{body}</{n.tag}>"
 
 
@@ -224,6 +227,17 @@ mark {background-color:#fff19e;color:#182536}
 dt {font-weight:bold}
 dd {margin-left:1.5em;margin-bottom:0.5em}
 blockquote {border-left:3px solid #9ab0c1;margin-left:0;padding-left:12px}
+.notes-callout-note,.notes-callout-tip,.notes-callout-important,.notes-callout-warning,.notes-callout-caution {padding:8px 12px;margin:10px 0;background:#f4f6f9}
+.notes-callout-note {border-color:#245b92}
+.notes-callout-tip {border-color:#237243}
+.notes-callout-important {border-color:#7149a0}
+.notes-callout-warning {border-color:#965b09}
+.notes-callout-caution {border-color:#a63232}
+.notes-callout-note > p:first-child {color:#245b92}
+.notes-callout-tip > p:first-child {color:#237243}
+.notes-callout-important > p:first-child {color:#7149a0}
+.notes-callout-warning > p:first-child {color:#965b09}
+.notes-callout-caution > p:first-child {color:#a63232}
 .notice,.source-label {font-size:9pt;color:#425569}
 a {color:#235e89}
 """
@@ -256,7 +270,7 @@ def word_document(title, root, layout=Layout(), enhanced=False):
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX
     from docx.enum.section import WD_ORIENT
-    from docx.shared import Mm, Pt
+    from docx.shared import Mm, Pt, RGBColor
     from docx.oxml import OxmlElement
 
     doc = Document()
@@ -333,8 +347,23 @@ def word_document(title, root, layout=Layout(), enhanced=False):
         if n.raster:
             picture(doc.add_paragraph(), n)
         elif n.tag in {"div", "blockquote", "dl"}:
+            callout = CALLOUTS.get(n.attrs.get("class")) if n.tag == "blockquote" else None
+            first = True
             for c in n.children:
-                block(c, depth + (n.tag == "blockquote"))
+                if isinstance(c, str) and not c.strip():
+                    continue
+                if first and callout and isinstance(c, Node) and c.tag == "p" and c.text() == callout[0]:
+                    # Keep the generated label editable, with a native colour
+                    # and paragraph indent. Body blocks retain normal styles.
+                    p = doc.add_paragraph()
+                    p.paragraph_format.left_indent = Mm(5 * (depth + 1))
+                    p.paragraph_format.keep_with_next = True
+                    inline(p, c, bold=True)
+                    for run in p.runs:
+                        run.font.color.rgb = RGBColor.from_string(callout[1])
+                else:
+                    block(c, depth + (n.tag == "blockquote"))
+                first = False
         elif n.tag in {"dt", "dd"}:
             # Keep definitions as ordinary editable Word paragraphs. Preserve
             # loose definition paragraphs and nested block content in order.

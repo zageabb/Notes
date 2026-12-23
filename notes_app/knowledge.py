@@ -10,7 +10,7 @@ import hashlib
 import re
 from pathlib import Path
 
-REGISTRY_VERSION = "1.11"
+REGISTRY_VERSION = "1.12"
 # Each row states the actual Notes v3 authoring and preview contract.
 # Markdown export preserves source, not a guarantee of third-party rendering.
 CAPABILITIES = (
@@ -23,7 +23,7 @@ CAPABILITIES = (
     ("links-images", "Links and images", "partial", "partial", "Sanitized links/images; relative files are not automatically imported; linked PNG/JPEG attachments from the same document can be embedded in Formatted export. Custom heading anchors and sizing are not guaranteed."),
     ("code", "Fenced code and highlighting", "supported", "supported", "Insert → Code block; known languages highlighted locally, source is never executed."),
     ("quotes", "Block quotes and horizontal rules", "supported", "supported", "Standard Markdown."),
-    ("callouts", "GFM-style callouts", "partial", "unsupported", "Source and ordinary blockquote text retained; no dedicated callout styling."),
+    ("callouts", "GFM-style callouts", "supported", "supported", "Start a blockquote with a standalone > [!NOTE], > [!TIP], > [!IMPORTANT], > [!WARNING] or > [!CAUTION] line, followed by quoted content. Preview and HTML/PDF use labelled static callouts; Word uses editable bold, coloured labels and indented body paragraphs for block-level callouts. Unknown markers remain ordinary quotes. No collapsible callouts, custom styles or guaranteed complex nesting fidelity."),
     ("mermaid", "Mermaid diagrams", "supported", "supported", "Insert → Mermaid; local strict renderer; Formatted export can embed raster diagrams; invalid or unsupported diagrams retain source."),
     ("graphviz", "Graphviz DOT", "supported", "unsupported", "Insert → Graphviz source; graphical renderer deferred."),
     ("math", "Fenced display equations", "supported", "supported", "Insert → Equation; use a fenced math block with KaTeX-compatible TeX, no dollar delimiters. Formatted export can rasterize native MathML."),
@@ -56,6 +56,7 @@ EXPORT_SUPPORT = {
     "links-images": ("partial", "partial", "partial"),
     "code": ("partial", "partial", "partial"),
     "quotes": ("partial", "supported", "supported"),
+    "callouts": ("partial", "partial", "supported"),
     "mermaid": ("partial", "partial", "partial"),
     "graphviz": ("partial", "partial", "partial"),
     "math": ("partial", "partial", "partial"),

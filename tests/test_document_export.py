@@ -177,3 +177,20 @@ def test_extended_inline_formatting_survives_markdown_exports():
     with fitz.open(stream=export_document("Fixture", source, "pdf"), filetype="pdf") as pdf:
         text = "".join("".join(p.get_text().split()) for p in pdf)
         assert "ReviewnowunderlineH2Ox3." in text
+
+
+def test_markdown_callouts_survive_formatted_exports():
+    from docx.shared import RGBColor
+    source = "> [!WARNING]\n> Inspect **panel**.\n>\n> - Record result.\n\n> Ordinary quote."
+    html = export_document("Fixture", source, "html").decode()
+    assert '<blockquote class="notes-callout-warning">' in html
+    assert "<strong>Warning</strong>" in html
+    assert "Inspect <strong>panel</strong>." in html
+    doc = Document(BytesIO(export_document("Fixture", source, "docx")))
+    label = next(p for p in doc.paragraphs if p.text == "Warning")
+    assert label.runs[0].bold and label.runs[0].font.color.rgb == RGBColor.from_string("965B09")
+    assert any(p.text == "Inspect panel." for p in doc.paragraphs)
+    assert any("Record result." in p.text for p in doc.paragraphs)
+    with fitz.open(stream=export_document("Fixture", source, "pdf"), filetype="pdf") as pdf:
+        text = "\n".join(p.get_text() for p in pdf)
+        assert all(word in text for word in ("Warning", "Inspect panel.", "Record result.", "Ordinary quote."))

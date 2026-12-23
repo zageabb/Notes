@@ -911,5 +911,24 @@ Implementation: explicit <mark>, <u>, <sub>, <sup> inline tags and bounded singl
 Evidence:
 - Files: notes_app/markdown_formatting.py, services.py, document_export.py, knowledge.py; frontend/src/style.css; tests/test_markdown_formatting.py, test_document_export.py, test_app.py, test_knowledge.py; frontend/tests/browser-smoke.mjs.
 - Local: 14 focused Python tests (2 added) and two real Markdown parser-to-export regressions (including prior footnotes) passed, using upstream Python-Markdown 3.11.4 in temporary test files and real DOCX/PDF engines, with Flask and Bleach imports isolated. Actual parser confirmed nested emphasis, escapes and literal inline code. 19 focused frontend unit tests, Python compilation and browser script syntax passed. Actual sanitizer, full application/build, browser normal/comparison and visual acceptance remain pending; added API and browser regressions.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed on a46e19e337b428d71351939b63583a27f4bc181f; PR #49 merged at dcd203c59816d549c538a0ff7fecf92675bbec2a.
 - [ ] Independent UDA, browser and Word/PDF visual acceptance. Further standards, interactive task toggles and complete renderer parity remain future work.
+
+
+### DEV-037 — Notes 3 Phase 3D.6: labelled Markdown callouts
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: Medium
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev037-callouts
+Depends on: DEV-004/016, DEV-036 merged.
+Integration status: focused tests and actual Markdown-to-Word/PDF rendering passed; sanitized API/build and independent browser/UDA/visual acceptance pending.
+
+Requirement: label and style five conventional Markdown callout types in normal/comparison preview and formatted exports, without changing authoritative Markdown.
+
+Implementation: recognize standalone [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] case-insensitively on the first line of a parsed blockquote before inline resolution. Preserve ordinary quotes, unknown/escaped/code markers, list and paragraph content. Python-Markdown normally combines adjacent blockquotes across unquoted blank lines; a narrowly scoped subclass of its existing quote processor maintains a boundary when one side is a callout while retaining quoted blank lines and ordinary quote merging. Insert fixed bold labels and exact allowlisted blockquote classes. Both sanitizers permit only those classes and no arbitrary attributes or styling on quotes. Shared CSS gives distinct accent colours in both themes; HTML/PDF use semantic quotes and compatible fixed CSS; Word uses editable bold coloured label paragraphs, indentation and keep-with-next. Nested complex layout and PDF visual fidelity are not guaranteed; no custom titles or collapsible state. Registry v1.12 documents syntax for the AI. No new dependencies, schema, authorization, CI container or deployment changes.
+
+Evidence:
+- Files: notes_app/callouts.py, services.py, document_export.py, knowledge.py; frontend/src/style.css; tests/test_callouts.py, test_document_export.py, test_app.py, test_knowledge.py; frontend/tests/browser-smoke.mjs.
+- Local: 17 focused Python tests (3 added), three actual Markdown parser-to-export regression cases (callout, footnotes, extended formatting), and five adjacent callout parser checks passed using upstream Python-Markdown 3.11.4 temporary source and real DOCX/PDF engines with Flask/Bleach imports isolated. Initial parser investigation exposed adjacent blockquote merging and MuPDF rejection of an attribute-prefix CSS selector; corrected both and reran without those errors. Added actual API boundary, sanitizer, export and browser cases for CI and independent acceptance. 19 focused frontend unit tests, Python compilation and browser script syntax passed. Full integrated API/build/visual and UDA acceptance pending.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent normal/comparison browser, UDA and visual acceptance.
