@@ -548,3 +548,24 @@ Add the boolean `open` attribute to start expanded. Expand/collapse in preview i
 Put `[TOC]` on a standalone top-level line with blank lines before and after it. Notes generates a static hierarchical contents list from up to 200 top-level headings in document order. Only the first marker is interpreted. Empty headings are omitted and long entries are shortened without changing the heading source. Notes v3 preview and comparison have clickable entries scoped to their own pane; standalone HTML has local heading anchors. Word exports include a native TOC field with a cached linked list and internal bookmarks. In Word, use Update Field / Update entire table to recalculate headings and page numbers after opening or editing. The updated table uses Word Heading 1–6 styles, which may include nested headings or headings beyond the initial 200-entry limit. PDF exports include internal links and a hierarchical bookmark outline at actual rendered destinations. The PDF contents list does not print page numbers. Notes v2 retains a static list.
 
 Put `[PAGEBREAK]` on its own top-level line between content blocks, with blank lines around it. Preview shows a labelled separator; Word/PDF and printed HTML begin the subsequent content on a new page. Leading, trailing and adjacent markers stay literal. Code, escaped syntax and markers inside lists/quotes remain literal. The original Markdown is unchanged.
+
+### Document metadata (DEV-042)
+
+Place simple YAML front matter at the beginning of the Markdown source:
+
+```yaml
+---
+title: Panel inspection report
+author: Gez
+subject: Electrical inspection
+description: Record of inspection results
+keywords: inspection, safety
+date: 2026-12-23
+version: "2.1"
+status: Draft
+---
+```
+
+Use one lowercase key per line, a single text value (up to 255 characters), and a closing `---` line. Supported keys are exactly those shown; all are optional. Use ISO dates and comma-separated keywords; single quoted text and JSON-compatible double quoted text are supported. Nested YAML, arrays, tags/aliases, comments, duplicate keys and malformed or oversized headers are not interpreted; the whole block stays ordinary Markdown. Header limit is 4096 characters. No general YAML parser or new dependency is used.
+
+The rendered preview and formatted documents show a property table. HTML also embeds metadata tags. Word sets native title, author, subject, comments, keywords, version and content status; PDF sets title, author, subject and keywords. Other supplied values remain visible in the table; the date is not used to falsify file creation/modified timestamps. The library title stays the visible export heading and note identity; the declared title is an exported file property. Metadata never changes note title, tags, access, owner, stored content or revision state. Markdown download preserves recognized front matter at the beginning and inserts the library title after it. Edit the Markdown source to change properties, or explicitly approve an AI proposal as usual.

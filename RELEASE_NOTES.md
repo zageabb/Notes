@@ -4,6 +4,8 @@
 
 ### Added
 
+- Bounded scalar YAML front matter with document property tables and native HTML/Word/PDF file metadata.
+
 - Updateable native Word contents fields with cached links; PDF contents links and heading bookmarks.
 
 - Clickable contents entries in v3 preview/comparison and standalone HTML exports.
