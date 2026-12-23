@@ -1094,5 +1094,18 @@ Implementation: Print layout toolbar action opens a read-only split settings/pre
 Evidence:
 - Files: notes_app/print_preview.py, routes.py, knowledge.py; frontend/src/printPreview.ts, printPreview.test.ts, ExportDialog.tsx, main.tsx, style.css, workspace.test.ts; frontend/tests/browser-smoke.mjs; tests/test_print_preview.py, test_export_graphics.py, test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md.
 - Local: 33 focused Python tests with real Word/PDF engines and synthetic trees (Flask/Bleach isolated), 27 focused Node TypeScript tests, Python compilation and browser script syntax passed. Verified real landscape two-page cover/body raster, page bounds and distinct images; exact snapshot and bounded PNG response metadata; added API stale revision, invalid page, scoped note and no-mutation tests plus browser first/next page and settings invalidation flow. The restarted local partial environment lacks the full app dependencies and temporary Markdown parser source, so no actual parser-to-export, full frontend build/API/browser or independent visual/UDA acceptance claimed this increment.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed at 754fa5391018d764646cc4dd8452251280ee6306; PR #59 merged at fe46a572733348b8dd764215d641437e0ccfff5b.
 - [ ] Independent actual PDF/preview comparison, browser/UDA acceptance and long-document performance.
+
+### DEV-047 — Notes 3 Phase 4A.4.2D: corporate logo and cover metadata summary
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev047-corporate-logo
+Depends on: DEV-046 merged.
+
+Implementation: select one explicit local PNG/JPEG raster up to 1 MiB and normalized 1200 px edge, using the existing image normalizer and aggregate graphics budget. No remote fetch, file path or executable image. Render bounded logo on cover or first page using HTML embedded PNG, native Word image and PDF raster archive; optional cover summary uses declared subject, author, date, version and status, shortened on the cover only. Both choices are temporary dialog settings, not saved in profiles. Print-layout snapshot invalidation includes logo and summary. Quick export, source and existing profiles remain unchanged. No recurring header logo, uploaded Word templates, schema, permissions, dependencies, container or deployment changes.
+
+Evidence: 35 focused Python tests passed with actual Word/PDF and synthetic trees (Flask/Bleach isolated), including new logo, cover, raster preview and invalid input regressions. 28 focused Node TypeScript tests, Python compilation and browser script syntax passed. Added scoped API and browser regressions for independent acceptance. Registry v1.22. Full app build/API/browser and independent visual acceptance not performed locally.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent browser, Word/PDF/HTML visual and UDA acceptance.

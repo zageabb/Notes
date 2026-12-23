@@ -469,6 +469,9 @@ try {
  const printDialog=page.getByRole('dialog',{name:'Formatted export'});
  await printDialog.getByLabel('Page orientation').selectOption('landscape');
  await printDialog.getByLabel('Separate cover page').check();
+ await printDialog.getByLabel('Corporate logo').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAD0lEQVR4nGOIwgEYhpYEAGBOQ4Fu9qW8AAAAAElFTkSuQmCC','base64')});
+ await printDialog.getByRole('img',{name:'Selected logo file'}).waitFor();
+ await printDialog.getByLabel('Include metadata summary on cover').check();
  page.once('dialog',d=>d.accept());
  await printDialog.getByRole('button',{name:'Generate print preview',exact:true}).click();
  const printPane=printDialog.getByRole('region',{name:'Print preview'});

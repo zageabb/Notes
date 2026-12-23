@@ -171,6 +171,7 @@ class Layout:
     font: str = "default"
     body_size: int = 0
     cover_alignment: str = "left"
+    cover_details: bool = False
 
     @property
     def appearance(self):
@@ -184,7 +185,7 @@ class Layout:
 
 
 def parse_layout(value):
-    if not isinstance(value, dict) or set(value) - {"paper", "orientation", "margin_mm", "running_header", "page_numbers", "profile", "cover", "brand", "footer", "accent", "table_tint", "font", "body_size", "cover_alignment"}:
+    if not isinstance(value, dict) or set(value) - {"paper", "orientation", "margin_mm", "running_header", "page_numbers", "profile", "cover", "brand", "footer", "accent", "table_tint", "font", "body_size", "cover_alignment", "cover_details"}:
         raise ExportError("Invalid export layout.")
     result = Layout(**value)
     if (result.paper not in ("a4", "letter") or result.orientation not in ("portrait", "landscape")
@@ -195,7 +196,7 @@ def parse_layout(value):
             or not valid_colour(result.accent, "FFFFFF") or not valid_colour(result.table_tint, "182536")
             or not isinstance(result.font, str) or result.font not in FONT_CHOICES
             or type(result.body_size) is not int or result.body_size not in (0, 9, 10, 11, 12, 13, 14)
-            or result.cover_alignment not in ("left", "center")):
+            or result.cover_alignment not in ("left", "center") or type(result.cover_details) is not bool):
         raise ExportError("Invalid export layout.")
     return result
 
@@ -370,15 +371,34 @@ def profile_css(layout):
             ".notes-export-footer{font-size:9pt;border-top:1px solid #aebdca;padding-top:8pt}")
 
 
-def export_heading(title, layout):
+def logo_size(logo):
+    scale = min(0.75, 120 / logo.width, 60 / logo.height)
+    return logo.width * scale, logo.height * scale
+
+
+def cover_summary(layout, metadata):
+    if not layout.cover or not layout.cover_details or not metadata:
+        return []
+    labels = {"subject": "Subject", "author": "Author", "date": "Date", "version": "Version", "status": "Status"}
+    return [f"{label}: {metadata[key][:80]}" + ("…" if len(metadata[key]) > 80 else "")
+            for key, label in labels.items() if key in metadata]
+
+
+def export_heading(title, layout, metadata=None, logo=None, pdf=False):
     brand = f'<p class="notes-export-brand">{escape(layout.brand)}</p>' if layout.brand else ""
     heading = f"<h1>{escape(title)}</h1>"
+    logo_html = ""
+    if logo:
+        src = "corporate-logo.png" if pdf else "data:image/png;base64," + base64.b64encode(logo.data).decode("ascii")
+        w, h = logo_size(logo)
+        logo_html = f'<p><img src="{src}" alt="Corporate logo" style="width:{w:.2f}pt;height:{h:.2f}pt"></p>'
     if layout.cover:
-        return f'<div class="notes-export-cover">{brand}{heading}</div><div class="notes-page-break"></div>'
-    return brand + heading
+        summary = "".join(f"<p>{escape(line)}</p>" for line in cover_summary(layout, metadata))
+        return f'<div class="notes-export-cover">{logo_html}{brand}{heading}{summary}</div><div class="notes-page-break"></div>'
+    return logo_html + brand + heading
 
 
-def html_document(title, root, layout=Layout(), enhanced=False, metadata=None):
+def html_document(title, root, layout=Layout(), enhanced=False, metadata=None, logo=None):
     meta = "".join(f'<meta name="{key}" content="{escape(value, quote=True)}">' for key, value in (metadata or {}).items())
     footer = f'<p class="notes-export-footer">{escape(layout.footer)}</p>' if layout.footer else ""
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
@@ -387,7 +407,7 @@ def html_document(title, root, layout=Layout(), enhanced=False, metadata=None):
             f'{meta}<title>{escape(title)}</title><style>{CSS}{profile_css(layout)}body{{max-width:900px;margin:32px auto;padding:0 24px}}img{{object-fit:contain;vertical-align:middle}}'
             f'@page{{size:{layout.paper} {layout.orientation};margin:{layout.margin_mm}mm}}'
             '@media print{body{margin:0;padding:0}}</style></head><body>'
-            f'{export_heading(title, layout)}<p class="notice">{GRAPHIC_NOTICE if enhanced else NOTICE}</p>{html_node(root, layout=layout, toc_links=html_toc_links(root))}{footer}</body></html>').encode()
+            f'{export_heading(title, layout, metadata, logo)}<p class="notice">{GRAPHIC_NOTICE if enhanced else NOTICE}</p>{html_node(root, layout=layout, toc_links=html_toc_links(root))}{footer}</body></html>').encode()
 
 
 def rows_of(n):
@@ -403,7 +423,7 @@ def rows_of(n):
     return rows
 
 
-def word_document(title, root, layout=Layout(), enhanced=False, metadata=None):
+def word_document(title, root, layout=Layout(), enhanced=False, metadata=None, logo=None):
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX, WD_TAB_ALIGNMENT
     from docx.enum.section import WD_ORIENT
@@ -440,21 +460,35 @@ def word_document(title, root, layout=Layout(), enhanced=False, metadata=None):
             fonts = style.element.rPr.rFonts
             for attr in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme", "csTheme"):
                 fonts.attrib.pop(qn("w:"+attr), None)
+    if logo:
+        p = doc.add_paragraph()
+        w, h = logo_size(logo)
+        image = p.add_run().add_picture(BytesIO(logo.data), width=Pt(w), height=Pt(h))
+        image._inline.docPr.set("descr", "Corporate logo")
+        if layout.cover:
+            p.paragraph_format.space_before = Pt(45)
+            if layout.cover_alignment == "center":
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     if layout.brand:
         p = doc.add_paragraph()
         run = p.add_run(layout.brand)
         run.bold = True
         run.font.color.rgb = RGBColor.from_string(accent)
         if layout.cover:
-            p.paragraph_format.space_before = Pt(45)
+            if not logo:
+                p.paragraph_format.space_before = Pt(45)
             if layout.cover_alignment == "center":
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p = doc.add_heading(title, 0)
     if layout.cover:
         if layout.cover_alignment == "center":
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        if not layout.brand:
+        if not layout.brand and not logo:
             p.paragraph_format.space_before = Pt(45)
+        for line in cover_summary(layout, metadata):
+            p = doc.add_paragraph(line)
+            if layout.cover_alignment == "center":
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         doc.add_page_break()
     doc.add_paragraph(GRAPHIC_NOTICE if enhanced else NOTICE, style="Caption")
     if layout.running_header:
@@ -703,11 +737,11 @@ def word_document(title, root, layout=Layout(), enhanced=False, metadata=None):
     return out.getvalue()
 
 
-def pdf_document(title, root, layout=Layout(), enhanced=False, metadata=None):
+def pdf_document(title, root, layout=Layout(), enhanced=False, metadata=None, logo=None):
     import fitz
     # Only internally generated HTML and in-memory, normalized PNG assets.
     toc_links = html_toc_links(root)
-    body = f"{export_heading(title, layout)}<p class='notice'>{GRAPHIC_NOTICE if enhanced else NOTICE}</p>{html_node(root, True, layout, toc_links)}"
+    body = f"{export_heading(title, layout, metadata, logo, pdf=True)}<p class='notice'>{GRAPHIC_NOTICE if enhanced else NOTICE}</p>{html_node(root, True, layout, toc_links)}"
     headings = {toc_links[id(n)]: n for n in root.children if isinstance(n, Node)
                 and re.fullmatch(r"h[1-6]", n.tag) and id(n) in toc_links}
     destinations = {}
@@ -722,6 +756,9 @@ def pdf_document(title, root, layout=Layout(), enhanced=False, metadata=None):
 
     archive = fitz.Archive()
     count = 0
+    if logo:
+        archive.add(logo.data, "corporate-logo.png")
+        count = 1
     def add_assets(n):
         nonlocal count
         if not isinstance(n, Node):
@@ -820,14 +857,18 @@ def pdf_document(title, root, layout=Layout(), enhanced=False, metadata=None):
     return data
 
 
-def export_document(title, content, fmt, *, layout=Layout(), assets=None, load_attachment=None):
+def export_document(title, content, fmt, *, layout=Layout(), assets=None, load_attachment=None, logo=None):
     # XML 1.0-incompatible control characters also cannot be emitted to Word.
     if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", title + content):
         raise ExportError("Document contains unsupported control characters. Use Markdown export.")
     root = model(content)
     metadata, _ = split_front_matter(content)
+    raster_logo = None
+    if logo is not None:
+        from .export_graphics import normalize_logo
+        raster_logo = normalize_logo(logo)
     if assets is not None:
         from .export_graphics import attach_graphics
-        attach_graphics(root, assets, load_attachment or (lambda _: None))
-    return {"html": html_document, "docx": word_document, "pdf": pdf_document}[fmt](title, root, layout, assets is not None, metadata)
+        attach_graphics(root, assets, load_attachment or (lambda _: None), reserved_bytes=len(raster_logo.data) if raster_logo else 0)
+    return {"html": html_document, "docx": word_document, "pdf": pdf_document}[fmt](title, root, layout, assets is not None, metadata, raster_logo)
 

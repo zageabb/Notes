@@ -16,6 +16,8 @@ MAX_ASSETS = 16
 MAX_IMAGE_BYTES = 4 * 1024 * 1024
 MAX_TOTAL_BYTES = 12 * 1024 * 1024
 MAX_PIXELS = 4_000_000
+MAX_LOGO_BYTES = 1024 * 1024
+MAX_LOGO_EDGE = 1200
 
 
 @dataclass(frozen=True)
@@ -55,6 +57,22 @@ def normalize_image(data, *, png_only=False):
         raise ExportError("Invalid raster image.") from None
 
 
+def normalize_logo(encoded):
+    """One explicit corporate raster, never a URL, path or executable image."""
+    if not isinstance(encoded, str) or not encoded or len(encoded) > ((MAX_LOGO_BYTES+2)//3)*4:
+        raise ExportError("Logo must be a PNG or JPEG up to 1 MiB.")
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except (ValueError, TypeError):
+        raise ExportError("Invalid base64 logo.") from None
+    if len(data) > MAX_LOGO_BYTES:
+        raise ExportError("Logo exceeds 1 MiB.")
+    raster = normalize_image(data)
+    if max(raster.width, raster.height) > MAX_LOGO_EDGE or len(raster.data) > MAX_LOGO_BYTES:
+        raise ExportError("Normalized logo exceeds 1200 px or 1 MiB.")
+    return raster
+
+
 def revision_token(note_id, title, content, updated_at):
     return hashlib.sha256(json.dumps([note_id, title, content, updated_at], ensure_ascii=False).encode()).hexdigest()
 
@@ -88,7 +106,7 @@ def manifest(content):
             max(0, len(nodes)-MAX_ASSETS))
 
 
-def attach_graphics(root, assets, load_attachment):
+def attach_graphics(root, assets, load_attachment, *, reserved_bytes=0):
     """Apply browser-rendered technical blocks only at known indexes.
     Attachment bytes originate solely from the scoped server-side resolver.
     """
@@ -97,7 +115,7 @@ def attach_graphics(root, assets, load_attachment):
     nodes = dict(list(candidates(root).items())[:MAX_ASSETS])
     if any(key not in nodes or nodes[key][1] == "attachment" for key in assets):
         raise ExportError("Graphic does not match a renderable saved block.")
-    total = 0
+    total = reserved_bytes
     # Re-encode all received images before using them; renderer input is not trusted.
     for key, (n, kind) in nodes.items():
         if kind == "attachment":

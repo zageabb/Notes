@@ -1388,7 +1388,7 @@ def export_enhanced(note_id, fmt):
         return jsonify(error="Export graphics request exceeds 18 MiB."), 413
     data = request.get_json(silent=True)
     expected_fields = {"revision", "assets", "layout", "page"} if preview else {"revision", "assets", "layout"}
-    if not isinstance(data, dict) or set(data) != expected_fields or not isinstance(data["assets"], dict):
+    if not isinstance(data, dict) or set(data) not in (expected_fields, expected_fields | {"logo"}) or not isinstance(data["assets"], dict) or ("logo" in data and not isinstance(data["logo"], str)):
         return jsonify(error="Invalid enhanced export request."), 400
     if preview and not valid_preview_page(data["page"]):
         return jsonify(error="Invalid print preview page."), 422
@@ -1412,7 +1412,7 @@ def export_enhanced(note_id, fmt):
 
     try:
         body = export_document(note.title, note.content or "", "pdf" if preview else fmt, layout=parse_layout(data["layout"]),
-                               assets=data["assets"], load_attachment=load_attachment)
+                               assets=data["assets"], load_attachment=load_attachment, logo=data.get("logo"))
         if preview:
             body, page_count = preview_page(body, data["page"])
     except ExportError as exc:

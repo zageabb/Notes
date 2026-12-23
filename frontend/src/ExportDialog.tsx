@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {api,url,type Note} from './workspace';
 import {renderExportBlock,type ExportBlock} from './exportGraphics';
 import {printSnapshotKey,previewPageInfo,previewMaxBytes} from './printPreview';
+import {encodeLogo,maxLogoBytes} from './exportLogo';
 import {decodeLibrary,emptyProfiles,profileStorageKey,saveProfile,deleteProfile,setDefaultProfile,importProfiles,writeProfiles,profileBytes,profileAppearance,previewFonts,validColour,type ExportSettings,type ExportProfileLibrary} from './exportProfiles';
 
 type Mermaid=typeof import('mermaid').default;
@@ -11,6 +12,8 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
   const [header,setHeader]=useState(false),[numbers,setNumbers]=useState(false),[graphics,setGraphics]=useState(true);
   const [profile,setProfile]=useState('standard'),[cover,setCover]=useState(false),[brand,setBrand]=useState(''),[footer,setFooter]=useState('');
   const [accent,setAccent]=useState(''),[tableTint,setTableTint]=useState(''),[font,setFont]=useState('default'),[bodySize,setBodySize]=useState(0),[coverAlignment,setCoverAlignment]=useState('left');
+  const [logo,setLogo]=useState<{name:string;base64:string;mime:string}|null>(null),[logoBusy,setLogoBusy]=useState(false),[logoError,setLogoError]=useState('');
+  const [logoRevision,setLogoRevision]=useState(0),[coverDetails,setCoverDetails]=useState(false);
   const [busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState('');
   const [showPrint,setShowPrint]=useState(printLayout);
   const [printPage,setPrintPage]=useState<{src:string;page:number;count:number;key:string}|null>(null);
@@ -22,7 +25,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
   const storageKey=profileStorageKey(new URL('.',document.baseURI).pathname,identity);
   const canSave=!!storageKey&&loadedScope===storageKey&&!busy;
   const settings:ExportSettings={format,paper,orientation,margin,header,numbers,graphics,profile,cover,brand,footer,accent,tableTint,font,bodySize,coverAlignment};
-  const printKey=printSnapshotKey(note.id,note.updated_at,settings);
+  const printKey=printSnapshotKey(note.id,note.updated_at,settings)+JSON.stringify([logoRevision,coverDetails]);
   const currentPrint=printPage?.key===printKey?printPage:null;
   useEffect(()=>()=>{if(printPage)URL.revokeObjectURL(printPage.src)},[printPage]);
   const appearance=profileAppearance[profile]??profileAppearance.standard;
@@ -80,10 +83,19 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
       changeLibrary(()=>importProfiles(library,incoming),'Export profiles imported. Defaults were not changed.');
     }catch(e){setProfileError(e instanceof Error?e.message:String(e))}
   }
+  async function selectLogo(file:File|undefined){
+    if(!file||logoBusy||busy)return;
+    setLogo(null);setLogoError('');setLogoRevision(v=>v+1);
+    if(file.size>maxLogoBytes){setLogoError('Logo exceeds 1 MiB.');return}
+    setLogoBusy(true);
+    try{setLogo({name:file.name,...encodeLogo(new Uint8Array(await file.arrayBuffer()))})}
+    catch(e){setLogoError(e instanceof Error?e.message:String(e))}
+    finally{setLogoBusy(false)}
+  }
   const running=useRef(false);
   useEffect(()=>{ref.current?.showModal()},[]);
   async function build(page:number|null){
-    if(running.current||colourError)return;
+    if(running.current||colourError||logoBusy)return;
     const preview=page!==null;
     if(preview){setShowPrint(true);setPrintPage(null)}
     running.current=true;setBusy(true);setError('');setStatus('Preparing saved document…');
@@ -105,7 +117,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
         if(preview)prepared.current=snapshot;
       }
       setStatus(preview?'Rendering print preview…':'Building '+format.toUpperCase()+'…');
-      const response=await fetch(url('api/v3/export/'+note.id+'/'+(preview?'preview':format)),{method:'POST',headers:{'Content-Type':'application/json','X-Notes-Request':'1'},body:JSON.stringify({revision:snapshot.revision,assets:snapshot.assets,layout:{paper,orientation,margin_mm:margin,running_header:(preview||format!=='html')&&header,page_numbers:(preview||format!=='html')&&numbers,profile,cover,brand,footer,accent,table_tint:tableTint,font,body_size:bodySize,cover_alignment:coverAlignment},...(preview?{page}:{})})});
+      const response=await fetch(url('api/v3/export/'+note.id+'/'+(preview?'preview':format)),{method:'POST',headers:{'Content-Type':'application/json','X-Notes-Request':'1'},body:JSON.stringify({revision:snapshot.revision,assets:snapshot.assets,layout:{paper,orientation,margin_mm:margin,running_header:(preview||format!=='html')&&header,page_numbers:(preview||format!=='html')&&numbers,profile,cover,brand,footer,accent,table_tint:tableTint,font,body_size:bodySize,cover_alignment:coverAlignment,cover_details:coverDetails},...(preview?{page}:{}),...(logo?{logo:logo.base64}:{})})});
       if(!response.ok){const data=await response.json().catch(()=>null);if(preview||response.status===409){prepared.current=null;setPrintPage(null)}throw new Error(data?.error||'Export failed ('+response.status+')')}
       if(preview){
         const info=previewPageInfo(response.headers,page!);
@@ -157,6 +169,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
         {colourError&&<p role="alert" className="notice">Choose a darker heading colour or lighter table header colour for readable contrast.</p>}
         <div className="export-style-sample" aria-label="Export style sample" style={{fontFamily:previewFonts[font],fontSize:(bodySize||appearance.size)+'pt'}}>
           <div style={{textAlign:cover&&coverAlignment==='center'?'center':'left'}}>
+            {logo&&<img className="export-logo-sample" src={'data:'+logo.mime+';base64,'+logo.base64} alt="Selected corporate logo"/>}
             {brand&&<div style={{color:'#'+(accent||appearance.accent),fontWeight:600}}>{brand}</div>}
             <h3 style={{color:'#'+(accent||appearance.accent)}}>{note.title}</h3>
           </div>
@@ -167,6 +180,11 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
         <p className="import-hint">Style sample only. Use Generate print preview for actual PDF pages; the main Markdown preview is unchanged.</p>
       </details>
       <label className="workspace-confirm"><input type="checkbox" disabled={busy} checked={cover} onChange={e=>setCover(e.target.checked)}/>Separate cover page</label>
+      <label className="workspace-confirm"><input type="checkbox" disabled={busy||!cover} checked={cover&&coverDetails} onChange={e=>setCoverDetails(e.target.checked)}/>Include metadata summary on cover</label>
+      <label>Corporate logo (PNG/JPEG)<input type="file" aria-label="Corporate logo" accept="image/png,image/jpeg" disabled={busy||logoBusy} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';void selectLogo(file)}}/></label>
+      {logo&&<div className="export-logo-selection"><img className="export-logo-sample" src={'data:'+logo.mime+';base64,'+logo.base64} alt="Selected logo file"/><span>{logo.name}</span><button type="button" disabled={busy||logoBusy} onClick={()=>{setLogo(null);setLogoRevision(v=>v+1);setLogoError('')}}>Remove logo</button></div>}
+      {logoError&&<p role="alert" className="notice">{logoError}</p>}
+      <p className="import-hint">Logo: up to 1 MiB and 1200 px per edge after validation. Logo and cover summary apply to this export only; no image is stored in saved profiles.</p>
       <label>Organisation / branding<input aria-label="Organisation / branding" disabled={busy} maxLength={60} pattern="[ -~]*" value={brand} onChange={e=>setBrand(e.target.value)} placeholder="Optional"/></label>
       <label>Footer text<input aria-label="Footer text" disabled={busy} maxLength={60} pattern="[ -~]*" value={footer} onChange={e=>setFooter(e.target.value)} placeholder="Optional"/></label>
       <p className="import-hint">Branding and footer: up to 60 printable ASCII characters. HTML includes a static footer; Word and PDF repeat it on each page. These options apply to this export unless saved in a profile.</p>
@@ -178,14 +196,14 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
       <label className="workspace-confirm"><input type="checkbox" disabled={busy} checked={graphics} onChange={e=>setGraphics(e.target.checked)}/>Render Mermaid and equations (display and inline)</label>
       <p className="import-hint">PNG/JPEG images linked from this document’s attachments are embedded automatically, within 16 eligible graphics (blocks and attachments first) (4 MiB each, 12 MiB combined). Unsupported or unavailable blocks retain source or image descriptions. No external images are downloaded.</p>
       {status&&<p role="status">{status}</p>}{error&&<p role="alert" className="notice">{error}</p>}
-      <div className="actions"><button type="button" disabled={busy||colourError} onClick={()=>void build(1)}>Generate print preview</button><button type="submit" className="primary" disabled={busy||colourError}>{busy?'Exporting…':'Download'}</button><button type="button" disabled={busy} onClick={onClose}>Close</button></div>
+      <div className="actions"><button type="button" disabled={busy||colourError||logoBusy} onClick={()=>void build(1)}>Generate print preview</button><button type="submit" className="primary" disabled={busy||colourError||logoBusy}>{busy?'Exporting…':'Download'}</button><button type="button" disabled={busy} onClick={onClose}>Close</button></div>
     </form>
     {showPrint&&<section className="print-layout-pane" aria-label="Print preview">
       <div className="print-layout-toolbar">
         <strong>PDF print preview</strong>
-        <button type="button" disabled={busy||!currentPrint||currentPrint.page<=1} onClick={()=>void build(currentPrint!.page-1)}>Previous page</button>
+        <button type="button" disabled={busy||logoBusy||!currentPrint||currentPrint.page<=1} onClick={()=>void build(currentPrint!.page-1)}>Previous page</button>
         <span>{currentPrint?'Page '+currentPrint.page+' of '+currentPrint.count:'No current preview'}</span>
-        <button type="button" disabled={busy||!currentPrint||currentPrint.page>=currentPrint.count} onClick={()=>void build(currentPrint!.page+1)}>Next page</button>
+        <button type="button" disabled={busy||logoBusy||!currentPrint||currentPrint.page>=currentPrint.count} onClick={()=>void build(currentPrint!.page+1)}>Next page</button>
       </div>
       <p className="import-hint">Actual PDF renderer, saved document only. Word and HTML pagination may differ. Change options, then generate again.</p>
       <div className="print-layout-sheet" aria-busy={busy}>
