@@ -474,3 +474,18 @@ def test_toc_navigation_keys_are_local_and_canonical(client):
     assert '<h1 data-notes-heading="2">Repeated</h1>' in html
     assert 'data-notes-heading="999"' not in html and 'id="untrusted"' not in html
     assert 'href="#notes-heading' not in html
+
+
+def test_metadata_preview_and_markdown_export_preserve_source(client):
+    source = '---\nauthor: "<img src=x onerror=alert(1)>"\nversion: 2.1\n---\n\n# Body\n'
+    html = client.post("/api/markdown/render", json={"content": source}).get_json()["html"]
+    assert "<th>Author</th>" in html and "&lt;img" in html
+    assert "<img" not in html and "<h1>Body</h1>" in html
+    unsupported = "---\nauthor: [A, B]\n---\nBody"
+    fallback = client.post("/api/markdown/render", json={"content": unsupported}).get_json()["html"]
+    assert "author: [A, B]" in fallback and "Document property" not in fallback
+    note = client.post("/api/notes", json={"title": "Metadata fixture", "content": source}).get_json()
+    exported = client.get(f"/export/note/{note['id']}.md").get_data(as_text=True)
+    assert exported.startswith(source.split("\n\n# Body")[0])
+    assert "# Metadata fixture" in exported and "# Body" in exported
+    assert client.get(f"/api/notes/{note['id']}").get_json()["content"] == source

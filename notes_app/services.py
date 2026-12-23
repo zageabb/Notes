@@ -25,6 +25,7 @@ from .task_lists import task_list_extension
 from .footnotes import static_footnote_extension
 from .callouts import callout_extension, callout_attribute
 from .document_layout import document_layout_extension, heading_attribute, toc_span_attribute
+from .document_metadata import split_front_matter, metadata_html
 from .models import Account, Attachment, Note, NoteRevision, Notebook, Section, Tag, Workspace, WorkspaceMembership, WorkspaceAccessPlanEvent, db
 
 
@@ -369,8 +370,9 @@ def search_notes_for_ai(question: str, limit: int = 12) -> list[Note]:
 
 
 def render_markdown(source: str) -> str:
-    html = markdown.markdown(
-        source or "",
+    fields, body = split_front_matter(source or "")
+    html = metadata_html(fields) + markdown.markdown(
+        body,
         extensions=["fenced_code", "tables", "sane_lists", "def_list", "footnotes", "md_in_html", "nl2br", inline_equation_extension(), strikethrough_extension(), highlight_extension(), task_list_extension(), static_footnote_extension(), callout_extension(), document_layout_extension()],
         extension_configs={"tables": {"use_align_attribute": True}},
     )

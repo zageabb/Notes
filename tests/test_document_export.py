@@ -239,3 +239,29 @@ def test_contents_and_print_break_survive_markdown_exports():
         assert "First page text." in pdf[0].get_text()
         assert "Second page text." not in pdf[0].get_text()
         assert "Second page text." in pdf[1].get_text()
+
+
+def test_front_matter_properties_in_formatted_exports():
+    source = ("---\ntitle: Technical report\nauthor: Gez\nsubject: Inspection\n"
+              "description: Panel report\nkeywords: panel, safety\nversion: 2.1\n"
+              "status: Draft\ndate: 2026-12-23\n---\n\n# Check\n\nBody text.")
+    html = export_document("Library title", source, "html").decode()
+    assert '<meta name="author" content="Gez">' in html
+    assert '<meta name="version" content="2.1">' in html
+    assert '<td>2026-12-23</td>' in html
+    assert "<h1>Library title</h1>" in html
+    doc = Document(BytesIO(export_document("Library title", source, "docx")))
+    assert doc.core_properties.title == "Technical report"
+    assert doc.core_properties.author == "Gez"
+    assert doc.core_properties.subject == "Inspection"
+    assert doc.core_properties.comments == "Panel report"
+    assert doc.core_properties.version == "2.1"
+    assert doc.core_properties.content_status == "Draft"
+    assert any(c.text == "2026-12-23" for table in doc.tables for row in table.rows for c in row.cells)
+    with fitz.open(stream=export_document("Library title", source, "pdf"), filetype="pdf") as pdf:
+        assert pdf.metadata["title"] == "Technical report"
+        assert pdf.metadata["author"] == "Gez"
+        assert pdf.metadata["subject"] == "Inspection"
+        assert pdf.metadata["keywords"] == "panel, safety"
+        text = "\n".join(p.get_text() for p in pdf)
+        assert "Panel report" in text and "2026-12-23" in text and "Body text." in text

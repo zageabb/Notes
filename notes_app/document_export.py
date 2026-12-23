@@ -18,6 +18,7 @@ import unicodedata
 import bleach
 
 from .services import render_markdown
+from .document_metadata import split_front_matter
 from .inline_math import inline_tex
 from .callouts import CALLOUTS, callout_attribute
 from .document_layout import (TOC_CLASS, BREAK_CLASS, HEADING_ATTR, ENTRY_CLASS,
@@ -304,11 +305,12 @@ a {color:#235e89}
 """
 
 
-def html_document(title, root, layout=Layout(), enhanced=False):
+def html_document(title, root, layout=Layout(), enhanced=False, metadata=None):
+    meta = "".join(f'<meta name="{key}" content="{escape(value, quote=True)}">' for key, value in (metadata or {}).items())
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; base-uri \'none\'; form-action \'none\'">'
-            f'<title>{escape(title)}</title><style>{CSS}body{{max-width:900px;margin:32px auto;padding:0 24px}}img{{object-fit:contain;vertical-align:middle}}'
+            f'{meta}<title>{escape(title)}</title><style>{CSS}body{{max-width:900px;margin:32px auto;padding:0 24px}}img{{object-fit:contain;vertical-align:middle}}'
             f'@page{{size:{layout.paper} {layout.orientation};margin:{layout.margin_mm}mm}}'
             '@media print{body{margin:0;padding:0}}</style></head><body>'
             f'<h1>{escape(title)}</h1><p class="notice">{GRAPHIC_NOTICE if enhanced else NOTICE}</p>{html_node(root, layout=layout, toc_links=html_toc_links(root))}</body></html>').encode()
@@ -327,7 +329,7 @@ def rows_of(n):
     return rows
 
 
-def word_document(title, root, layout=Layout(), enhanced=False):
+def word_document(title, root, layout=Layout(), enhanced=False, metadata=None):
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX
     from docx.enum.section import WD_ORIENT
@@ -336,6 +338,13 @@ def word_document(title, root, layout=Layout(), enhanced=False):
     from docx.oxml.ns import qn
 
     doc = Document()
+    if metadata:
+        props = doc.core_properties
+        props.title = metadata.get("title", title)
+        for key, prop in {"author": "author", "subject": "subject", "description": "comments",
+                          "keywords": "keywords", "version": "version", "status": "content_status"}.items():
+            if key in metadata:
+                setattr(props, prop, metadata[key])
     section = doc.sections[0]
     section.orientation = WD_ORIENT.LANDSCAPE if layout.orientation == "landscape" else WD_ORIENT.PORTRAIT
     section.page_width, section.page_height = map(Mm, layout.dimensions)
@@ -579,7 +588,7 @@ def word_document(title, root, layout=Layout(), enhanced=False):
     return out.getvalue()
 
 
-def pdf_document(title, root, layout=Layout(), enhanced=False):
+def pdf_document(title, root, layout=Layout(), enhanced=False, metadata=None):
     import fitz
     # Only internally generated HTML and in-memory, normalized PNG assets.
     toc_links = html_toc_links(root)
@@ -668,7 +677,14 @@ def pdf_document(title, root, layout=Layout(), enhanced=False):
                     dest_page, point = destinations[anchor]
                     result[page_index].insert_link({"kind": fitz.LINK_GOTO, "from": bounds,
                                                     "page": dest_page, "to": point})
-        if destinations or layout.running_header or layout.page_numbers:
+        if metadata:
+            props = dict(result.metadata)
+            props["title"] = metadata.get("title", title)
+            for key in ("author", "subject", "keywords"):
+                if key in metadata:
+                    props[key] = metadata[key]
+            result.set_metadata(props)
+        if metadata or destinations or layout.running_header or layout.page_numbers:
             for idx, p in enumerate(result, 1):
                 if layout.running_header:
                     # Bounded header; full title is retained in document body.
@@ -684,8 +700,9 @@ def export_document(title, content, fmt, *, layout=Layout(), assets=None, load_a
     if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", title + content):
         raise ExportError("Document contains unsupported control characters. Use Markdown export.")
     root = model(content)
+    metadata, _ = split_front_matter(content)
     if assets is not None:
         from .export_graphics import attach_graphics
         attach_graphics(root, assets, load_attachment or (lambda _: None))
-    return {"html": html_document, "docx": word_document, "pdf": pdf_document}[fmt](title, root, layout, assets is not None)
+    return {"html": html_document, "docx": word_document, "pdf": pdf_document}[fmt](title, root, layout, assets is not None, metadata)
 

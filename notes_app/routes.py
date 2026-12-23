@@ -1333,7 +1333,8 @@ def ai_skill():
 @bp.get("/export/note/<int:note_id>.md")
 def export_note(note_id: int):
     note = _note_or_404(note_id)
-    body = f"# {note.title}\n\n{note.content or ''}\n"
+    from .document_metadata import markdown_with_title
+    body = markdown_with_title(note.title, note.content or "")
     return current_app.response_class(
         body,
         mimetype="text/markdown",

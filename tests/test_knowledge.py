@@ -24,6 +24,9 @@ def test_seed_and_runtime_registry_are_versioned():
     assert "own pane" in by_id["toc-page-breaks"]["notes"]
     assert "Update Field" in by_id["toc-page-breaks"]["notes"]
     assert "bookmarks" in by_id["toc-page-breaks"]["notes"]
+    assert by_id["metadata"]["preview"] == "supported"
+    assert by_id["metadata"]["word_export"] == "partial"
+    assert "Library title" in by_id["metadata"]["notes"]
     assert by_id["collapsible"]["html_export"] == "supported"
     assert "always expand" in by_id["collapsible"]["notes"]
     assert by_id["callouts"]["html_export"] == "supported"

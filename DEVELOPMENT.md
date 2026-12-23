@@ -1004,5 +1004,23 @@ Implementation: reuse validated unique generated heading targets. Word creates n
 Evidence:
 - Files: notes_app/document_export.py, knowledge.py; tests/test_document_layout.py, test_document_export.py, test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md.
 - Local: 24 focused Python tests and five real Python-Markdown 3.11.4 parser-to-HTML/Word/PDF regressions passed with real python-docx 1.2.0 and PyMuPDF 1.26.6; Flask/Bleach imports isolated. Verified Word field structure, bookmark pairing, cached links, repeated headings, no-TOC behavior, PDF outline hierarchy and GOTO links on two pages. Python compilation passed. No Word application field refresh or PDF reader visual acceptance performed locally.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed at af78e2fbe19de9214c05f7e27374c416e6856dea; PR #54 merged at 57ecd5e7ba05a3c5b2ecb3354c02e225c33cb0b3.
 - [ ] Independent Word field refresh and link navigation, PDF viewer outline/link and UDA acceptance.
+
+### DEV-042 — Notes 3 Phase 3D.11: source-controlled document metadata
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev042-document-metadata
+Depends on: DEV-041 merged.
+Integration status: focused parser and real formatted export checks passed; ForgeBridge API/build and independent acceptance pending.
+
+Requirement: support explicit front matter as document properties in preview and formatted outputs, without modifying library metadata or introducing a general YAML loader.
+
+Implementation: recognize only an exact opening delimiter at source start and bounded (4096 characters) closing delimiter, one allowlisted lowercase scalar field per line, no duplicate keys or unsupported header items. Supported title, author, subject, description, keywords, ISO date, version and status are text up to 255 characters, with quoted strings and comma-separated keyword text. Unsupported/malformed headers remain entirely ordinary Markdown; no partial consumption, YAML objects, comments, aliases, collections or nested data. Shared preview inserts a safe escaped property table before the rendered body; formatted exports preserve that table. HTML includes escaped metadata tags; Word sets native title, author, subject, comments, keywords, version and content status; PDF sets title, author, subject and keywords. Declared date is visible, not a filesystem or file metadata timestamp. Library title remains the visible export heading and actual note identity, while declared title is a file property; no changes to note title, tags, ownership or saved Markdown. Markdown download inserts the standard library heading after recognized front matter instead of before it. Registry v1.17 explains support for the user and AI. No dependencies, schema, permissions, CI container or deployment changes.
+
+Evidence:
+- Files: notes_app/document_metadata.py, services.py, routes.py, document_export.py, knowledge.py; tests/test_document_metadata.py, test_app.py, test_document_export.py, test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md.
+- Local: 27 focused Python tests and six actual upstream Python-Markdown 3.11.4 parser-to-export regression cases passed, with real Word/PDF engines and Flask/Bleach imports isolated. Verified strict fallback, CRLF source preservation, HTML escaping, native Word/PDF properties and property table. Python compilation passed. API and actual browser/file viewer/UDA acceptance pending.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent preview, Markdown round-trip, formatted file property and UDA acceptance.

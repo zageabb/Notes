@@ -10,7 +10,7 @@ import hashlib
 import re
 from pathlib import Path
 
-REGISTRY_VERSION = "1.16"
+REGISTRY_VERSION = "1.17"
 # Each row states the actual Notes v3 authoring and preview contract.
 # Markdown export preserves source, not a guarantee of third-party rendering.
 CAPABILITIES = (
@@ -32,7 +32,7 @@ CAPABILITIES = (
     ("abbreviations", "Abbreviations and custom dictionaries", "supported", "unsupported", "Review → Custom dictionary allows library/document terminology, abbreviations, POS, meanings, forms and explicit approval, JSON import/export and optional matching AI reference context. Markdown abbreviation markup is unsupported; custom approval is not STE approval. Review → STE vocabulary checks matches against an authorized, user-imported reference; no reference is shipped. Procedural/descriptive profiles add approximate sentence and paragraph lengths, possible passive voice, command/action and ambiguous sense review. An explicit AI rewrite proposal includes before/after findings and must be reviewed before applying. No compliance certification."),
     ("definitions", "Definition lists", "partial", "supported", "Write a term on one line followed by a colon and indentation on the next (e.g. :   Definition). Preview and HTML/PDF use definition lists; Word exports bold terms and indented editable definitions. Complex layout fidelity is not guaranteed."),
     ("collapsible", "Collapsible HTML sections", "partial", "supported", "Use <details markdown=\"1\">, <summary>Title</summary>, blank lines around Markdown body and </details>. Omit open to start collapsed; add open to start expanded. Native preview toggles are temporary, no document mutation. Formatted HTML/Word/PDF always expand all content, including nested sections. No arbitrary attributes, grouping, persistent toggle state or guaranteed complex layout fidelity."),
-    ("metadata", "YAML front matter", "partial", "unsupported", "Source retained; not parsed as Notes metadata."),
+    ("metadata", "YAML front matter", "partial", "supported", "Use an initial --- line, flat lowercase title, author, subject, description, keywords, date (YYYY-MM-DD), version and status key: value lines, then ---. Values are text, up to 255 characters; quote ambiguous values. Keywords are comma-separated text, not arrays. Preview and formatted files show a property table. HTML includes metadata tags; Word includes native properties except date; PDF includes title, author, subject and keywords. Date is a declared document date, not a file creation timestamp. Library title/tags/identity and stored Markdown are unchanged. Unsupported, duplicate or malformed headers remain ordinary Markdown; full YAML, comments and nested structures are not supported."),
     ("comments-entities", "Comments and HTML entities", "partial", "partial", "Comments stripped from preview; entities generally decoded."),
     ("toc-page-breaks", "Automatic TOC and print page breaks", "partial", "supported", "Put [TOC] on its own top-level line with blank lines around it to generate a nested list of up to 200 top-level headings. Click an entry in Notes v3 preview/comparison to jump to that heading in its own pane; standalone HTML export uses local anchors. Word export contains an editable native contents field with a cached linked list: use Update Field in Word for current page numbers and headings. PDF has internal links and bookmarks with actual exported page destinations. Notes v2 retains a static list. Put [PAGEBREAK] on its own line between content blocks for a preview marker, Word page break, PDF page break and HTML print page break. Leading, trailing and consecutive breaks remain literal. Page numbers are not precomputed in the Word contents list; Word may include additional Heading 1–6 styles on update. PDF contents entries have no printed page numbers."),
     ("export", "Markdown, Word, PDF and HTML export", "partial", "partial", "Quick exports retain source; Formatted export embeds locally rendered Mermaid, display and inline equations, and linked PNG/JPEG attachments, with A4/Letter, orientation and margins. Word/PDF support title headers and page numbers; unsupported graphics retain source/descriptions."),
@@ -67,11 +67,12 @@ EXPORT_SUPPORT = {
     "footnotes": ("partial", "partial", "supported"),
     "export": ("partial", "partial", "partial"),
     "comments-entities": ("partial", "partial", "partial"),
+    "metadata": ("partial", "partial", "partial"),
 }
 
 
 def capability_registry():
-    return {"version": REGISTRY_VERSION, "markdown_export_note": "Markdown export retains source and prepends the document title; rendering parity is not guaranteed.", "features": [
+    return {"version": REGISTRY_VERSION, "markdown_export_note": "Markdown export retains source and adds the document title after recognized front matter (otherwise at the start); rendering parity is not guaranteed.", "features": [
         {"id": key, "title": title, "editor": editor, "preview": preview, "markdown_export": "partial",
          "word_export": EXPORT_SUPPORT.get(key, ("unsupported",)*3)[0],
          "pdf_export": EXPORT_SUPPORT.get(key, ("unsupported",)*3)[1],
