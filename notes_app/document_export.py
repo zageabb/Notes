@@ -128,6 +128,28 @@ PROFILES = {
 }
 
 
+FONT_CHOICES = {
+    "default": (None, None),
+    "sans": ("sans-serif", "Arial"),
+    "serif": ("serif", "Times New Roman"),
+    "mono": ("monospace", "Courier New"),
+}
+
+
+def colour_contrast(a, b):
+    def luminance(value):
+        channels = [int(value[i:i+2], 16)/255 for i in (0, 2, 4)]
+        linear = [c/12.92 if c <= 0.04045 else ((c+0.055)/1.055)**2.4 for c in channels]
+        return sum(c*w for c, w in zip(linear, (0.2126, 0.7152, 0.0722)))
+    light, dark = sorted((luminance(a), luminance(b)), reverse=True)
+    return (light+0.05)/(dark+0.05)
+
+
+def valid_colour(value, against):
+    return isinstance(value, str) and (value == "" or (
+        re.fullmatch(r"[0-9A-Fa-f]{6}", value) is not None and colour_contrast(value, against) >= 4.5))
+
+
 def valid_label(value):
     # Shared printable text subset keeps PDF built-in footer fonts reliable.
     return isinstance(value, str) and len(value) <= 60 and all(32 <= ord(c) <= 126 for c in value)
@@ -144,6 +166,16 @@ class Layout:
     cover: bool = False
     brand: str = ""
     footer: str = ""
+    accent: str = ""
+    table_tint: str = ""
+    font: str = "default"
+    body_size: int = 0
+    cover_alignment: str = "left"
+
+    @property
+    def appearance(self):
+        accent, tint, size = PROFILES[self.profile]
+        return self.accent.upper() or accent, self.table_tint.upper() or tint, self.body_size or size
 
     @property
     def dimensions(self):
@@ -152,14 +184,18 @@ class Layout:
 
 
 def parse_layout(value):
-    if not isinstance(value, dict) or set(value) - {"paper", "orientation", "margin_mm", "running_header", "page_numbers", "profile", "cover", "brand", "footer"}:
+    if not isinstance(value, dict) or set(value) - {"paper", "orientation", "margin_mm", "running_header", "page_numbers", "profile", "cover", "brand", "footer", "accent", "table_tint", "font", "body_size", "cover_alignment"}:
         raise ExportError("Invalid export layout.")
     result = Layout(**value)
     if (result.paper not in ("a4", "letter") or result.orientation not in ("portrait", "landscape")
             or type(result.margin_mm) is not int or result.margin_mm not in (15, 20, 25)
             or type(result.running_header) is not bool or type(result.page_numbers) is not bool
             or not isinstance(result.profile, str) or result.profile not in PROFILES
-            or type(result.cover) is not bool or not valid_label(result.brand) or not valid_label(result.footer)):
+            or type(result.cover) is not bool or not valid_label(result.brand) or not valid_label(result.footer)
+            or not valid_colour(result.accent, "FFFFFF") or not valid_colour(result.table_tint, "182536")
+            or not isinstance(result.font, str) or result.font not in FONT_CHOICES
+            or type(result.body_size) is not int or result.body_size not in (0, 9, 10, 11, 12, 13, 14)
+            or result.cover_alignment not in ("left", "center")):
         raise ExportError("Invalid export layout.")
     return result
 
@@ -325,10 +361,12 @@ a {color:#235e89}
 
 
 def profile_css(layout):
-    accent, tint, size = PROFILES[layout.profile]
-    return (f"body{{font-size:{size}pt}}h1,h2,h3,h4,h5,h6{{color:#{accent}}}"
+    accent, tint, size = layout.appearance
+    family, _ = FONT_CHOICES[layout.font]
+    font_css = f";font-family:{family}" if family else ""
+    return (f"body{{font-size:{size}pt{font_css}}}h1,h2,h3,h4,h5,h6{{color:#{accent}}}"
             f"th{{background:#{tint}}}.notes-export-brand{{color:#{accent};font-weight:bold}}"
-            ".notes-export-cover{padding-top:45pt;padding-bottom:24pt}"
+            f".notes-export-cover{{padding-top:45pt;padding-bottom:24pt;text-align:{layout.cover_alignment}}}"
             ".notes-export-footer{font-size:9pt;border-top:1px solid #aebdca;padding-top:8pt}")
 
 
@@ -387,11 +425,21 @@ def word_document(title, root, layout=Layout(), enhanced=False, metadata=None):
     section.left_margin = section.right_margin = Mm(layout.margin_mm)
     section.top_margin = section.bottom_margin = Mm(layout.margin_mm)
     doc.styles["Normal"].font.name = "Calibri"
-    accent, tint, size = PROFILES[layout.profile]
+    accent, tint, size = layout.appearance
     doc.styles["Normal"].font.size = Pt(size)
-    if layout.profile != "standard":
-        for name in ["Title"] + [f"Heading {i}" for i in range(1, 10)]:
+    _, word_font = FONT_CHOICES[layout.font]
+    if word_font:
+        doc.styles["Normal"].font.name = word_font
+    for name in ["Title"] + [f"Heading {i}" for i in range(1, 10)]:
+        if layout.profile != "standard" or layout.accent:
             doc.styles[name].font.color.rgb = RGBColor.from_string(accent)
+        if word_font:
+            style = doc.styles[name]
+            style.font.name = word_font
+            # Explicit choice wins over template theme font, not over code runs.
+            fonts = style.element.rPr.rFonts
+            for attr in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme", "csTheme"):
+                fonts.attrib.pop(qn("w:"+attr), None)
     if layout.brand:
         p = doc.add_paragraph()
         run = p.add_run(layout.brand)
@@ -399,8 +447,12 @@ def word_document(title, root, layout=Layout(), enhanced=False, metadata=None):
         run.font.color.rgb = RGBColor.from_string(accent)
         if layout.cover:
             p.paragraph_format.space_before = Pt(45)
+            if layout.cover_alignment == "center":
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p = doc.add_heading(title, 0)
     if layout.cover:
+        if layout.cover_alignment == "center":
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         if not layout.brand:
             p.paragraph_format.space_before = Pt(45)
         doc.add_page_break()
@@ -600,7 +652,7 @@ def word_document(title, root, layout=Layout(), enhanced=False, metadata=None):
                     align = {"left": WD_ALIGN_PARAGRAPH.LEFT, "center": WD_ALIGN_PARAGRAPH.CENTER, "right": WD_ALIGN_PARAGRAPH.RIGHT}
                     if cell.attrs.get("align") in align:
                         p.alignment = align[cell.attrs["align"]]
-                    if cell.tag == "th" and layout.profile != "standard":
+                    if cell.tag == "th" and (layout.profile != "standard" or layout.table_tint):
                         shade = OxmlElement("w:shd")
                         shade.set(qn("w:fill"), tint)
                         table.cell(i, j)._tc.get_or_add_tcPr().append(shade)

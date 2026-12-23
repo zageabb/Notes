@@ -112,13 +112,15 @@ def test_export_profile_request_is_read_only_and_validated(tmp_path):
     note = c.post("/api/notes", json={"title":"Fixture","content":"# Heading\n\nBody."}).json
     revision = c.get(f"/api/v3/export/{note['id']}/manifest").json["revision"]
     req = {"revision":revision, "layout":{"profile":"corporate","cover":True,
-            "brand":"ACME <Engineering>","footer":"Internal"},"assets":{}}
+            "brand":"ACME <Engineering>","footer":"Internal","accent":"234567","table_tint":"EFEFEF",
+            "font":"serif","body_size":12,"cover_alignment":"center"},"assets":{}}
     response = c.post(f"/api/v3/export/{note['id']}/html", json=req)
     assert response.status_code == 200
     assert 'ACME &lt;Engineering&gt;' in response.text
     assert 'class="notes-export-cover"' in response.text
     assert 'class="notes-export-footer">Internal' in response.text
+    assert '#234567' in response.text and 'font-size:12pt;font-family:serif' in response.text
     assert c.get(f"/api/notes/{note['id']}").json == note
-    for invalid in ({"profile":"../../custom.docx"}, {"cover":"true"}, {"footer":"bad\ntext"}):
+    for invalid in ({"profile":"../../custom.docx"}, {"cover":"true"}, {"footer":"bad\ntext"}, {"accent":"FFFFFF"}, {"font":"url(remote)"}, {"body_size":100}):
         req["layout"] = invalid
         assert c.post(f"/api/v3/export/{note['id']}/html", json=req).status_code == 422

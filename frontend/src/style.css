@@ -275,3 +275,10 @@ html,body,#notes-workspace{height:100%;width:100%;overflow:hidden}
 .export-profile-library[open] summary{margin-bottom:9px}
 .export-profile-library[open]>label,.export-profile-library[open]>.actions,.export-profile-library[open]>p{margin-top:8px}
 .export-profile-library .actions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px}
+
+.export-style-sample{background:#fff;color:#182536;border:1px solid #aebdca;border-radius:6px;padding:14px;margin-top:12px;overflow-wrap:anywhere}
+.export-style-sample h3{font:inherit;font-weight:700;font-size:1.45em;margin:5px 0 12px}
+.export-style-sample p{font-size:inherit;margin:8px 0}
+.export-style-sample table{width:100%;border-collapse:collapse;margin:10px 0}
+.export-style-sample th,.export-style-sample td{border:1px solid #aebdca;text-align:left;padding:5px}
+.export-style-sample small{color:#425569}
