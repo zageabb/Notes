@@ -569,3 +569,13 @@ status: Draft
 Use one lowercase key per line, a single text value (up to 255 characters), and a closing `---` line. Supported keys are exactly those shown; all are optional. Use ISO dates and comma-separated keywords; single quoted text and JSON-compatible double quoted text are supported. Nested YAML, arrays, tags/aliases, comments, duplicate keys and malformed or oversized headers are not interpreted; the whole block stays ordinary Markdown. Header limit is 4096 characters. No general YAML parser or new dependency is used.
 
 The rendered preview and formatted documents show a property table. HTML also embeds metadata tags. Word sets native title, author, subject, comments, keywords, version and content status; PDF sets title, author, subject and keywords. Other supplied values remain visible in the table; the date is not used to falsify file creation/modified timestamps. The library title stays the visible export heading and note identity; the declared title is an exported file property. Metadata never changes note title, tags, access, owner, stored content or revision state. Markdown download preserves recognized front matter at the beginning and inserts the library title after it. Edit the Markdown source to change properties, or explicitly approve an AI proposal as usual.
+
+
+### Built-in export templates (DEV-043)
+
+Choose **Export → Formatted export… → Template**:
+- **Standard**: existing classic blue layout, 11 pt body.
+- **Corporate**: teal headings and pale teal table headers, 11 pt body.
+- **Technical report**: neutral charcoal headings and grey table headers, 10 pt body.
+
+Select a separate cover page if required, and optionally enter organisation/branding text and footer text (each limited to 60 printable ASCII characters for consistent offline PDF footer fonts). The cover uses the library document title, plus the branding text if provided; existing document properties and content follow on the next page. The preview remains source-based. Word uses editable native paragraph styles and table cells; PDF and HTML use fixed offline CSS. Word/PDF can repeat title headers and custom footers with page numbers; HTML shows a static footer and a cover page break when printed. No custom logos, imported template files, arbitrary CSS, reusable saved custom profiles or persistent branding settings yet. All choices apply only to the requested download. Quick exports retain the original Standard layout with no cover or custom branding.
