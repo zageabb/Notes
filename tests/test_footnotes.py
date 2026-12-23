@@ -19,7 +19,9 @@ class FootnotesTests(unittest.TestCase):
         <div class="footnote"><hr/><ol><li id="fn:a"><p>Follow <strong>procedure</strong>.
         <a class="footnote-backref" href="#fnref:a">back</a><a class="footnote-backref" href="#fnref2:a">back</a></p></li>
         <li id="fn:b"><p>Record result.<a class="footnote-backref" href="#fnref:b">back</a></p></li></ol></div></div>""")
-        static_endnotes(root)
+        root.find(".//ol/li/p").text += "SYNTHETIC_BACKLINK_SPACE"
+        static_endnotes(root, backlink_space="SYNTHETIC_BACKLINK_SPACE")
+        self.assertNotIn("SYNTHETIC_BACKLINK_SPACE", "".join(root.itertext()))
         self.assertEqual([n.text for n in root.findall(".//sup")[:3]], ["[1]", "[1]", "[2]"])
         self.assertEqual(len(root.findall(".//a")), 1)
         self.assertEqual(root.find(".//a").get("href"), "https://example.com")
@@ -33,13 +35,13 @@ class FootnotesTests(unittest.TestCase):
         root = Node("div", children=[
             Node("p", children=["Check panel.", Node("sup", children=["[1]"]), " Repeat.", Node("sup", children=["[1]"])]),
             Node("p", children=[Node("strong", children=["Footnotes"])]),
-            Node("ol", children=[Node("li", children=[Node("p", children=["Follow procedure."])])])])
+            Node("ol", children=[Node("li", children=["\n", Node("p", children=["Follow procedure."]), "\n"])])])
         html = html_document("Fixture", root).decode()
         self.assertEqual(html.count("<sup>[1]</sup>"), 2)
-        self.assertIn("<li><p>Follow procedure.</p></li>", html)
+        self.assertIn("<li>\n<p>Follow procedure.</p>\n</li>", html)
         doc = Document(BytesIO(word_document("Fixture", root)))
         self.assertEqual(sum(r.text == "[1]" and r.font.superscript is True for p in doc.paragraphs for r in p.runs), 2)
-        self.assertTrue(any("1. Follow procedure." in p.text for p in doc.paragraphs))
+        self.assertTrue(any(p.text == "1. Follow procedure." for p in doc.paragraphs))
         with fitz.open(stream=pdf_document("Fixture", root), filetype="pdf") as pdf:
             text = "\n".join(p.get_text() for p in pdf)
             self.assertEqual(text.count("[1]"), 2)

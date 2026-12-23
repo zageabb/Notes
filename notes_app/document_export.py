@@ -363,7 +363,14 @@ def word_document(title, root, layout=Layout(), enhanced=False):
                 p = doc.add_paragraph()
                 p.paragraph_format.left_indent = Mm(5*(depth+1))
                 p.add_run(f"{number}. " if n.tag == "ol" else "• ")
-                for c in li.children:
+                for index, c in enumerate(li.children):
+                    # Markdown serializes loose lists (including footnotes)
+                    # with indentation around block elements. Do not convert
+                    # that formatting whitespace into Word line breaks.
+                    if isinstance(c, str) and "\n" in c and not c.strip():
+                        adjacent = li.children[max(0, index - 1):index] + li.children[index + 1:index + 2]
+                        if any(isinstance(v, Node) and v.tag in {"p", "ol", "ul", "dl"} for v in adjacent):
+                            continue
                     if isinstance(c, Node) and c.tag in {"ol", "ul", "dl"}:
                         block(c, depth+1)
                     else:

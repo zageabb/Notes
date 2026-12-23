@@ -157,7 +157,7 @@ def test_footnotes_survive_saved_document_exports():
     assert "href=\"#fn" not in html
     doc = Document(BytesIO(export_document("Fixture", source, "docx")))
     assert sum(r.text == "[1]" and r.font.superscript is True for p in doc.paragraphs for r in p.runs) == 2
-    assert any("1. Follow procedure." in p.text for p in doc.paragraphs)
+    assert any(p.text == "1. Follow procedure." for p in doc.paragraphs)
     with fitz.open(stream=export_document("Fixture", source, "pdf"), filetype="pdf") as pdf:
         text = "\n".join(p.get_text() for p in pdf)
         assert text.count("[1]") == 2

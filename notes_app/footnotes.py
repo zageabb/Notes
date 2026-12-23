@@ -2,7 +2,7 @@
 from xml.etree.ElementTree import Element
 
 
-def static_endnotes(root, literal=str):
+def static_endnotes(root, literal=str, backlink_space=None):
     """Remove generated fragment navigation while retaining the parser's numbering.
 
     IDs would be ambiguous in a split/comparison workspace. References therefore
@@ -24,6 +24,13 @@ def static_endnotes(root, literal=str):
         if section.get("class") != "footnote" or section.find("ol") is None:
             continue
         for parent in section.iter():
+            # The parser inserts a private placeholder for spacing before
+            # generated backlinks. Remove it when the backlinks are removed.
+            if backlink_space:
+                if parent.text and backlink_space in parent.text:
+                    parent.text = parent.text.replace(backlink_space, "")
+                if parent.tail and backlink_space in parent.tail:
+                    parent.tail = parent.tail.replace(backlink_space, "")
             for child in list(parent):
                 if child.tag == "a" and child.get("class") == "footnote-backref":
                     index = list(parent).index(child)
@@ -46,12 +53,13 @@ def static_endnotes(root, literal=str):
 
 def static_footnote_extension():
     from markdown.extensions import Extension
+    from markdown.extensions.footnotes import NBSP_PLACEHOLDER
     from markdown.treeprocessors import Treeprocessor
     from markdown.util import AtomicString
 
     class StaticEndnotes(Treeprocessor):
         def run(self, root):
-            return static_endnotes(root, AtomicString)
+            return static_endnotes(root, AtomicString, NBSP_PLACEHOLDER)
 
     class StaticFootnotes(Extension):
         def extendMarkdown(self, md):

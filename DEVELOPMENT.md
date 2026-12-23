@@ -889,3 +889,8 @@ Evidence:
 - Local: 2 new tree/real export tests and 10 previously focused Python tests passed; 19 focused frontend tests, Python compilation and browser script syntax passed. Local Flask/Markdown/Bleach and frontend dependencies are absent, so the isolated tree tests do not exercise actual Markdown parsing, API or browser. Added actual parser/API, formatted export, registry and browser regression checks for CI and independent acceptance.
 - [ ] ForgeBridge exact-head CI.
 - [ ] Actual browser normal/comparison, UDA and Word/PDF visual acceptance. Extended Markdown formatting and full parity remain future work.
+
+#### DEV-035 CI remediation
+- ForgeBridge job 266 reported failure on exact head 2b3a47c85533479e08a1190222761f61aa16d87f. The dashboard has no detailed log for this job; do not claim the precise failing assertion was confirmed from CI.
+- Reproduced a Word export regression with the real upstream Python-Markdown 3.11.4 source in an isolated temporary test directory: the loose footnote list contained serialization whitespace, causing a line break between the number and text. Removed parser-only backlink spacing and ignored structural list whitespace around block elements in Word, preserving ordinary inline spacing.
+- Verified actual parser output and real DOCX/PDF generation for the failing scenario locally with sanitizers isolated; all 12 focused Python regressions passed and Python compiled. Added whitespace-specific fixtures and an exact paragraph assertion. Full Flask/Bleach and frontend acceptance remain unavailable in this environment. Re-run ForgeBridge on the repair head before merge.
