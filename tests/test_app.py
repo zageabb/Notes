@@ -295,3 +295,22 @@ def test_inline_equation_preview_preserves_text_without_executing_markup(client)
     assert "$12 and $30" in html
     assert "<img" not in html
     assert "&lt;img" in html
+
+
+def test_markdown_strike_and_definitions_are_sanitized(client):
+    source = (
+        "Use ~~old **part**~~ instead. " r"Escaped \~\~literal\~\~. " "`~~code~~`.\n\n"
+        "Rated voltage\n:   Voltage during normal operation.\n\n"
+        "Current\n:   Flow of electric charge.\n\n"
+        "```text\n~~code block~~\n```\n\n"
+        '<del onclick="alert(1)">removed</del>\n'
+    )
+    response = client.post("/api/markdown/render", json={"content": source})
+    assert response.status_code == 200
+    html = response.get_json()["html"]
+    assert "<del>old <strong>part</strong></del>" in html
+    assert "~~literal~~" in html and "<del>literal</del>" not in html
+    assert "<code>~~code~~</code>" in html and "~~code block~~" in html
+    assert "<dt>Rated voltage</dt>" in html and "<dd>Voltage during normal operation.</dd>" in html
+    assert "<dt>Current</dt>" in html and "<dd>Flow of electric charge.</dd>" in html
+    assert "<del>removed</del>" in html and "onclick" not in html

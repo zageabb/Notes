@@ -231,3 +231,8 @@ html,body,#notes-workspace{height:100%;width:100%;overflow:hidden}
 .change-after{background:color-mix(in srgb,var(--panel) 87%,#3a6);border-left:3px solid #39845b}
 .change-item.rejected{opacity:.8;border-style:dashed}
 @media(max-width:760px){.change-pair{grid-template-columns:1fr}}
+
+/* Markdown formatting remains readable in source and both comparison panes. */
+.rendered del{text-decoration:line-through}
+.rendered dt{font-weight:600;margin-top:.5em}
+.rendered dd{margin-left:1.5em;margin-bottom:.5em}
