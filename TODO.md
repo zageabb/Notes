@@ -86,8 +86,9 @@
 - [ ] Phase 3D.11: bounded source-controlled document metadata and file properties — DEV-042, CI passed and merged; independent acceptance pending.
 - [ ] Phase 4A.4.1: reusable built-in export profiles, cover and branding/footer options — DEV-043, CI passed and merged; independent acceptance pending.
 - [ ] Phase 4A.4.2A: browser-local named profiles, defaults and portable validated JSON — DEV-044, CI passed and merged; independent acceptance pending.
-- [ ] Phase 4A.4.2B: custom colours, fonts, body size, cover alignment and live style sample — DEV-045, focused checks passed; CI/independent acceptance pending.
-- [ ] Phase 4A.4.2C onward: full-document formatted preview, safe logo integration, richer template authoring, optional server-synchronised profile library and independent visual acceptance.
+- [ ] Phase 4A.4.2B: custom colours, fonts, body size, cover alignment and live style sample — DEV-045, CI passed and merged; independent acceptance pending.
+- [ ] Phase 4A.4.2C: revision-bound full-document PDF print-layout preview — DEV-046, focused checks passed; CI/independent acceptance pending.
+- [ ] Phase 4A.4.2D onward: safe logo integration, richer template authoring, optional server-synchronised profile library and independent visual acceptance.
 - [ ] DEV-005: searchable built-in and custom Knowledge Library, scoped versioned articles, contextual help and citation-backed AI retrieval.
 - [ ] Phase 5A: library/document custom dictionary, abbreviations and approved AI terminology — DEV-019, CI/acceptance pending.
 - [ ] Phase 6A: authorised ASD-STE100 local reference import and deterministic vocabulary checker with exact word offsets and review statuses.

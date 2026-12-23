@@ -124,3 +124,30 @@ def test_export_profile_request_is_read_only_and_validated(tmp_path):
     for invalid in ({"profile":"../../custom.docx"}, {"cover":"true"}, {"footer":"bad\ntext"}, {"accent":"FFFFFF"}, {"font":"url(remote)"}, {"body_size":100}):
         req["layout"] = invalid
         assert c.post(f"/api/v3/export/{note['id']}/html", json=req).status_code == 422
+
+
+def test_print_preview_uses_scoped_revision_and_returns_png(tmp_path):
+    c = fixture_client(tmp_path)
+    note = c.post("/api/notes", json={"title":"Print fixture","content":"# Heading\n\nSaved body."}).json
+    other = c.post("/api/notes", json={"title":"Other","content":"Other body."}).json
+    rev = c.get(f"/api/v3/export/{note['id']}/manifest").json["revision"]
+    req = {"revision":rev,"assets":{},"layout":{"cover":True,"accent":"234567"},"page":1}
+    path = f"/api/v3/export/{note['id']}/preview"
+    first = c.post(path,json=req)
+    assert first.status_code == 200 and first.mimetype == "image/png"
+    assert first.data.startswith(b"\x89PNG\r\n\x1a\n")
+    assert first.headers["X-Notes-Page-Count"] == "2"
+    assert first.headers["X-Notes-Page-Number"] == "1"
+    assert "no-store" in first.headers["Cache-Control"]
+    assert first.headers["X-Content-Type-Options"] == "nosniff"
+    second = c.post(path,json={**req,"page":2})
+    assert second.status_code == 200 and second.data != first.data
+    assert second.headers["X-Notes-Page-Number"] == "2"
+    assert c.post(path,json={**req,"page":3}).status_code == 422
+    assert c.post(path,json={**req,"page":True}).status_code == 422
+    assert c.post(path,json={**req,"page":201}).status_code == 422
+    assert c.post(f"/api/v3/export/{other['id']}/preview",json=req).status_code == 409
+    assert c.post("/api/v3/export/999999/preview",json=req).status_code == 404
+    assert c.get(f"/api/notes/{note['id']}").json == note
+    assert c.patch(f"/api/notes/{note['id']}",json={"content":"Changed"}).status_code == 200
+    assert c.post(path,json=req).status_code == 409

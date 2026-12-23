@@ -282,3 +282,14 @@ html,body,#notes-workspace{height:100%;width:100%;overflow:hidden}
 .export-style-sample table{width:100%;border-collapse:collapse;margin:10px 0}
 .export-style-sample th,.export-style-sample td{border:1px solid #aebdca;text-align:left;padding:5px}
 .export-style-sample small{color:#425569}
+
+.print-layout-dialog{width:min(1160px,calc(100vw - 32px));overflow:hidden}
+.print-layout-grid{display:grid;grid-template-columns:minmax(280px,390px) minmax(0,1fr);gap:18px;max-height:calc(100dvh - 74px)}
+.print-layout-grid>form{overflow:auto;padding-right:7px}
+.print-layout-pane{min-width:0;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.print-layout-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.print-layout-toolbar strong{margin-right:auto}
+.print-layout-sheet{background:#dfe3e8;border-radius:6px;min-height:200px;flex:1;overflow:auto;padding:16px;text-align:center}
+.print-layout-sheet img{display:block;max-width:100%;height:auto;margin:0 auto;background:white;box-shadow:0 2px 9px #0003}
+.print-layout-sheet p{color:#334155;padding:24px 0}
+@media(max-width:780px){.print-layout-dialog{overflow:auto}.print-layout-grid{grid-template-columns:1fr;max-height:none}.print-layout-grid>form{overflow:visible}.print-layout-sheet{max-height:70vh}}
