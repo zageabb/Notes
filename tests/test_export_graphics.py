@@ -151,3 +151,22 @@ def test_print_preview_uses_scoped_revision_and_returns_png(tmp_path):
     assert c.get(f"/api/notes/{note['id']}").json == note
     assert c.patch(f"/api/notes/{note['id']}",json={"content":"Changed"}).status_code == 200
     assert c.post(path,json=req).status_code == 409
+
+
+def test_logo_export_preview_and_revision_guard(tmp_path):
+    c = fixture_client(tmp_path)
+    note = c.post("/api/notes", json={"title":"Fixture","content":"---\nsubject: Inspection\n---\n\nBody."}).json
+    path = f"/api/v3/export/{note['id']}"
+    rev = c.get(path+"/manifest").json["revision"]
+    req = {"revision":rev,"assets":{},"layout":{"cover":True,"cover_details":True},
+           "logo":base64.b64encode(sample_png()).decode()}
+    response = c.post(path+"/html",json=req)
+    assert response.status_code == 200 and 'alt="Corporate logo"' in response.text
+    assert "Subject: Inspection" in response.text
+    preview = c.post(path+"/preview",json={**req,"page":1})
+    assert preview.status_code == 200 and preview.headers["X-Notes-Page-Count"] == "2"
+    assert c.post(path+"/html",json={**req,"logo":"https://example.invalid/logo.png"}).status_code == 422
+    assert c.post(path+"/html",json={**req,"logo":None}).status_code == 400
+    assert c.get(f"/api/notes/{note['id']}").json == note
+    assert c.patch(f"/api/notes/{note['id']}",json={"content":"Changed"}).status_code == 200
+    assert c.post(path+"/html",json=req).status_code == 409

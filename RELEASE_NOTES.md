@@ -4,6 +4,8 @@
 
 ### Added
 
+- Optional local corporate PNG/JPEG logo and document metadata cover summary for formatted HTML, Word, PDF and print layout.
+
 - Full saved-document PDF print-layout preview with selectable page navigation and current export profile.
 
 - Custom export heading/table colours, font family, body size and cover alignment, with live style sample and backward-compatible version-2 profiles.
