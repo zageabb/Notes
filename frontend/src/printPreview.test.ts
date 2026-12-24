@@ -13,6 +13,8 @@ test('print preview snapshot binds document identity, revision and exact setting
   assert.notEqual(key,printSnapshotKey(4,'v1',{...s,graphics:false}));
   assert.notEqual(key,printSnapshotKey(4,'v1',{...s,coverStyle:'report'}));
   assert.notEqual(key,printSnapshotKey(4,'v1',{...s,coverSubtitle:'Report'}));
+  assert.notEqual(key,printSnapshotKey(4,'v1',{...s,headerLogo:true}));
+  assert.notEqual(key,printSnapshotKey(4,'v1',{...s,footerAlignment:'center'}));
 });
 test('preview response accepts only matching bounded PNG page metadata',()=>{
   const headers=(page:string,count:string,type='image/png')=>new Headers({'X-Notes-Page-Number':page,'X-Notes-Page-Count':count,'Content-Type':type});

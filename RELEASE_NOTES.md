@@ -4,6 +4,8 @@
 
 ### Added
 
+- Reusable running header logo, reference/revision/status metadata, header alignment and footer layouts, optional blank cover running elements, and version-5 profile migration.
+
 - Classic, Compact and Report cover layouts with optional cover subtitle, version-4 profile migration and PDF print preview.
 
 - Reusable corporate logos and cover summary in browser-local version-3 export profiles; restore full settings or reuse only the image, with explicit logo storage and portable JSON confirmations.

@@ -185,3 +185,22 @@ def test_cover_styles_scoped_export_and_preview(tmp_path):
     for invalid in [{"cover_style":"custom"},{"cover_subtitle":"x"*61}]:
         assert c.post(path+"/html",json={**req,"layout":invalid}).status_code == 422
     assert c.get(f"/api/notes/{note['id']}").json == note
+
+def test_running_header_reference_and_logo_preview_api(tmp_path):
+    c = fixture_client(tmp_path)
+    note = c.post("/api/notes",json={"title":"Report","content":"---\nreference: ENG-001\nversion: 2.0\nstatus: Draft\n---\n\nSaved body."}).json
+    path = f"/api/v3/export/{note['id']}"
+    rev = c.get(path+"/manifest").json["revision"]
+    req = {"revision":rev,"assets":{},"layout":{"cover":True,"header_logo":True,"header_details":True,
+        "header_alignment":"right","footer_alignment":"center","footer":"Internal","page_numbers":True,"hide_cover_chrome":True},
+        "logo":base64.b64encode(sample_png()).decode()}
+    pdf = c.post(path+"/pdf",json=req)
+    assert pdf.status_code == 200
+    with fitz.open(stream=pdf.data,filetype="pdf") as doc:
+        assert "Internal" not in doc[0].get_text()
+        assert "Ref: ENG-001 | Rev: 2.0 | Status: Draft" in doc[1].get_text()
+        assert len(doc[1].get_image_info()) == 1
+    preview = c.post(path+"/preview",json={**req,"page":2})
+    assert preview.status_code == 200 and preview.headers["X-Notes-Page-Number"] == "2"
+    assert c.post(path+"/pdf",json={**req,"layout":{"header_logo":"true"}}).status_code == 422
+    assert c.get(f"/api/notes/{note['id']}").json == note

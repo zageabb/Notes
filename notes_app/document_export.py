@@ -174,6 +174,11 @@ class Layout:
     cover_details: bool = False
     cover_style: str = "classic"
     cover_subtitle: str = ""
+    header_logo: bool = False
+    header_details: bool = False
+    header_alignment: str = "left"
+    footer_alignment: str = "split"
+    hide_cover_chrome: bool = False
 
     @property
     def appearance(self):
@@ -187,7 +192,7 @@ class Layout:
 
 
 def parse_layout(value):
-    if not isinstance(value, dict) or set(value) - {"paper", "orientation", "margin_mm", "running_header", "page_numbers", "profile", "cover", "brand", "footer", "accent", "table_tint", "font", "body_size", "cover_alignment", "cover_details", "cover_style", "cover_subtitle"}:
+    if not isinstance(value, dict) or set(value) - {"paper", "orientation", "margin_mm", "running_header", "page_numbers", "profile", "cover", "brand", "footer", "accent", "table_tint", "font", "body_size", "cover_alignment", "cover_details", "cover_style", "cover_subtitle", "header_logo", "header_details", "header_alignment", "footer_alignment", "hide_cover_chrome"}:
         raise ExportError("Invalid export layout.")
     result = Layout(**value)
     if (result.paper not in ("a4", "letter") or result.orientation not in ("portrait", "landscape")
@@ -199,7 +204,10 @@ def parse_layout(value):
             or not isinstance(result.font, str) or result.font not in FONT_CHOICES
             or type(result.body_size) is not int or result.body_size not in (0, 9, 10, 11, 12, 13, 14)
             or result.cover_alignment not in ("left", "center") or type(result.cover_details) is not bool
-            or result.cover_style not in ("classic", "compact", "report") or not valid_label(result.cover_subtitle)):
+            or result.cover_style not in ("classic", "compact", "report") or not valid_label(result.cover_subtitle)
+            or type(result.header_logo) is not bool or type(result.header_details) is not bool or type(result.hide_cover_chrome) is not bool
+            or result.header_alignment not in ("left", "center", "right")
+            or result.footer_alignment not in ("split", "center", "right")):
         raise ExportError("Invalid export layout.")
     return result
 
@@ -436,6 +444,26 @@ def rows_of(n):
     return rows
 
 
+def running_summary(metadata):
+    """Short document-specific labels; complete values remain in the source/body."""
+    metadata = metadata or {}
+    def short(value, limit):
+        return value if len(value) <= limit else value[:limit-3] + "..."
+    return " | ".join(f"{label}: {short(metadata[key], limit)}"
+                      for key, label, limit in (("reference", "Ref", 18), ("version", "Rev", 10), ("status", "Status", 10))
+                      if key in metadata)
+
+
+def header_logo_size(logo):
+    scale = min(0.75, 60 / logo.width, 14 / logo.height)
+    return logo.width * scale, logo.height * scale
+
+
+def running_title(title, with_logo=False):
+    limit = 42 if with_logo else 55
+    return title if len(title) <= limit else title[:limit-3] + "..."
+
+
 def word_document(title, root, layout=Layout(), enhanced=False, metadata=None, logo=None):
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX, WD_TAB_ALIGNMENT
@@ -523,20 +551,54 @@ def word_document(title, root, layout=Layout(), enhanced=False, metadata=None, l
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         doc.add_page_break()
     doc.add_paragraph(GRAPHIC_NOTICE if enhanced else NOTICE, style="Caption")
-    if layout.running_header:
+    advanced_header = layout.header_logo or layout.header_details or layout.header_alignment != "left"
+    header_logo = logo if layout.header_logo else None
+    details = running_summary(metadata) if layout.header_details else ""
+    alignments = {"left": WD_ALIGN_PARAGRAPH.LEFT, "center": WD_ALIGN_PARAGRAPH.CENTER, "right": WD_ALIGN_PARAGRAPH.RIGHT}
+    if layout.hide_cover_chrome and layout.cover:
+        section.different_first_page_header_footer = True
+    if advanced_header and (layout.running_header or header_logo or details):
+        section.header_distance = Mm(3)
+        p = section.header.paragraphs[0]
+        p.alignment = alignments[layout.header_alignment]
+        p.paragraph_format.space_before = p.paragraph_format.space_after = Pt(0)
+        p.paragraph_format.line_spacing = Pt(17 if header_logo else 10)
+        if header_logo:
+            w, h = header_logo_size(header_logo)
+            picture = p.add_run().add_picture(BytesIO(header_logo.data), width=Pt(w), height=Pt(h))
+            picture._inline.docPr.set("descr", "Corporate header logo")
+        if layout.running_header:
+            run = p.add_run(("  " if header_logo else "") + running_title(title, bool(header_logo)))
+            run.font.size = Pt(8)
+        if details:
+            if layout.running_header or header_logo:
+                p = section.header.add_paragraph()
+            p.alignment = alignments[layout.header_alignment]
+            p.paragraph_format.space_before = p.paragraph_format.space_after = Pt(0)
+            p.paragraph_format.line_spacing = Pt(10)
+            run = p.add_run(details)
+            run.font.size = Pt(8)
+    elif layout.running_header:
         section.header.paragraphs[0].text = title
     if layout.page_numbers or layout.footer:
         p = section.footer.paragraphs[0]
+        if layout.footer_alignment != "split":
+            p.alignment = alignments[layout.footer_alignment]
+            doc.styles["Footer"].font.size = Pt(7)
+            p.paragraph_format.space_before = p.paragraph_format.space_after = Pt(0)
         if layout.footer:
             run = p.add_run(layout.footer)
-            run.font.size = Pt(8)
+            run.font.size = Pt(7 if layout.footer_alignment != "split" else 8)
         if layout.page_numbers:
             if layout.footer:
-                p.paragraph_format.tab_stops.add_tab_stop(section.page_width - section.left_margin - section.right_margin, WD_TAB_ALIGNMENT.RIGHT)
-                p.add_run("\t")
-            else:
+                if layout.footer_alignment == "split":
+                    p.paragraph_format.tab_stops.add_tab_stop(section.page_width - section.left_margin - section.right_margin, WD_TAB_ALIGNMENT.RIGHT)
+                    p.add_run("\t")
+                else:
+                    p.add_run(" | ").font.size = Pt(7)
+            elif layout.footer_alignment == "split":
                 p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-            p.add_run("Page ")
+            p.add_run("Page ").font.size = Pt(7 if layout.footer_alignment != "split" else 8)
             field = OxmlElement("w:fldSimple")
             field.set(qn("w:instr"), "PAGE")
             p._p.append(field)
@@ -868,23 +930,64 @@ def pdf_document(title, root, layout=Layout(), enhanced=False, metadata=None, lo
                 if key in metadata:
                     props[key] = metadata[key]
             result.set_metadata(props)
-        if metadata or destinations or layout.running_header or layout.page_numbers or layout.footer:
+        header_logo = logo if layout.header_logo else None
+        details = running_summary(metadata) if layout.header_details else ""
+        advanced_header = layout.header_logo or layout.header_details or layout.header_alignment != "left"
+        def width(text, size=8):
+            return fitz.get_text_length(text, fontname="helv", fontsize=size)
+        def aligned_x(total, alignment):
+            return margin + (max(0, rect.width-total) if alignment == "right" else max(0, (rect.width-total)/2) if alignment == "center" else 0)
+        def fit_line(text, available):
+            # Built-in Latin font: use visible ASCII fallback for unsupported characters.
+            # The original text is unchanged in the body/metadata.
+            text = text.encode("cp1252", errors="replace").decode("cp1252")
+            if width(text) <= available:
+                return text
+            while text and width(text + "...") > available:
+                text = text[:-1]
+            return text + "..."
+        if metadata or destinations or layout.running_header or layout.page_numbers or layout.footer or header_logo or details:
             for idx, p in enumerate(result, 1):
-                if layout.running_header:
-                    # Bounded header; full title is retained in document body.
+                if idx == 1 and layout.cover and layout.hide_cover_chrome:
+                    continue
+                if advanced_header:
+                    top = bool(layout.running_header or header_logo)
+                    if top:
+                        w, h = header_logo_size(header_logo) if header_logo else (0, 0)
+                        gap = 6 if header_logo and layout.running_header else 0
+                        line = fit_line(running_title(title, bool(header_logo)), rect.width-w-gap) if layout.running_header else ""
+                        x = aligned_x(w + gap + width(line), layout.header_alignment)
+                        baseline = margin-(21 if details else 10)
+                        if header_logo:
+                            bounds = fitz.Rect(x, baseline-h+2, x+w, baseline+2)
+                            if not fitz.Rect(margin, 0, page.width-margin, margin).contains(bounds):
+                                raise ExportError("Header logo cannot fit within page margins.")
+                            p.insert_image(bounds, stream=header_logo.data)
+                        if line:
+                            p.insert_text((x+w+gap, baseline), line, fontsize=8)
+                    if details:
+                        line = fit_line(details, rect.width)
+                        p.insert_text((aligned_x(width(line), layout.header_alignment), margin-7), line, fontsize=8)
+                elif layout.running_header:
                     p.insert_text((margin, margin-12), title[:65], fontsize=8)
-                if layout.footer:
-                    y = page.height-margin+16
-                    available = rect.width - (100 if layout.page_numbers else 0)
-                    width = fitz.get_text_length(layout.footer, fontname="helv", fontsize=8)
-                    size = min(8, 8 * available / max(width, 1))
-                    if size < 6:
-                        raise ExportError("Footer text cannot fit on this page. Use a shorter footer.")
-                    p.insert_text((margin, y), layout.footer, fontsize=size)
-                if layout.page_numbers:
-                    page_label = f"Page {idx} of {len(result)}"
-                    x = (page.width-margin-fitz.get_text_length(page_label, fontname="helv", fontsize=8)) if layout.footer else margin
-                    p.insert_text((x, page.height-margin+16), page_label, fontsize=8)
+                page_label = f"Page {idx} of {len(result)}" if layout.page_numbers else ""
+                if layout.footer_alignment != "split":
+                    line = " | ".join(v for v in (layout.footer, page_label) if v)
+                    if line:
+                        size = min(8, 8*rect.width/max(width(line), 1))
+                        if size < 6:
+                            raise ExportError("Footer text cannot fit on this page. Use a shorter footer.")
+                        p.insert_text((aligned_x(width(line, size), layout.footer_alignment), page.height-margin+16), line, fontsize=size)
+                else:
+                    if layout.footer:
+                        available = rect.width - (100 if layout.page_numbers else 0)
+                        size = min(8, 8 * available / max(width(layout.footer), 1))
+                        if size < 6:
+                            raise ExportError("Footer text cannot fit on this page. Use a shorter footer.")
+                        p.insert_text((margin, page.height-margin+16), layout.footer, fontsize=size)
+                    if page_label:
+                        x = page.width-margin-width(page_label) if layout.footer else margin
+                        p.insert_text((x, page.height-margin+16), page_label, fontsize=8)
             data = result.tobytes(garbage=3, deflate=True)
     return data
 

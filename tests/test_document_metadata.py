@@ -46,3 +46,9 @@ class DocumentMetadataTests(unittest.TestCase):
         self.assertIn("**bold** &amp; safety", html)
         self.assertNotIn("<img", html)
         self.assertNotIn("<strong>bold", html)
+
+    def test_reference_is_document_metadata(self):
+        fields, body = split_front_matter("---\nreference: ENG-001\nversion: 2.0\nstatus: Draft\n---\nBody")
+        self.assertEqual(fields["reference"], "ENG-001")
+        self.assertEqual(body, "Body")
+        self.assertIn("<th>Reference</th><td>ENG-001</td>", metadata_html(fields))

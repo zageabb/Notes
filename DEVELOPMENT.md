@@ -1133,5 +1133,18 @@ Depends on: DEV-048 merged.
 Implementation: allowlisted Classic (current), Compact (reduced spacing and 18 pt title), Report (30 pt title and accent rule), plus optional bounded printable ASCII cover subtitle; apply to separate cover only. Native Word paragraphs and border; fixed HTML/PDF CSS; existing source, body styles, logo, metadata summary, alignment, colour and revision-bound print preview retained. Live sample reflects selected cover layout; actual PDF preview uses renderer. Version-4 local profiles migrate v1/v2/v3 strictly with classic/empty defaults, retain logos and other settings. No arbitrary CSS, uploaded templates, server profile storage, dependencies, schema, permissions, container or deployment changes.
 
 Evidence: notes_app/document_export.py, knowledge.py; frontend/src/exportProfiles.ts, exportProfiles.test.ts, ExportDialog.tsx, printPreview.test.ts; frontend/tests/browser-smoke.mjs; tests/test_export_profiles.py, test_export_graphics.py, test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md. 36 focused Python tests using actual Word/PDF engines and synthetic trees (Flask/Bleach isolated); 31 focused Node TypeScript tests, browser smoke syntax and Python compilation. Verified cover title sizes, native border, subtitle, summary, two PDF pages and separate body, invalid inputs and migrated profiles. Added integrated API and browser regressions; full build, actual browser, integrated API and independent visual/UDA acceptance remain pending. Registry v1.24.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed at 914c11ab3fcf8cffb376246b849e7361d6b5f1ed; PR #62 merged at 8673b609049c9eca4a38343b398801005089439d.
 - [ ] Independent browser/Word/PDF visual and UDA acceptance.
+
+### DEV-050 — Notes 3 Phase 4A.4.2G: configurable running headers and footers
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev050-running-headers
+Depends on: DEV-049 merged.
+
+Implementation: optional repeated corporate logo uses already approved normalized raster (60 x 14 pt maximum); optional shortened reference/revision/status line derives from saved scalar YAML metadata, adds reference to existing metadata allowlist. Native Word headers and page field, bounded PDF margin placement after body completeness check, left/centre/right header alignment and standard split/centre/right footer layouts, optional cover-only running-element suppression with page count preserved. Missing values omitted; PDF advanced running text uses bounded built-in font with fallback for unsupported characters; full values remain in document body. HTML retains static footer. Version-5 browser-local profile migration retains all prior settings and logos; print-preview snapshot invalidated by changes. No user document mutation, schema, permission, dependency, container or deployment changes.
+
+Evidence: notes_app/document_export.py, document_metadata.py, knowledge.py; frontend/src/exportProfiles.ts, exportProfiles.test.ts, ExportDialog.tsx, printPreview.test.ts; frontend/tests/browser-smoke.mjs; tests/test_document_metadata.py, test_export_profiles.py, test_export_graphics.py, test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md. 38 focused Python tests with actual Word/PDF engines and synthetic trees (Flask/Bleach isolated), 32 focused Node TypeScript tests, browser script syntax and Python compilation passed. Verified cover suppression, repeat raster in margin, actual PDF metadata line and footer, native Word header/footer fields and strict profile migration; added integrated API/browser regressions. Full build and actual browser/independent visual/UDA acceptance pending. Registry v1.25.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent Word/PDF visual and UDA acceptance.

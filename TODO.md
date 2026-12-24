@@ -90,8 +90,9 @@
 - [x] Phase 4A.4.2C: revision-bound full-document PDF print-layout preview — DEV-046, ForgeBridge passed and PR #59 merged; independent acceptance pending.
 - [x] Phase 4A.4.2D: per-export corporate logo and cover summary — DEV-047, ForgeBridge passed and PR #60 merged; independent acceptance pending.
 - [x] Phase 4A.4.2E: reusable corporate branding and cover summary in named profiles — DEV-048, ForgeBridge passed and PR #61 merged; independent acceptance pending.
-- [ ] Phase 4A.4.2F: cover layout variants and subtitle — DEV-049, focused checks passed; CI/independent acceptance pending.
-- [ ] Phase 4A.4.2G onward: richer template authoring/header/footer variants, optional server-synchronised profile library and independent visual acceptance.
+- [x] Phase 4A.4.2F: cover layout variants and subtitle — DEV-049, ForgeBridge passed and PR #62 merged; independent acceptance pending.
+- [ ] Phase 4A.4.2G: running headers and footers — DEV-050, focused checks passed; CI/independent acceptance pending.
+- [ ] Phase 4A.4.2H onward: optional server-synchronised profile library, template authoring and independent visual acceptance.
 - [ ] DEV-005: searchable built-in and custom Knowledge Library, scoped versioned articles, contextual help and citation-backed AI retrieval.
 - [ ] Phase 5A: library/document custom dictionary, abbreviations and approved AI terminology — DEV-019, CI/acceptance pending.
 - [ ] Phase 6A: authorised ASD-STE100 local reference import and deterministic vocabulary checker with exact word offsets and review statuses.
