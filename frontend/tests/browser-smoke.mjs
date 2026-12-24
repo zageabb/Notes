@@ -447,6 +447,11 @@ try {
  await exportDialog.getByLabel('Include metadata summary on cover').check();
  await exportDialog.getByLabel('Cover layout').selectOption('report');
  await exportDialog.getByLabel('Cover subtitle').fill('Technical specification');
+ await exportDialog.getByLabel('Repeat corporate logo in header').check();
+ await exportDialog.getByLabel('Reference, revision and status in header').check();
+ await exportDialog.getByLabel('Header alignment').selectOption('right');
+ await exportDialog.getByLabel('Footer layout').selectOption('center');
+ await exportDialog.getByLabel('Hide running header and footer on cover').check();
  await exportDialog.getByLabel('Export profile name').fill('Fixture export profile');
  page.once('dialog',d=>d.accept());
  await exportDialog.getByRole('button',{name:'Save new profile',exact:true}).click();
@@ -466,10 +471,14 @@ try {
  page.once('dialog',d=>d.accept());
  await reopenedExport.getByRole('button',{name:'Export profiles JSON',exact:true}).click();
  const profileJson=JSON.parse(await readFile(await (await profileDownload).path(),'utf8'));
- assert.equal(profileJson.version,4);
+ assert.equal(profileJson.version,5);
  assert.equal(profileJson.profiles[0].settings.logo.mime,"image/png");
  assert.equal(profileJson.profiles[0].settings.coverDetails,true);
  assert.equal(profileJson.profiles[0].settings.coverStyle,"report");
+ assert.equal(profileJson.profiles[0].settings.headerLogo,true);
+ assert.equal(profileJson.profiles[0].settings.footerAlignment,"center");
+ assert.equal(await reopenedExport.getByLabel("Header alignment").inputValue(),"right");
+ assert.equal(await reopenedExport.getByLabel("Hide running header and footer on cover").isChecked(),true);
  assert.equal(profileJson.profiles[0].settings.coverSubtitle,"Technical specification");
  assert.equal(await reopenedExport.getByLabel("Cover layout").inputValue(),"report");
  assert.equal(await reopenedExport.getByLabel("Cover subtitle").inputValue(),"Technical specification");
@@ -498,7 +507,7 @@ try {
  await printPane.getByRole('img',{name:/Print preview page 1 of/}).waitFor({timeout:60000});
  await printPane.getByRole('button',{name:'Next page'}).click();
  await printPane.getByRole('img',{name:/Print preview page 2 of/}).waitFor({timeout:60000});
- await printDialog.getByLabel('Cover layout').selectOption('compact');
+ await printDialog.getByLabel('Footer layout').selectOption('right');
  await printPane.getByText('Settings changed. Generate a new preview.',{exact:true}).waitFor();
  assert.equal(await printPane.getByRole('img').count(),0);
  await printDialog.getByRole('button',{name:'Close',exact:true}).click();

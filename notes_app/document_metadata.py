@@ -12,7 +12,7 @@ import unicodedata
 FIELDS = {
     "title": "Title", "author": "Author", "subject": "Subject",
     "description": "Description", "keywords": "Keywords", "date": "Date",
-    "version": "Version", "status": "Status",
+    "version": "Version", "status": "Status", "reference": "Reference",
 }
 MAX_HEADER = 4096
 MAX_VALUE = 255

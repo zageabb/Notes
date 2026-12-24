@@ -13,6 +13,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
   const [profile,setProfile]=useState('standard'),[cover,setCover]=useState(false),[brand,setBrand]=useState(''),[footer,setFooter]=useState('');
   const [accent,setAccent]=useState(''),[tableTint,setTableTint]=useState(''),[font,setFont]=useState('default'),[bodySize,setBodySize]=useState(0),[coverAlignment,setCoverAlignment]=useState('left');
   const [logo,setLogo]=useState<{name:string;base64:string;mime:string}|null>(null),[logoBusy,setLogoBusy]=useState(false),[logoError,setLogoError]=useState('');
+  const [headerLogo,setHeaderLogo]=useState(false),[headerDetails,setHeaderDetails]=useState(false),[headerAlignment,setHeaderAlignment]=useState("left"),[footerAlignment,setFooterAlignment]=useState("split"),[hideCoverChrome,setHideCoverChrome]=useState(false);
   const [coverStyle,setCoverStyle]=useState("classic"),[coverSubtitle,setCoverSubtitle]=useState("");
   const [saveLogo,setSaveLogo]=useState(false);
   const [logoRevision,setLogoRevision]=useState(0),[coverDetails,setCoverDetails]=useState(false);
@@ -27,7 +28,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
   const logoRead=useRef(0);
   const storageKey=profileStorageKey(new URL('.',document.baseURI).pathname,identity);
   const canSave=!!storageKey&&loadedScope===storageKey&&!busy&&!logoBusy;
-  const settings:ExportSettings={format,paper,orientation,margin,header,numbers,graphics,profile,cover,brand,footer,accent,tableTint,font,bodySize,coverAlignment,coverDetails,coverStyle,coverSubtitle,logo:saveLogo&&logo?{base64:logo.base64,mime:logo.mime}:null};
+  const settings:ExportSettings={format,paper,orientation,margin,header,numbers,graphics,profile,cover,brand,footer,accent,tableTint,font,bodySize,coverAlignment,coverDetails,coverStyle,coverSubtitle,headerLogo,headerDetails,headerAlignment,footerAlignment,hideCoverChrome,logo:saveLogo&&logo?{base64:logo.base64,mime:logo.mime}:null};
   const printKey=printSnapshotKey(note.id,note.updated_at,{...settings,logo:null})+JSON.stringify([logoRevision,coverDetails]);
   const currentPrint=printPage?.key===printKey?printPage:null;
   useEffect(()=>()=>{if(printPage)URL.revokeObjectURL(printPage.src)},[printPage]);
@@ -38,7 +39,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
     setFormat(printLayout?'pdf':s.format);setPaper(s.paper);setOrientation(s.orientation);setMargin(s.margin);
     setHeader(s.header);setNumbers(s.numbers);setGraphics(s.graphics);setProfile(s.profile);
     setCover(s.cover);setBrand(s.brand);setFooter(s.footer);
-    setAccent(s.accent);setTableTint(s.tableTint);setFont(s.font);setBodySize(s.bodySize);setCoverAlignment(s.coverAlignment);setCoverDetails(s.coverDetails);setCoverStyle(s.coverStyle);setCoverSubtitle(s.coverSubtitle);
+    setAccent(s.accent);setTableTint(s.tableTint);setFont(s.font);setBodySize(s.bodySize);setCoverAlignment(s.coverAlignment);setCoverDetails(s.coverDetails);setCoverStyle(s.coverStyle);setCoverSubtitle(s.coverSubtitle);setHeaderLogo(s.headerLogo);setHeaderDetails(s.headerDetails);setHeaderAlignment(s.headerAlignment);setFooterAlignment(s.footerAlignment);setHideCoverChrome(s.hideCoverChrome);
     setLogo(s.logo?{...s.logo,name:"Saved profile logo"}:null);setSaveLogo(!!s.logo);setLogoError("");setLogoRevision(v=>v+1);
   }
   useEffect(()=>{
@@ -124,7 +125,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
         if(preview)prepared.current=snapshot;
       }
       setStatus(preview?'Rendering print preview…':'Building '+format.toUpperCase()+'…');
-      const response=await fetch(url('api/v3/export/'+note.id+'/'+(preview?'preview':format)),{method:'POST',headers:{'Content-Type':'application/json','X-Notes-Request':'1'},body:JSON.stringify({revision:snapshot.revision,assets:snapshot.assets,layout:{paper,orientation,margin_mm:margin,running_header:(preview||format!=='html')&&header,page_numbers:(preview||format!=='html')&&numbers,profile,cover,brand,footer,accent,table_tint:tableTint,font,body_size:bodySize,cover_alignment:coverAlignment,cover_details:coverDetails,cover_style:coverStyle,cover_subtitle:coverSubtitle},...(preview?{page}:{}),...(logo?{logo:logo.base64}:{})})});
+      const response=await fetch(url('api/v3/export/'+note.id+'/'+(preview?'preview':format)),{method:'POST',headers:{'Content-Type':'application/json','X-Notes-Request':'1'},body:JSON.stringify({revision:snapshot.revision,assets:snapshot.assets,layout:{paper,orientation,margin_mm:margin,running_header:(preview||format!=='html')&&header,page_numbers:(preview||format!=='html')&&numbers,profile,cover,brand,footer,accent,table_tint:tableTint,font,body_size:bodySize,cover_alignment:coverAlignment,cover_details:coverDetails,cover_style:coverStyle,cover_subtitle:coverSubtitle,header_logo:(preview||format!=='html')&&headerLogo,header_details:(preview||format!=='html')&&headerDetails,header_alignment:headerAlignment,footer_alignment:footerAlignment,hide_cover_chrome:hideCoverChrome},...(preview?{page}:{}),...(logo?{logo:logo.base64}:{})})});
       if(!response.ok){const data=await response.json().catch(()=>null);if(preview||response.status===409){prepared.current=null;setPrintPage(null)}throw new Error(data?.error||'Export failed ('+response.status+')')}
       if(preview){
         const info=previewPageInfo(response.headers,page!);
@@ -175,6 +176,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
         <label>Cover alignment<select aria-label="Cover alignment" disabled={busy||!cover} value={coverAlignment} onChange={e=>setCoverAlignment(e.target.value)}><option value="left">Left</option><option value="center">Centre</option></select></label>
         {colourError&&<p role="alert" className="notice">Choose a darker heading colour or lighter table header colour for readable contrast.</p>}
         <div className="export-style-sample" aria-label="Export style sample" style={{fontFamily:previewFonts[font],fontSize:(bodySize||appearance.size)+'pt'}}>
+          {(headerLogo||headerDetails||header)&&<div style={{textAlign:headerAlignment as React.CSSProperties['textAlign'],borderBottom:'1px solid #aebdca',paddingBottom:4,fontSize:'8pt'}}>{headerLogo&&logo&&<img className="export-logo-sample" style={{maxHeight:14,maxWidth:60}} src={'data:'+logo.mime+';base64,'+logo.base64} alt="Header logo sample"/>}{header&&<span>{note.title}</span>}{headerDetails&&<div>Ref · Rev · Status (from document)</div>}</div>}
           <div style={{textAlign:cover&&coverAlignment==='center'?'center':'left',paddingTop:cover?(coverStyle==='compact'?4:coverStyle==='report'?12:20):0}}>
             {logo&&<img className="export-logo-sample" src={'data:'+logo.mime+';base64,'+logo.base64} alt="Selected corporate logo"/>}
             {brand&&<div style={{color:'#'+(accent||appearance.accent),fontWeight:600}}>{brand}</div>}
@@ -183,7 +185,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
           </div>
           <p>Body text sample.</p>
           <table><thead><tr><th style={{backgroundColor:'#'+(tableTint||appearance.tint)}}>Property</th><th style={{backgroundColor:'#'+(tableTint||appearance.tint)}}>Value</th></tr></thead><tbody><tr><td>Status</td><td>Draft</td></tr></tbody></table>
-          {footer&&<small>{footer}</small>}
+          {(footer||numbers)&&<div style={{textAlign:footerAlignment==='split'?'left':footerAlignment as React.CSSProperties['textAlign'],fontSize:'8pt'}}>{footer}{numbers&&<span style={{float:footerAlignment==='split'?'right':'none'}}>{footer&&footerAlignment!=='split'?' | ':''}Page 1</span>}</div>}
         </div>
         <p className="import-hint">Style sample only. Use Generate print preview for actual PDF pages; the main Markdown preview is unchanged.</p>
       </details>
@@ -205,6 +207,13 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
       <label>Orientation<select aria-label="Page orientation" disabled={busy} value={orientation} onChange={e=>setOrientation(e.target.value)}><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
       <label>Margins<select aria-label="Page margins" disabled={busy} value={margin} onChange={e=>setMargin(Number(e.target.value))}>{[15,20,25].map(n=><option key={n} value={n}>{n} mm</option>)}</select></label>
       <label className="workspace-confirm"><input type="checkbox" disabled={busy||format==='html'} checked={format!=='html'&&header} onChange={e=>setHeader(e.target.checked)}/>Document title in header</label>
+      <label className="workspace-confirm"><input type="checkbox" disabled={busy||format==='html'} checked={headerLogo} onChange={e=>setHeaderLogo(e.target.checked)}/>Repeat corporate logo in header</label>
+      {headerLogo&&!logo&&<p className="import-hint">Select or reuse a corporate logo to include it in the header.</p>}
+      <label className="workspace-confirm"><input type="checkbox" disabled={busy||format==='html'} checked={headerDetails} onChange={e=>setHeaderDetails(e.target.checked)}/>Reference, revision and status in header</label>
+      <label>Header alignment<select aria-label="Header alignment" disabled={busy||format==='html'} value={headerAlignment} onChange={e=>setHeaderAlignment(e.target.value)}><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></label>
+      <label>Footer layout<select aria-label="Footer layout" disabled={busy||format==='html'} value={footerAlignment} onChange={e=>setFooterAlignment(e.target.value)}><option value="split">Standard (split)</option><option value="center">Centred</option><option value="right">Right aligned</option></select></label>
+      <label className="workspace-confirm"><input type="checkbox" disabled={busy||!cover||format==='html'} checked={hideCoverChrome} onChange={e=>setHideCoverChrome(e.target.checked)}/>Hide running header and footer on cover</label>
+      <p className="import-hint">Running headers and footers apply to Word/PDF, including PDF print preview. Header details use the saved document's reference, version and status metadata; missing values are omitted.</p>
       <label className="workspace-confirm"><input type="checkbox" disabled={busy||format==='html'} checked={format!=='html'&&numbers} onChange={e=>setNumbers(e.target.checked)}/>Page numbers</label>
       <label className="workspace-confirm"><input type="checkbox" disabled={busy} checked={graphics} onChange={e=>setGraphics(e.target.checked)}/>Render Mermaid and equations (display and inline)</label>
       <p className="import-hint">PNG/JPEG images linked from this document’s attachments are embedded automatically, within 16 eligible graphics (blocks and attachments first) (4 MiB each, 12 MiB combined). Unsupported or unavailable blocks retain source or image descriptions. No external images are downloaded.</p>

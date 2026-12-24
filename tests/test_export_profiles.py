@@ -116,3 +116,43 @@ class ExportProfileTests(unittest.TestCase):
         for invalid in ({"cover_style":"url(remote)"},{"cover_style":[]},{"cover_subtitle":"x"*61},{"cover_subtitle":"bad\ntext"}):
             with self.assertRaises(ExportError):
                 parse_layout(invalid)
+
+    def test_running_branding_details_alignment_and_cover_exclusion(self):
+        import base64
+        from notes_app.export_graphics import normalize_logo
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+        pix = fitz.Pixmap(fitz.csRGB, fitz.IRect(0,0,120,40), False)
+        pix.clear_with(90)
+        logo = normalize_logo(base64.b64encode(pix.tobytes("png")).decode())
+        root = Node("div", children=[Node("p",children=["Body text."])])
+        metadata = {"reference":"ENG-001","version":"2.0","status":"Draft"}
+        layout = parse_layout({"cover":True,"margin_mm":15,"header_logo":True,"header_details":True,
+                               "header_alignment":"right","running_header":True,"footer":"Internal",
+                               "footer_alignment":"center","page_numbers":True,"hide_cover_chrome":True})
+        doc = Document(BytesIO(word_document("Fixture",root,layout,metadata=metadata,logo=logo)))
+        section = doc.sections[0]
+        self.assertTrue(section.different_first_page_header_footer)
+        self.assertIn("Corporate header logo",section.header._element.xml)
+        self.assertTrue(all(p.alignment==WD_ALIGN_PARAGRAPH.RIGHT for p in section.header.paragraphs))
+        self.assertIn("Ref: ENG-001 | Rev: 2.0 | Status: Draft",section.header.paragraphs[-1].text)
+        self.assertEqual(section.footer.paragraphs[0].alignment,WD_ALIGN_PARAGRAPH.CENTER)
+        self.assertIn("PAGE",section.footer._element.xml)
+        self.assertNotIn("Internal",section.first_page_footer._element.xml)
+        data = pdf_document("Fixture",root,layout,metadata=metadata,logo=logo)
+        with fitz.open(stream=data,filetype="pdf") as pdf:
+            self.assertEqual(len(pdf),2)
+            self.assertNotIn("Internal",pdf[0].get_text())
+            self.assertEqual(len(pdf[0].get_image_info()),1) # cover logo only
+            self.assertEqual(len(pdf[1].get_image_info()),1) # running logo only
+            self.assertIn("Ref: ENG-001 | Rev: 2.0 | Status: Draft",pdf[1].get_text())
+            self.assertIn("Internal | Page 2 of 2",pdf[1].get_text())
+            margin = 15*72/25.4
+            self.assertLess(fitz.Rect(pdf[1].get_image_info()[0]["bbox"]).y1,margin)
+            self.assertIn("Body text.",pdf[1].get_text())
+        html = html_document("Fixture",root,layout,metadata=metadata,logo=logo).decode()
+        self.assertEqual(html.count("data:image/png;base64,"),1)
+        self.assertNotIn("Ref: ENG-001",html)
+        for invalid in ({"header_logo":1},{"header_details":"true"},{"header_alignment":[]},
+                        {"footer_alignment":"justify"},{"hide_cover_chrome":None}):
+            with self.assertRaises(ExportError):
+                parse_layout(invalid)

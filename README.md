@@ -586,7 +586,7 @@ Open **Export → Formatted export… → Saved export profiles**. Choose your l
 
 Profiles are browser-local preferences scoped to the app's base path and confirmed Notes identity, not shared server storage or a security boundary. On a shared browser profile, local storage can be inspected; do not put sensitive information into branding/footer text or profile names. Only configuration is stored, not document IDs, content, attachments, rendered graphics, credentials or AI settings. A maximum of 30 profiles can be saved. If another tab changes the library, stale writes are rejected; reopen the dialog. Invalid or unavailable storage does not block ordinary formatted export and is not silently overwritten.
 
-**Export profiles JSON** downloads the versioned settings file including any chosen default. **Import profiles JSON** accepts the validated version-1 through version-4 schemas (2 MiB maximum), confirms import, and merges without replacing any names (case-insensitive) or activating an incoming default. Conflicts or invalid settings reject the entire import. This is manual portability, not server synchronisation or a full Word template file import. Version-1, version-2 and version-3 profiles load with applicable defaults and are saved/downloaded as version 4 after migration. Version 3 supports explicitly saved corporate logos and the metadata cover summary. JSON can include logo images; confirmation is required before exporting a library containing logos.
+**Export profiles JSON** downloads the versioned settings file including any chosen default. **Import profiles JSON** accepts the validated version-1 through version-5 schemas (2 MiB maximum), confirms import, and merges without replacing any names (case-insensitive) or activating an incoming default. Conflicts or invalid settings reject the entire import. This is manual portability, not server synchronisation or a full Word template file import. Version-1 through version-4 profiles load with applicable defaults and are saved/downloaded as version 5 after migration. Version 3 supports explicitly saved corporate logos and the metadata cover summary. JSON can include logo images; confirmation is required before exporting a library containing logos.
 
 ### Custom export styling (DEV-045)
 
@@ -606,8 +606,22 @@ In Formatted export or Print layout, choose a local PNG or JPEG logo (up to 1 Mi
 
 ### Reusable corporate branding (DEV-048)
 
-Choose a logo and cover settings, tick **Include logo when saving profile**, then save or update a named profile and confirm. Applying that profile (including the default) restores the logo, cover summary and all its layout and appearance settings. Use **Reuse saved logo** to copy only the image from a profile without changing other settings. Deselect the include option or remove the logo before updating a profile to omit it. The version-4 profile JSON can include the image itself so portability works offline; confirm before transferring a library containing logos. No document content or attachment IDs are stored. The library is limited to 30 profiles and 2 MiB total serialized JSON; browser quota may be lower. Invalid images, conflicting names, stale writes or oversized imports must not overwrite the existing library. The server still independently validates and normalizes the selected logo on every export/preview. Browser-local storage is not a security boundary or server sharing mechanism.
+Choose a logo and cover settings, tick **Include logo when saving profile**, then save or update a named profile and confirm. Applying that profile (including the default) restores the logo, cover summary and all its layout and appearance settings. Use **Reuse saved logo** to copy only the image from a profile without changing other settings. Deselect the include option or remove the logo before updating a profile to omit it. The version-5 profile JSON can include the image itself so portability works offline; confirm before transferring a library containing logos. No document content or attachment IDs are stored. The library is limited to 30 profiles and 2 MiB total serialized JSON; browser quota may be lower. Invalid images, conflicting names, stale writes or oversized imports must not overwrite the existing library. The server still independently validates and normalizes the selected logo on every export/preview. Browser-local storage is not a security boundary or server sharing mechanism.
 
 ### Cover layout variants (DEV-049)
 
 With **Separate cover page** enabled, choose **Classic** (existing layout), **Compact** (reduced spacing, 18 pt cover title), or **Report** (30 pt cover title and accent rule). Optionally enter a cover subtitle, up to 60 printable ASCII characters. Combine with the existing logo, heading colour, alignment and declared metadata summary. Save the settings in a named export profile; version-1 through version-3 profiles migrate with Classic and no subtitle. The main Markdown content and preview remain unchanged; generate a PDF print preview to see the formatted page. Word and HTML can paginate differently. No custom CSS or Word template upload.
+
+### Running headers and footers (DEV-050)
+
+In Formatted export or Print layout, choose **Repeat corporate logo in header** to use the selected logo on each Word/PDF page (bounded to 60 x 14 pt). The existing cover/first-page logo remains. Choose **Reference, revision and status in header** to add a short line from saved front matter, for example:
+
+```yaml
+---
+reference: ENG-001
+version: 2.0
+status: Draft
+---
+```
+
+Set header alignment to left, centre or right; choose the standard split, centred or right-aligned footer. **Hide running header and footer on cover** omits running elements on the first page if a separate cover is selected; page numbering still counts the cover. Missing metadata or logo is omitted. Long running values are shortened, and the built-in PDF footer font replaces unsupported characters in advanced running text; full saved metadata/content remains in the body. Word uses native fields for page numbers. HTML keeps the static footer and does not repeat running headers. Settings are reusable in version-5 browser-local profiles (earlier versions migrate with defaults), with actual PDF print preview. No server storage or new dependencies.
