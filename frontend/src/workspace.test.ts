@@ -277,3 +277,5 @@ import './printPreview.test.ts';
 import './exportLogo.test.ts';
 
 import './serverTemplates.test.ts';
+
+import './documentTemplates.test.ts';

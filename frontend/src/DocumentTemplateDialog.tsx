@@ -1,0 +1,67 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {builtInTemplates,documentTemplateKey,emptyTemplateLibrary,readTemplateLibrary,saveDocumentTemplate,deleteDocumentTemplate,writeDocumentTemplates,templateFields,instantiateTemplate,type DocumentTemplateLibrary} from './documentTemplates';
+
+export function DocumentTemplateDialog({identity,currentSource,destination,onClose,onCreate}:{identity:string|null;currentSource:string|null;destination:string;onClose:()=>void;onCreate:(title:string,content:string)=>Promise<boolean>}){
+  const ref=useRef<HTMLDialogElement>(null),raw=useRef<string|null>(null);
+  const [library,setLibrary]=useState<DocumentTemplateLibrary>(emptyTemplateLibrary),[scope,setScope]=useState<string|null>(null);
+  const [selected,setSelected]=useState('builtin:0'),[name,setName]=useState(''),[source,setSource]=useState(builtInTemplates[0].source);
+  const [values,setValues]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
+  const key=documentTemplateKey(new URL('.',document.baseURI).pathname,identity);
+  const canWrite=!!key&&scope===key&&!busy;
+  useEffect(()=>{ref.current?.showModal()},[]);
+  useEffect(()=>{
+    setLibrary(emptyTemplateLibrary());setScope(null);raw.current=null;
+    setSelected('builtin:0');setName('');setSource(builtInTemplates[0].source);setValues({});setMessage('');setError('');
+    if(!key)return;
+    try{raw.current=localStorage.getItem(key);setLibrary(readTemplateLibrary(raw.current));setScope(key)}
+    catch{setError('Saved templates are unreadable or browser storage is unavailable. Existing data was not overwritten.')}
+  },[key]);
+  let fields:string[]=[],generated:{title:string;content:string}|null=null,validation='';
+  try{fields=templateFields(source);generated=instantiateTemplate(source,values)}catch(e){validation=e instanceof Error?e.message:String(e)}
+  function choose(value:string){
+    const item=value.startsWith('builtin:')?builtInTemplates[Number(value.slice(8))]:library.templates.find(t=>'custom:'+t.name===value);
+    if(!item)return;
+    setSelected(value);setSource(item.source);setName(value.startsWith('custom:')?item.name:'');setValues({});setError('');setMessage('');
+  }
+  function persist(change:()=>DocumentTemplateLibrary,next:string,message:string){
+    if(!canWrite||!key)return;
+    try{const output=change();raw.current=writeDocumentTemplates(localStorage,key,raw.current,output);setLibrary(output);setSelected(next);setMessage(message);setError('')}
+    catch(e){setError(e instanceof Error?e.message:String(e))}
+  }
+  async function create(){
+    if(!generated||busy||!window.confirm('Create a new document in '+destination+' from the generated Markdown?'))return;
+    setBusy(true);setError('');
+    try{if(await onCreate(generated.title,generated.content))onClose()}
+    catch(e){setError(e instanceof Error?e.message:String(e))}
+    finally{setBusy(false)}
+  }
+  return <dialog ref={ref} className="import-dialog document-template-dialog" aria-label="Document templates" onCancel={e=>{e.preventDefault();if(!busy)onClose()}}>
+    <div className="sidebar-head"><h2>Document templates</h2><button type="button" disabled={busy} onClick={onClose} aria-label="Close document templates">×</button></div>
+    <p className="import-hint">Create a new document from a reusable Markdown structure. Existing documents are not changed.</p>
+    <label>Template<select aria-label="Document template" value={selected} disabled={busy} onChange={e=>choose(e.target.value)}>
+      <optgroup label="Built-in">{builtInTemplates.map((item,i)=><option key={i} value={'builtin:'+i}>{item.name}</option>)}</optgroup>
+      <optgroup label="Browser templates">{library.templates.map(item=><option key={item.name} value={'custom:'+item.name}>{item.name}</option>)}</optgroup>
+      {selected===''&&<option value="">New unsaved template</option>}
+    </select></label>
+    <div className="document-template-grid">
+      <section><h3>Template source</h3>
+        <div className="actions"><button type="button" disabled={busy} onClick={()=>{setSelected('');setName('');setSource('');setValues({})}}>Blank template</button>
+        {currentSource!==null&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm('Copy current editor text into this temporary template? Attachments will not be copied. Review links and confidential information before saving.')){setSelected('');setName('');setSource(currentSource);setValues({})}}}>Copy current editor text</button>}</div>
+        <label>Markdown template<textarea aria-label="Template Markdown" rows={14} spellCheck={false} disabled={busy} value={source} onChange={e=>setSource(e.target.value)}/></label>
+        <p className="import-hint">Use {'{{field_name}}'} for a required text field. In YAML front matter, place a placeholder as the entire value. No scripts or automatic substitutions run.</p>
+        <label>Template name<input aria-label="Document template name" disabled={!canWrite} maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></label>
+        <div className="actions"><button type="button" disabled={!canWrite||!name.trim()} onClick={()=>{if(window.confirm('Save this Markdown structure in browser storage?'))persist(()=>saveDocumentTemplate(library,name,source),'custom:'+name.trim(),'Document template saved.')}}>Save new template</button>
+        <button type="button" disabled={!canWrite||!selected.startsWith('custom:')||!name.trim()} onClick={()=>{if(window.confirm('Update the selected browser template?'))persist(()=>saveDocumentTemplate(library,name,source,selected.slice(7)),'custom:'+name.trim(),'Document template updated.')}}>Update template</button>
+        <button type="button" disabled={!canWrite||!selected.startsWith('custom:')} onClick={()=>{if(window.confirm('Delete the selected browser template?'))persist(()=>deleteDocumentTemplate(library,selected.slice(7)),'','Document template deleted.')}}>Delete template</button></div>
+        <p className="import-hint">Custom structures are saved in this browser and Notes identity only. Do not store confidential document content. Server authoring and attachment reuse are not enabled in this phase.</p>
+      </section>
+      <section><h3>New document</h3><p>Destination: {destination}</p>
+        {fields.map(field=><label key={field}>{field==='title'?'Document title':field.replaceAll('_',' ')}<input aria-label={'Template field '+field} maxLength={200} disabled={busy} value={Object.hasOwn(values,field)?values[field]:''} onChange={e=>setValues(v=>({...v,[field]:e.target.value}))}/></label>)}
+        <label>Generated Markdown<textarea aria-label="Generated Markdown" rows={12} readOnly value={generated?.content??''}/></label>
+        {validation&&<p className="import-hint">{validation}</p>}
+        <div className="actions"><button type="button" className="primary" disabled={busy||!generated} onClick={()=>void create()}>{busy?'Creating…':'Create from template'}</button></div>
+      </section>
+    </div>
+    {message&&<p role="status">{message}</p>}{error&&<p role="alert" className="notice">{error}</p>}
+  </dialog>
+}

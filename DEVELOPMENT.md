@@ -1159,5 +1159,16 @@ Depends on: DEV-050 merged.
 Implementation: separate version-5 profile snapshot per provisioned private workspace, FK to verified owner; 30 profiles, 2 MiB canonical JSON, actual normalized bounded raster validation, strict allowlisted layout, case-insensitive unique names, no documents or attachment IDs. New owner-only GET/PUT endpoint uses existing proxy/CSRF gate, explicit provisioned scope, structure-write lock and current opaque revision compare/replace. No automatic adoption, sync, default changes or sharing. UI explicit load/select/save/update/delete, merge-copy in both directions with no overwrite and confirmation. Browser-local profile storage remains independent. Additive SQLite table and PostgreSQL schema allowlist, ownership verification, backup ZIP and offline copy validator support. No live database migration, new dependencies, container or deployment changes. Backup/rehearsal required before deployment.
 
 Evidence: notes_app/template_profiles.py, models.py, routes.py, acl.py, workspaces.py, services.py, postgres_schema.py, migrate_postgres.py, knowledge.py; frontend/src/serverTemplates.ts, serverTemplates.test.ts, ExportDialog.tsx, workspace.test.ts; frontend/tests/browser-smoke.mjs; tests/test_template_profiles.py, test_server_templates.py, test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md. 40 focused Python tests (real logo image validation and actual Word/PDF engines with Flask/Bleach isolated), 33 focused Node TypeScript tests. API regression covers owner gate, legacy denial, stale revision, restart, backup and no note mutation; browser regression mocks verified endpoint. Partial local environment lacks Flask/SQLAlchemy/Markdown and frontend dependencies; integrated API/migration/browser/build and real PostgreSQL/independent UDA acceptance pending. Registry v1.26.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed: 48768c122b8720c6247ec56db9e5ba16c604ba36; merged as e3f78bd9c08c50a7fa0ce7e9644c33717d5227.
 - [ ] Independent cross-device, database restore and UDA acceptance.
+
+
+### DEV-052 — Phase 4A.4.2I — Reusable Markdown document templates
+Branch: notes-v3-dev052-document-templates
+Depends on: DEV-051 merged.
+
+Home ribbon opens a document-template authoring dialog with four built-in Markdown structures, custom browser-local CRUD, bounded required placeholders, whole-value YAML quoting and exact generated source review. New document creation requires explicit confirmation and the existing unsaved-document guard; existing documents and attachments are not copied or changed. Browser-local storage is scoped to identity and app path, not a security boundary; no automatic server copy, execution, sharing or AI mutation. Custom content templates are separate from export-layout profiles. No database, dependency, container or deployment changes.
+
+Evidence: documentTemplates.ts, DocumentTemplateDialog.tsx, main.tsx, style.css, documentTemplates.test.ts, workspace.test.ts, browser-smoke.mjs, knowledge.py (registry 1.27), test_knowledge.py. 37 focused Node tests passed; full frontend build and browser smoke must run in ForgeBridge. Independent acceptance pending.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent acceptance.
