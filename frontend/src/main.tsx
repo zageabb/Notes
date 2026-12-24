@@ -16,6 +16,7 @@ import {AiOperationsDialog} from './AiOperationsDialog';
 import {SteDialog,type SteReceipt} from './SteDialog';
 import {DictionaryDialog,type DictionaryRef} from './DictionaryDialog';
 import {ExportDialog} from './ExportDialog';
+import {DocumentTemplateDialog} from './DocumentTemplateDialog';
 import {KnowledgeDialog,type KnowledgeRef} from './KnowledgeDialog';
 import {blockDisplay,equationOptions,type BlockKind} from './blocks';
 import {inlineMathSource,inlineMathLimit} from './inlineMath';
@@ -320,6 +321,7 @@ function Workspace(){
   const {mode,dark}=layout;
   const patchLayout=(patch:Partial<LayoutPreferences>)=>setLayout(l=>({...l,...patch}));
   const setMode=(m:LayoutPreferences['mode'])=>patchLayout({mode:m});
+  const [templateOpen,setTemplateOpen]=useState(false);
   const [importOpen,setImportOpen]=useState(false),[exportOpen,setExportOpen]=useState(false),[printOpen,setPrintOpen]=useState(false),[historyOpen,setHistoryOpen]=useState(false),[serverDraftOpen,setServerDraftOpen]=useState(false),[documentCompareOpen,setDocumentCompareOpen]=useState(false);
   const [workspaceState,setWorkspaceState]=useState<PrivateWorkspaceState|null>(null),[workspaceOpen,setWorkspaceOpen]=useState(false);
   const [sections,setSections]=useState<Section[]>([]),[selectedSection,setSelectedSection]=useState<number|null>(null),[searchScope,setSearchScope]=useState('all');
@@ -424,6 +426,14 @@ function Workspace(){
   async function create(){
     if(busy||!allowLeave())return;setBusy(true);
     try{populate(await api<Note>('api/notes',{method:'POST',body:JSON.stringify({title:'Untitled',content:'',notebook_id:folder,section_id:selectedSection})}));setView('all');setQuery('');if(mobile)setMobilePanel(null);refresh()}catch(e){error(e)}finally{setBusy(false)}
+  }
+  async function createFromTemplate(title:string,content:string):Promise<boolean>{
+    if(busy||!allowLeave())return false;
+    setBusy(true);
+    try{
+      populate(await api<Note>('api/notes',{method:'POST',body:JSON.stringify({title,content,notebook_id:folder,section_id:selectedSection})}));
+      setView('all');setQuery('');if(mobile)setMobilePanel(null);refresh();return true;
+    }catch(e){error(e);throw e}finally{setBusy(false)}
   }
   async function save(){
     if(!note||!dirty||busy||note.deleted)return;setBusy(true);setStatus('Saving…');
@@ -559,7 +569,7 @@ function Workspace(){
     <header className="top"><div className="brand"><span className="logo">N</span><strong>Notes</strong><small>3.0 · Phase 7</small></div><input className="search" aria-label="Search workspace" placeholder="Search workspace…" value={query} onChange={e=>setQuery(e.target.value)}/><select className="search-scope" aria-label="Search scope" value={searchScope} onChange={e=>setSearchScope(e.target.value)}><option value="all">All notebooks</option><option value="notebook" disabled={folder===null}>Selected notebook</option><option value="section" disabled={selectedSection===null}>Selected section</option></select><div className="topActions"><button onClick={()=>openKnowledge()}>Knowledge</button>{workspaceState?.available&&<button onClick={()=>setWorkspaceOpen(true)} disabled={busy||dirty}>{workspaceState.provisioned?'Private workspace':'Set up workspace'}</button>}<button onClick={()=>setLeft(!left)} aria-label="Toggle navigation" aria-expanded={left}>Navigation</button><button onClick={()=>setRight(!right)} aria-label="Toggle assistant" aria-expanded={right}>Assistant</button><button onClick={()=>patchLayout({dark:!dark})}>{dark?'Light':'Dark'}</button><a href={url('')} className="button" onClick={e=>{if(!allowLeave())e.preventDefault()}}>Notes v2</a></div></header>
     <nav className="tabs" aria-label="Editor tools">{['Home','Insert','Review','Export'].map(x=><button className={ribbon===x?'active':''} onClick={()=>setRibbon(x)} key={x}>{x}</button>)}</nav>
     <div className="ribbon">
-      {ribbon==='Home'&&<><button onClick={create} disabled={busy} className="primary">+ New document</button><button onClick={()=>setImportOpen(true)} disabled={busy}>Import Markdown</button><button onClick={save} disabled={!dirty||busy||!!note?.deleted}>Save</button><button onClick={()=>insert('**','**')} disabled={!editable}>Bold</button><button onClick={()=>insert('*','*')} disabled={!editable}>Italic</button><button onClick={()=>insert('\n## ')} disabled={!editable}>Heading</button><button onClick={()=>insert('\n- ')} disabled={!editable}>List</button></>}
+      {ribbon==='Home'&&<><button onClick={create} disabled={busy} className="primary">+ New document</button><button onClick={()=>setTemplateOpen(true)} disabled={busy||aiBusy}>New from template</button><button onClick={()=>setImportOpen(true)} disabled={busy}>Import Markdown</button><button onClick={save} disabled={!dirty||busy||!!note?.deleted}>Save</button><button onClick={()=>insert('**','**')} disabled={!editable}>Bold</button><button onClick={()=>insert('*','*')} disabled={!editable}>Italic</button><button onClick={()=>insert('\n## ')} disabled={!editable}>Heading</button><button onClick={()=>insert('\n- ')} disabled={!editable}>List</button></>}
       {ribbon==='Insert'&&<><button disabled={!editable} onClick={()=>openTechnicalEditor()}>Table</button><button disabled={!editable} onClick={()=>openTechnicalEditor('code')}>Code block</button><button disabled={!editable} onClick={()=>openTechnicalEditor('mermaid')}>Mermaid</button><button disabled={!editable} onClick={()=>openTechnicalEditor('math')}>Equation</button><button disabled={!editable} onClick={()=>openTechnicalEditor('graphviz')}>Graphviz source</button><label className={'button '+(!editable?'disabled':'')}>Attach file<input type="file" disabled={!editable} hidden onChange={e=>{const f=e.target.files?.[0];if(f)void attach(f);e.target.value=''}}/></label></>}
       {ribbon==='Review'&&<><button onClick={()=>setRight(true)}>AI review</button><button disabled={busy||dirty||aiBusy} onClick={()=>setOperationsOpen("ai")}>AI document operations</button><button disabled={busy||dirty||aiBusy} onClick={()=>setOperationsOpen("script")}>Python Script Studio</button><button onClick={()=>setDictionaryOpen(true)}>Custom dictionary</button><button onClick={()=>setSteOpen(true)}>STE vocabulary check</button></>}
       {ribbon==='Export'&&<>{[['md','Markdown'],['html','HTML'],['docx','Word'],['pdf','PDF']].map(([ext,label])=><a key={ext} className={'button '+(!note||dirty||busy?'disabled':'')} aria-disabled={!note||dirty||busy} href={note&&!dirty&&!busy?url('export/note/'+note.id+'.'+ext):undefined}>Export {label}</a>)}<button className="primary" disabled={!note||dirty||busy} onClick={()=>setExportOpen(true)}>Formatted export…</button><a className="button" href={url('export/backup.zip')}>Backup ZIP</a><span>{dirty?'Save before exporting.':'Use Formatted export for graphics and page layout.'}</span></>}
@@ -626,6 +636,7 @@ function Workspace(){
       if(mobile)setMobilePanel(null);
       setStatus('Comparing the current document with saved revision #'+id+'. Review and approve before saving.');
     }}/>}
+    {templateOpen&&<DocumentTemplateDialog identity={identity} currentSource={note&&!note.deleted?draft.content:null} destination={(notebooks.find(n=>n.id===folder)?.name??'Inbox')+(selectedSection!==null?' / '+sectionPath(sections,selectedSection).map(p=>p.name).join(' / '):'')} onClose={()=>setTemplateOpen(false)} onCreate={createFromTemplate}/>}
     {importOpen&&<MarkdownImportDialog notebooks={notebooks} sections={sections} initialNotebook={folder} initialSection={selectedSection} onClose={()=>setImportOpen(false)} onImported={imported}/>}
   </div>
 }

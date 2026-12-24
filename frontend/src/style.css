@@ -297,3 +297,5 @@ html,body,#notes-workspace{height:100%;width:100%;overflow:hidden}
 .export-logo-sample{display:inline-block;max-width:160px;max-height:80px;object-fit:contain}
 .export-logo-selection{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .export-logo-selection span{overflow-wrap:anywhere;min-width:0}
+
+.document-template-dialog{width:min(1060px,94vw);max-height:90vh;overflow:auto}.document-template-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.document-template-grid>section{min-width:0}.document-template-grid textarea{font-family:monospace;resize:vertical;width:100%;box-sizing:border-box}@media(max-width:780px){.document-template-grid{grid-template-columns:1fr}}

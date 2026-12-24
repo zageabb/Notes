@@ -4,6 +4,10 @@
 
 ### Added
 
+- Four built-in document structures and browser-local custom Markdown templates.
+- Required fields, safe whole-value metadata quoting, generated source review and explicit new-document approval.
+- Existing documents and attachments unchanged; server content-template sharing and AI authoring remain future work.
+
 - Owner-only server template library for provisioned private workspaces with revision-bound writes, validated logo storage, explicit copy between server and browser, and additive database schema.
 
 - Reusable running header logo, reference/revision/status metadata, header alignment and footer layouts, optional blank cover running elements, and version-5 profile migration.

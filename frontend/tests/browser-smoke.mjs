@@ -843,5 +843,35 @@ try {
  assert.equal(await serverCompare.getByRole('textbox',{name:'Proposed draft Markdown'}).inputValue(),'Saved server draft');
  await serverContext.close();
 
- console.log('PASS browser comparison change selection and heading alignment, reload recovery, save as new, generated file review/download and mocked approval/undo/cleanup; Python Script Studio, atomic AI operation plan, STE vocabulary and writing-rule review, approved rewrite proposal, dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
+ // Create a browser-local reusable content template and use its exact generated source.
+ const templateContext=await browser.newContext({viewport:{width:1440,height:900}});
+ const templatePage=await templateContext.newPage();
+ await templatePage.goto(origin+'/v3');
+ await templatePage.getByRole('button',{name:'New from template',exact:true}).click();
+ let templateDialog=templatePage.getByRole('dialog',{name:'Document templates'});
+ await templatePage.waitForFunction(()=>document.querySelector('[aria-label="Document template name"]')?.disabled===false);
+ await templateDialog.getByLabel('Document template',{exact:true}).selectOption('builtin:2');
+ await templateDialog.getByLabel('Document template name',{exact:true}).fill('Fixture minutes');
+ templatePage.once('dialog',d=>d.accept());
+ await templateDialog.getByRole('button',{name:'Save new template',exact:true}).click();
+ await templateDialog.getByText('Document template saved.',{exact:true}).waitFor();
+ await templateDialog.getByRole('button',{name:'Close document templates'}).click();
+ await templatePage.getByRole('button',{name:'New from template',exact:true}).click();
+ templateDialog=templatePage.getByRole('dialog',{name:'Document templates'});
+ await templateDialog.getByLabel('Document template',{exact:true}).selectOption('custom:Fixture minutes');
+ await templateDialog.getByLabel('Template field title',{exact:true}).fill('Template fixture');
+ await templateDialog.getByLabel('Template field date',{exact:true}).fill('2026-12-24');
+ await templateDialog.getByLabel('Template field author',{exact:true}).fill('Fixture author');
+ const generated=await templateDialog.getByLabel('Generated Markdown',{exact:true}).inputValue();
+ assert.match(generated,/title: "Template fixture"/);
+ const createdTemplateNote=templatePage.waitForResponse(r=>r.url()===origin+'/api/notes'&&r.request().method()==='POST');
+ templatePage.once('dialog',d=>d.accept());
+ await templateDialog.getByRole('button',{name:'Create from template',exact:true}).click();
+ const created=await (await createdTemplateNote).json();
+ assert.equal(created.content,generated);assert.equal(created.title,'Template fixture');assert.equal(created.notebook_id,inbox.id);
+ await templatePage.waitForFunction(()=>document.querySelector('[aria-label="Document title"]')?.value==='Template fixture');
+ await templateContext.close();
+
+
+ console.log('PASS browser reusable document templates, comparison change selection and heading alignment, reload recovery, save as new, generated file review/download and mocked approval/undo/cleanup; Python Script Studio, atomic AI operation plan, STE vocabulary and writing-rule review, approved rewrite proposal, dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');
 } finally {await browser.close()}
