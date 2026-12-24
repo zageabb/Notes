@@ -1,7 +1,7 @@
 """PostgreSQL schema version 1; no destructive upgrade of existing tables."""
 from sqlalchemy import inspect, text
 
-from .models import db, WorkspaceAccessPlanEvent, DictionaryEntry, SteReference, AiOperationPlan, SavedScript, SavedScriptVersion, ExportTemplateLibrary
+from .models import db, WorkspaceAccessPlanEvent, DictionaryEntry, SteReference, AiOperationPlan, SavedScript, SavedScriptVersion, ExportTemplateLibrary, DocumentTemplateLibrary
 
 SCHEMA_LOCK = 7834205309
 SEARCH_INDEX = """
@@ -56,7 +56,7 @@ def initialise_postgres(engine):
         else:
             # Only these explicitly additive tables may be missing from a valid
             # earlier schema; validate before creating anything.
-            additions = [m.__table__ for m in (WorkspaceAccessPlanEvent, DictionaryEntry, SteReference, AiOperationPlan, SavedScript, SavedScriptVersion, ExportTemplateLibrary) if m.__table__.name not in tables]
+            additions = [m.__table__ for m in (WorkspaceAccessPlanEvent, DictionaryEntry, SteReference, AiOperationPlan, SavedScript, SavedScriptVersion, ExportTemplateLibrary, DocumentTemplateLibrary) if m.__table__.name not in tables]
             if additions:
                 validate_schema(conn, omit=tuple(t.name for t in additions))
                 for table in additions:

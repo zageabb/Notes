@@ -52,7 +52,7 @@ def test_seed_and_runtime_registry_are_versioned():
     assert "running headers may repeat" in by_id["export"]["notes"]
     assert "Server templates are a separate" in by_id["export"]["notes"]
     assert "New from template" in by_id["export"]["notes"]
-    assert "Custom content templates are browser-local" in by_id["export"]["notes"]
+    assert "server content library" in by_id["export"]["notes"]
     assert "Generate print preview" in by_id["export"]["notes"]
     assert "main Markdown preview is unchanged" in by_id["export"]["notes"]
     assert all(cap in by_id for p in refs for cap in p.capability_ids)

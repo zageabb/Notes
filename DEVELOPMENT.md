@@ -1170,5 +1170,17 @@ Depends on: DEV-051 merged.
 Home ribbon opens a document-template authoring dialog with four built-in Markdown structures, custom browser-local CRUD, bounded required placeholders, whole-value YAML quoting and exact generated source review. New document creation requires explicit confirmation and the existing unsaved-document guard; existing documents and attachments are not copied or changed. Browser-local storage is scoped to identity and app path, not a security boundary; no automatic server copy, execution, sharing or AI mutation. Custom content templates are separate from export-layout profiles. No database, dependency, container or deployment changes.
 
 Evidence: documentTemplates.ts, DocumentTemplateDialog.tsx, main.tsx, style.css, documentTemplates.test.ts, workspace.test.ts, browser-smoke.mjs, knowledge.py (registry 1.27), test_knowledge.py. 37 focused Node tests passed; full frontend build and browser smoke must run in ForgeBridge. Independent acceptance pending.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed: 009c8084e53ef97cafcc172f3ed35c078604586f; PR #65 merged at 5c2bd38eb5387027ad350209f6ade486f35e3591.
 - [ ] Independent acceptance.
+
+
+### DEV-053 — Phase 4A.4.2J — Private server Markdown content templates
+Status: ⏳ AWAITING CI / ACCEPTANCE
+Branch: notes-v3-dev053-server-document-templates
+Depends on: DEV-052 merged.
+
+Implementation: separate private content-template snapshot, verified provisioned owner, strict bounded Markdown validator (20 templates, 40 KiB source, 256 KiB canonical UTF-8 library), revision-bound owner-only GET/PUT with structure lock and explicit confirmation in React; save/update/rename/delete and copy by saving an unused name in other library. No automatic synchronization or overwrite. Content remains separate from export profiles; profile association and AI authoring deferred. Additive SQLite/PG schema, owner verification, offline migration validation, ZIP backup payload. No live migration, new dependency, CI container or deployment change.
+
+Evidence: notes_app/document_templates.py, models.py, routes.py, acl.py, workspaces.py, services.py, postgres_schema.py, migrate_postgres.py, knowledge.py (registry v1.28); frontend/src/DocumentTemplateDialog.tsx, serverDocumentTemplates.ts, serverDocumentTemplates.test.ts, workspace.test.ts, browser-smoke.mjs; tests/test_document_templates.py, test_server_document_templates.py, test_knowledge.py. 38 focused Node tests; validator unit tests with application package isolated; syntax checks. Flask/SQLAlchemy and frontend dependencies absent locally; integrated API, browser, build and PostgreSQL acceptance pending ForgeBridge/independent deployment.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent restore and cross-device UDA acceptance.

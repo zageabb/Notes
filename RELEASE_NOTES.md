@@ -4,6 +4,8 @@
 
 ### Added
 
+- Private server Markdown content templates: explicit load/save/rename/delete and copy between browser and provisioned owner workspace, revision checks, backup and additive schema.
+
 - Four built-in document structures and browser-local custom Markdown templates.
 - Required fields, safe whole-value metadata quoting, generated source review and explicit new-document approval.
 - Existing documents and attachments unchanged; server content-template sharing and AI authoring remain future work.

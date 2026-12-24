@@ -2,7 +2,7 @@
 from flask import current_app, g
 
 from .access import normalize_owner
-from .models import Account, DictionaryEntry, SteReference, AiOperationPlan, SavedScript, ExportTemplateLibrary, Note, Notebook, Section, Workspace, WorkspaceMembership, db
+from .models import Account, DictionaryEntry, SteReference, AiOperationPlan, SavedScript, ExportTemplateLibrary, DocumentTemplateLibrary, Note, Notebook, Section, Workspace, WorkspaceMembership, db
 from .sections import begin_structure_write
 
 
@@ -43,7 +43,7 @@ def verify_private_workspace():
     accounts = Account.query.all()
     memberships = WorkspaceMembership.query.all()
     if not workspaces and not accounts and not memberships:
-        if Notebook.query.filter(Notebook.workspace_id.isnot(None)).first() or SavedScript.query.filter(SavedScript.workspace_id.isnot(None)).first() or ExportTemplateLibrary.query.first():
+        if Notebook.query.filter(Notebook.workspace_id.isnot(None)).first() or SavedScript.query.filter(SavedScript.workspace_id.isnot(None)).first() or ExportTemplateLibrary.query.first() or DocumentTemplateLibrary.query.first():
             raise WorkspaceError("Unresolved workspace ownership. Restore a consistent backup.")
         return None
     if current_app.config["NOTES_AUTH_MODE"] != "uda-owner":
@@ -59,6 +59,8 @@ def verify_private_workspace():
         raise WorkspaceError("Saved script ownership is inconsistent. Restore a consistent backup.")
     if ExportTemplateLibrary.query.filter((ExportTemplateLibrary.workspace_id != workspace.id) | (ExportTemplateLibrary.owner_id != account.id)).first():
         raise WorkspaceError("Export template ownership is inconsistent. Restore a consistent backup.")
+    if DocumentTemplateLibrary.query.filter((DocumentTemplateLibrary.workspace_id != workspace.id) | (DocumentTemplateLibrary.owner_id != account.id)).first():
+        raise WorkspaceError("Document template ownership is inconsistent. Restore a consistent backup.")
     return workspace
 
 
