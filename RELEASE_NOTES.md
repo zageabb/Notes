@@ -4,6 +4,8 @@
 
 ### Added
 
+- Owner-only server template library for provisioned private workspaces with revision-bound writes, validated logo storage, explicit copy between server and browser, and additive database schema.
+
 - Reusable running header logo, reference/revision/status metadata, header alignment and footer layouts, optional blank cover running elements, and version-5 profile migration.
 
 - Classic, Compact and Report cover layouts with optional cover subtitle, version-4 profile migration and PDF print preview.

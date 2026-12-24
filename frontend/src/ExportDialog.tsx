@@ -3,6 +3,7 @@ import {api,url,type Note} from './workspace';
 import {renderExportBlock,type ExportBlock} from './exportGraphics';
 import {printSnapshotKey,previewPageInfo,previewMaxBytes} from './printPreview';
 import {encodeLogo,maxLogoBytes} from './exportLogo';
+import {decodeServerTemplates,type ServerTemplates} from './serverTemplates';
 import {decodeLibrary,emptyProfiles,standardExportSettings,profileStorageKey,saveProfile,deleteProfile,setDefaultProfile,importProfiles,writeProfiles,profileBytes,profileAppearance,previewFonts,validColour,type ExportSettings,type ExportProfileLibrary} from './exportProfiles';
 
 type Mermaid=typeof import('mermaid').default;
@@ -23,6 +24,10 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
   const prepared=useRef<{key:string;revision:string;assets:Record<string,string>;omitted:number}|null>(null);
   const [library,setLibrary]=useState<ExportProfileLibrary>(emptyProfiles),[selected,setSelected]=useState(''),[profileName,setProfileName]=useState('');
   const [profileStatus,setProfileStatus]=useState(''),[profileError,setProfileError]=useState('');
+  const [server,setServer]=useState<ServerTemplates|null>(null),[serverSelected,setServerSelected]=useState(''),[serverName,setServerName]=useState('');
+  const [serverBusy,setServerBusy]=useState(false),[serverMessage,setServerMessage]=useState(''),[serverError,setServerError]=useState('');
+  const serverRun=useRef(0);
+
   const [loadedScope,setLoadedScope]=useState<string|null>(null);
   const rawLibrary=useRef<string|null>(null);
   const logoRead=useRef(0);
@@ -43,6 +48,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
     setLogo(s.logo?{...s.logo,name:"Saved profile logo"}:null);setSaveLogo(!!s.logo);setLogoError("");setLogoRevision(v=>v+1);
   }
   useEffect(()=>{
+    serverRun.current++;setServer(null);setServerSelected('');setServerName('');setServerBusy(false);setServerMessage('');setServerError('');
     setLoadedScope(null);setLibrary(emptyProfiles());setSelected('');setProfileName('');setProfileError('');setProfileStatus('');logoRead.current++;setLogoBusy(false);applySettings(standardExportSettings());
     if(!storageKey)return;
     try{
@@ -90,6 +96,39 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
       if(!window.confirm('Import '+incoming.profiles.length+' export profile(s)? Existing names are never overwritten.'+(incoming.profiles.some(p=>p.settings.logo)?' The file includes corporate logos.':'') ))return;
       changeLibrary(()=>importProfiles(library,incoming),'Export profiles imported. Defaults were not changed.');
     }catch(e){setProfileError(e instanceof Error?e.message:String(e))}
+  }
+  async function loadServerTemplates(){
+    if(serverBusy||busy||logoBusy)return;
+    const run=++serverRun.current;
+    setServerBusy(true);setServerError('');setServerMessage('');
+    try{
+      const next=decodeServerTemplates(await api<unknown>('api/v3/export-templates'));
+      if(run!==serverRun.current)return;
+      setServer(next);setServerSelected('');setServerName('');setServerMessage('Server templates loaded.');
+    }catch(e){if(run===serverRun.current){setServer(null);setServerSelected('');setServerName('');setServerError(e instanceof Error?e.message:String(e))}}
+    finally{if(run===serverRun.current)setServerBusy(false)}
+  }
+  async function changeServerTemplates(change:()=>ExportProfileLibrary, message:string, name=''){
+    if(!server||serverBusy||busy||logoBusy)return;
+    const run=++serverRun.current;
+    setServerBusy(true);setServerError('');setServerMessage('');
+    try{
+      const library=change();
+      const result=decodeServerTemplates(await api<unknown>('api/v3/export-templates',{method:'PUT',body:JSON.stringify({expected_revision:server.revision,library})}));
+      if(run!==serverRun.current)return;
+      setServer(result);setServerSelected(name);setServerName(name);setServerMessage(message);
+    }catch(e){if(run===serverRun.current)setServerError(e instanceof Error?e.message:String(e))}
+    finally{if(run===serverRun.current)setServerBusy(false)}
+  }
+  function chooseServerTemplate(name:string){
+    setServerSelected(name);setServerName(name);
+    const item=server?.library.profiles.find(p=>p.name===name);
+    if(item)applySettings(item.settings);
+  }
+  function saveServerTemplate(replace:boolean){
+    const name=serverName.trim();
+    if(!server||!window.confirm((replace?'Update selected':'Save new')+' server template?'+(settings.logo?' This will store the selected logo on the server.':'')))return;
+    void changeServerTemplates(()=>saveProfile(server.library,name,settings,replace?serverSelected:null),'Server template saved.',name);
   }
   async function selectLogo(file:File|undefined){
     if(!file||logoBusy||busy)return;
@@ -163,6 +202,23 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
         {!storageKey&&<p className="import-hint">Saved profiles unavailable until Notes identity is confirmed.</p>}
         {profileStatus&&<p role="status">{profileStatus}</p>}{profileError&&<p role="alert" className="notice">{profileError}</p>}
       </details>
+      <details className="export-profile-library">
+        <summary>Server templates</summary>
+        <p className="import-hint">Private workspace templates are available across devices after loading. Browser profiles stay separate. Only a verified, provisioned owner can save or edit.</p>
+        <div className="actions"><button type="button" disabled={!identity||serverBusy||busy||logoBusy} onClick={()=>void loadServerTemplates()}>{server?'Reload server templates':'Load server templates'}</button></div>
+        {server&&<>
+          <label>Server template<select aria-label="Server template" value={serverSelected} disabled={serverBusy||busy||logoBusy} onChange={e=>chooseServerTemplate(e.target.value)}><option value="">Choose a server template</option>{server.library.profiles.map(p=><option key={p.name} value={p.name}>{p.name}</option>)}</select></label>
+          <label>Server template name<input aria-label="Server template name" maxLength={60} value={serverName} disabled={serverBusy||busy||logoBusy} onChange={e=>setServerName(e.target.value)}/></label>
+          <div className="actions">
+            <button type="button" disabled={serverBusy||busy||logoBusy||colourError||subtitleError||!serverName.trim()} onClick={()=>saveServerTemplate(false)}>Save new server template</button>
+            <button type="button" disabled={serverBusy||busy||logoBusy||colourError||subtitleError||!serverName.trim()||!serverSelected} onClick={()=>saveServerTemplate(true)}>Update server template</button>
+            <button type="button" disabled={serverBusy||busy||!serverSelected} onClick={()=>{if(window.confirm('Delete server template '+serverSelected+'?'))void changeServerTemplates(()=>deleteProfile(server.library,serverSelected),'Server template deleted.')}}>Delete server template</button>
+            <button type="button" disabled={serverBusy||!canSave||!library.profiles.length} onClick={()=>{if(window.confirm('Copy browser profiles (including any saved logos) to the server? Existing names are never overwritten.'))void changeServerTemplates(()=>importProfiles(server.library,library),'Browser profiles copied to server.')}}>Copy browser profiles to server</button>
+            <button type="button" disabled={serverBusy||!canSave||!server.library.profiles.length} onClick={()=>{if(window.confirm('Copy server templates (including saved logos) to this browser? Existing names are never overwritten.'))changeLibrary(()=>importProfiles(library,server.library),'Server templates copied to browser.')}}>Copy server templates to browser</button>
+          </div>
+        </>}
+        {serverMessage&&<p role="status">{serverMessage}</p>}{serverError&&<p role="alert" className="notice">{serverError}</p>}
+      </details>
       <label>Format<select aria-label="Export format" disabled={busy} value={format} onChange={e=>setFormat(e.target.value)}><option value="docx">Word (.docx)</option><option value="pdf">PDF</option><option value="html">HTML</option></select></label>
       <label>Template<select aria-label="Export template" disabled={busy} value={profile} onChange={e=>setProfile(e.target.value)}><option value="standard">Standard</option><option value="corporate">Corporate</option><option value="technical">Technical report</option></select></label>
       <details className="export-profile-library">
@@ -197,7 +253,7 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
       <label>Corporate logo (PNG/JPEG)<input type="file" aria-label="Corporate logo" accept="image/png,image/jpeg" disabled={busy||logoBusy} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';void selectLogo(file)}}/></label>
       {logo&&<div className="export-logo-selection"><img className="export-logo-sample" src={'data:'+logo.mime+';base64,'+logo.base64} alt="Selected logo file"/><span>{logo.name}</span><button type="button" disabled={busy||logoBusy} onClick={()=>{setLogo(null);setSaveLogo(false);setLogoRevision(v=>v+1);setLogoError('')}}>Remove logo</button></div>}
       {library.profiles.some(p=>p.settings.logo)&&<label>Reuse saved logo<select aria-label="Reuse saved logo" value="" disabled={!canSave} onChange={e=>{const saved=library.profiles.find(p=>p.name===e.target.value);if(saved?.settings.logo){setLogo({...saved.settings.logo,name:saved.name});setSaveLogo(false);setLogoRevision(v=>v+1);setLogoError('')}}}><option value="">Choose logo from profile</option>{library.profiles.filter(p=>p.settings.logo).map(p=><option key={p.name} value={p.name}>{p.name}</option>)}</select></label>}
-      {logo&&<label className="workspace-confirm"><input type="checkbox" checked={saveLogo} disabled={!canSave} onChange={e=>setSaveLogo(e.target.checked)}/>Include logo when saving profile</label>}
+      {logo&&<label className="workspace-confirm"><input type="checkbox" checked={saveLogo} disabled={busy||logoBusy||serverBusy||(!canSave&&!server)} onChange={e=>setSaveLogo(e.target.checked)}/>Include logo when saving profile</label>}
       {logoError&&<p role="alert" className="notice">{logoError}</p>}
       <p className="import-hint">Logo: up to 1 MiB and 1200 px per edge after validation. Cover summary is saved with the profile. Logo is temporary unless you explicitly include it when saving. Profile JSON can contain saved logos; the library is limited to 2 MiB.</p>
       <label>Organisation / branding<input aria-label="Organisation / branding" disabled={busy} maxLength={60} pattern="[ -~]*" value={brand} onChange={e=>setBrand(e.target.value)} placeholder="Optional"/></label>

@@ -102,6 +102,16 @@ def validate_snapshot(rows, uploads: Path):
     from .access import normalize_owner
     from .access_plan import ROLES
     planned = {}
+    from .template_profiles import validate_library, valid_revision
+    import json
+    for row in rows["notes_export_template_library"]:
+        try:
+            if (not workspaces or row["workspace_id"] != workspaces[0]["id"] or row["owner_id"] != workspaces[0]["owner_id"]
+                    or not row["revision"] or not valid_revision(row["revision"])):
+                raise ValueError()
+            validate_library(json.loads(row["payload_json"]))
+        except (ValueError, TypeError, RecursionError):
+            raise MigrationError("Invalid export template library or owner scope.") from None
     for event in sorted(rows["notes_workspace_access_plan_event"], key=lambda row: row["id"]):
         try:
             principal = normalize_owner(event["principal"])
@@ -259,3 +269,4 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

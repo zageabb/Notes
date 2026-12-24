@@ -490,6 +490,18 @@ try {
  assert.equal(profileJson.profiles[0].settings.brand,'Fixture Engineering');
  assert.equal(profileJson.profiles[0].settings.accent,'234567');
  assert.equal(profileJson.profiles[0].settings.font,'serif');
+ // The main browser fixture uses legacy mode; mock an already verified workspace
+ // endpoint here. Real owner bootstrap, restart, backup and stale writes are API-tested.
+ const serverTemplateRoute='**/api/v3/export-templates';
+ await page.route(serverTemplateRoute,route=>route.fulfill({json:{revision:'a'.repeat(32),library:profileJson}}));
+ await reopenedExport.getByText('Server templates',{exact:true}).click();
+ await reopenedExport.getByRole('button',{name:'Load server templates',exact:true}).click();
+ await reopenedExport.getByText('Server templates loaded.',{exact:true}).waitFor();
+ await reopenedExport.getByLabel('Server template',{exact:true}).selectOption('Fixture export profile');
+ assert.equal(await reopenedExport.getByLabel('Cover layout').inputValue(),'report');
+ assert.equal(await reopenedExport.getByLabel('Header alignment').inputValue(),'right');
+ await page.unroute(serverTemplateRoute);
+
  page.once('dialog',d=>d.accept());
  await reopenedExport.getByRole('button',{name:'Delete profile',exact:true}).click();
  await reopenedExport.getByText('Profile deleted.',{exact:true}).waitFor();
