@@ -217,3 +217,13 @@ class SavedScriptVersion(db.Model):
         db.CheckConstraint("runtime IN ('bounded','isolated')",name="saved_script_runtime"),
         {"sqlite_autoincrement": True},
     )
+
+
+class ExportTemplateLibrary(db.Model):
+    """One bounded, explicitly managed template snapshot per private workspace."""
+    __tablename__ = "notes_export_template_library"
+    workspace_id = db.Column(id_type, db.ForeignKey("notes_workspace.id"), primary_key=True)
+    owner_id = db.Column(id_type, db.ForeignKey("notes_account.id"), nullable=False)
+    revision = db.Column(db.String(32), nullable=False)
+    payload_json = db.Column(db.Text, nullable=False)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)

@@ -11,12 +11,14 @@ from sqlalchemy.exc import SQLAlchemyError
 from .dictionary import (DictionaryError, create_entries, delete_entry, dictionary_context, list_entries, portable_entries, update_entry)
 from .document_export import FORMATS, ExportError, export_document, parse_layout
 from .print_preview import preview_page, valid_preview_page
+from .template_profiles import MAX_LIBRARY_BYTES, canonical_json, empty_library, validate_library, valid_revision
+import uuid
 from .export_graphics import manifest, revision_token, MAX_IMAGE_BYTES
 from io import BytesIO
 from .knowledge import capability_registry, knowledge_context, passage_by_id, search_knowledge
 from .acl import scoped_query, scoped_get
 from .access_plan import PlanError, change_plan, plan_status
-from .models import DictionaryEntry, Attachment, Note, NoteRevision, Notebook, Section, Tag, db
+from .models import Account, Workspace, ExportTemplateLibrary, DictionaryEntry, Attachment, Note, NoteRevision, Notebook, Section, Tag, db
 from .sections import (SectionError, append_position, begin_structure_write, descendants, destination, identifier, invalid, move_section, reorder_section, section_dict, section_name)
 from .workspaces import WorkspaceError, bootstrap_private_workspace, private_workspace_id, private_workspace_status
 from .services import (
@@ -191,6 +193,63 @@ def identity_v3():
         "principal": getattr(g, "notes_principal", None),
         "multiuser": False,
     })
+
+
+@bp.route("/api/v3/export-templates", methods=["GET", "PUT"])
+def export_template_library():
+    # No automatic adoption or unauthenticated persistence, even in legacy mode.
+    wid = getattr(g, "notes_workspace_id", None)
+    principal = getattr(g, "notes_principal", None)
+    if current_app.config["NOTES_AUTH_MODE"] != "uda-owner" or getattr(g, "notes_role", None) != "owner" or wid is None:
+        return jsonify(error="A verified, provisioned private workspace is required for server templates."), 403
+    try:
+        requested = None
+        if request.method == "PUT":
+            if request.content_length is None or request.content_length > MAX_LIBRARY_BYTES + 1024:
+                return jsonify(error="Template request exceeds 2 MiB."), 413
+            raw = request.get_json(silent=True)
+            if not isinstance(raw, dict) or set(raw) != {"expected_revision","library"} or not valid_revision(raw["expected_revision"]):
+                return jsonify(error="Invalid server template request."), 400
+            requested = validate_library(raw["library"])
+            begin_structure_write()
+        owner = Account.query.filter_by(principal=principal).first()
+        workspace = Workspace.query.filter_by(id=wid).first()
+        if owner is None or workspace is None or workspace.owner_id != owner.id:
+            db.session.rollback()
+            return jsonify(error="Workspace owner verification failed."), 403
+        stored = ExportTemplateLibrary.query.filter_by(workspace_id=wid).first()
+        if stored is not None and stored.owner_id != owner.id:
+            db.session.rollback()
+            return jsonify(error="Template owner verification failed."), 403
+        revision = stored.revision if stored else None
+        if request.method == "GET":
+            library = validate_library(json.loads(stored.payload_json)) if stored else empty_library()
+            if stored and not valid_revision(revision):
+                raise ExportError("Stored template revision is invalid.")
+            return jsonify(revision=revision,library=library)
+        if raw["expected_revision"] != revision:
+            db.session.rollback()
+            return jsonify(error="Server templates changed. Reload before saving."), 409
+        # Fail closed on invalid stored state rather than overwriting it.
+        if stored:
+            validate_library(json.loads(stored.payload_json))
+            if not valid_revision(revision):
+                raise ExportError("Stored template revision is invalid.")
+        else:
+            stored = ExportTemplateLibrary(workspace_id=wid, owner_id=owner.id)
+            db.session.add(stored)
+        stored.revision = uuid.uuid4().hex
+        stored.payload_json = canonical_json(requested)
+        stored.updated_at = datetime.utcnow()
+        revision = stored.revision
+        db.session.commit()
+        return jsonify(revision=revision,library=requested)
+    except (ExportError, ValueError, TypeError, RecursionError):
+        db.session.rollback()
+        return jsonify(error="Invalid template library or logo; existing data was not changed."), 422
+    except SQLAlchemyError:
+        db.session.rollback()
+        return jsonify(error="Server template storage unavailable."), 503
 
 
 @bp.get("/api/v3/workspace")

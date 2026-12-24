@@ -643,11 +643,15 @@ def build_backup_zip() -> io.BytesIO:
     from .ste import backup_reference
     from .ai_operations import history
     from .script_library import backup_catalogue
+    from .models import ExportTemplateLibrary
+    from .template_profiles import validate_library
+    template_row = ExportTemplateLibrary.query.filter_by(workspace_id=workspace_id()).first() if workspace_id() is not None else None
     payload = {
         "format": "notes-v2-backup",
         "ste_reference": backup_reference(),
         "ai_operation_audit": history(limit=None),
         "saved_scripts": backup_catalogue(),
+        "export_templates": validate_library(json.loads(template_row.payload_json)) if template_row else None,
         "custom_dictionary": [entry_dict(e) for e in visible_entries().order_by("id")],
         "created_at": datetime.utcnow().isoformat() + "Z",
         "notebooks": [{"id": n.id, "name": n.name, "workspace_id": n.workspace_id} for n in scoped_query(Notebook).order_by(Notebook.id).all()],

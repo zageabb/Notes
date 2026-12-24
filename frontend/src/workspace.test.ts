@@ -275,3 +275,5 @@ import './tocNavigation.test.ts';
 import './exportProfiles.test.ts';
 import './printPreview.test.ts';
 import './exportLogo.test.ts';
+
+import './serverTemplates.test.ts';
