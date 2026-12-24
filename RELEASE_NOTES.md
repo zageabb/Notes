@@ -4,6 +4,8 @@
 
 ### Added
 
+- Classic, Compact and Report cover layouts with optional cover subtitle, version-4 profile migration and PDF print preview.
+
 - Reusable corporate logos and cover summary in browser-local version-3 export profiles; restore full settings or reuse only the image, with explicit logo storage and portable JSON confirmations.
 
 - Optional local corporate PNG/JPEG logo and document metadata cover summary for formatted HTML, Word, PDF and print layout.

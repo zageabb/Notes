@@ -1120,5 +1120,18 @@ Depends on: DEV-047 merged.
 Implementation: browser-local export profile version 3 adds cover summary and optional explicitly saved corporate raster. Strictly migrate v1/v2 with existing settings and defaults preserved; new fields default false/null. Save/update requires opt-in and confirmation for logo persistence. Apply a full profile or reuse only its image; newly selected/reused logo is temporary unless opted in. Include saved images in portable JSON only with confirmation; incoming files never overwrite names or activate defaults. Validate canonical bounded base64 and MIME/signature on load/import/save; existing server independently validates actual image dimensions and bytes when exporting. Total library cap 2 MiB compact JSON, 30 profiles; quota errors and stale writes do not overwrite stored data. Existing identity/path scope retained; reset local settings and invalidate outstanding logo reads on scope changes. Preview invalidates on image or cover settings change. No document content, attachment ID, server storage, dependencies, database, container, or deployment changes. More advanced layout variants and server synchronisation remain future work.
 
 Evidence: frontend/src/exportLogo.ts, exportProfiles.ts, exportProfiles.test.ts, ExportDialog.tsx; frontend/tests/browser-smoke.mjs; notes_app/knowledge.py, tests/test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md. 30 focused Node TypeScript tests passed, including v1/v2 migration, logo/summary round trip, hostile values, aggregate caps and atomic import; browser smoke syntax passed. Added browser default restore, JSON confirmation and reuse-only regression. Full application build and actual browser/independent visual/UDA acceptance pending; local partial workspace lacks installed frontend dependencies. Registry v1.23.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed at 10098bee8d706f518fbcda46191be22b0eb791d0; PR #61 merged at 03b26f55f9e95ac35b54e7c48d46cd719f48e153.
 - [ ] Independent browser profile operations, visual and UDA acceptance.
+
+### DEV-049 — Notes 3 Phase 4A.4.2F: advanced cover layout variants
+Status: ⏳ AWAITING ACCEPTANCE
+Priority: High
+Owner/Agent: ChatGPT
+Branch: notes-v3-dev049-cover-layouts
+Depends on: DEV-048 merged.
+
+Implementation: allowlisted Classic (current), Compact (reduced spacing and 18 pt title), Report (30 pt title and accent rule), plus optional bounded printable ASCII cover subtitle; apply to separate cover only. Native Word paragraphs and border; fixed HTML/PDF CSS; existing source, body styles, logo, metadata summary, alignment, colour and revision-bound print preview retained. Live sample reflects selected cover layout; actual PDF preview uses renderer. Version-4 local profiles migrate v1/v2/v3 strictly with classic/empty defaults, retain logos and other settings. No arbitrary CSS, uploaded templates, server profile storage, dependencies, schema, permissions, container or deployment changes.
+
+Evidence: notes_app/document_export.py, knowledge.py; frontend/src/exportProfiles.ts, exportProfiles.test.ts, ExportDialog.tsx, printPreview.test.ts; frontend/tests/browser-smoke.mjs; tests/test_export_profiles.py, test_export_graphics.py, test_knowledge.py; README.md, TODO.md, RELEASE_NOTES.md. 36 focused Python tests using actual Word/PDF engines and synthetic trees (Flask/Bleach isolated); 31 focused Node TypeScript tests, browser smoke syntax and Python compilation. Verified cover title sizes, native border, subtitle, summary, two PDF pages and separate body, invalid inputs and migrated profiles. Added integrated API and browser regressions; full build, actual browser, integrated API and independent visual/UDA acceptance remain pending. Registry v1.24.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent browser/Word/PDF visual and UDA acceptance.

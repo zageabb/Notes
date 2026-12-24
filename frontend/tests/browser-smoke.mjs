@@ -445,6 +445,8 @@ try {
  await exportDialog.getByRole('img',{name:'Selected logo file'}).waitFor();
  await exportDialog.getByLabel('Include logo when saving profile').check();
  await exportDialog.getByLabel('Include metadata summary on cover').check();
+ await exportDialog.getByLabel('Cover layout').selectOption('report');
+ await exportDialog.getByLabel('Cover subtitle').fill('Technical specification');
  await exportDialog.getByLabel('Export profile name').fill('Fixture export profile');
  page.once('dialog',d=>d.accept());
  await exportDialog.getByRole('button',{name:'Save new profile',exact:true}).click();
@@ -464,9 +466,13 @@ try {
  page.once('dialog',d=>d.accept());
  await reopenedExport.getByRole('button',{name:'Export profiles JSON',exact:true}).click();
  const profileJson=JSON.parse(await readFile(await (await profileDownload).path(),'utf8'));
- assert.equal(profileJson.version,3);
+ assert.equal(profileJson.version,4);
  assert.equal(profileJson.profiles[0].settings.logo.mime,"image/png");
  assert.equal(profileJson.profiles[0].settings.coverDetails,true);
+ assert.equal(profileJson.profiles[0].settings.coverStyle,"report");
+ assert.equal(profileJson.profiles[0].settings.coverSubtitle,"Technical specification");
+ assert.equal(await reopenedExport.getByLabel("Cover layout").inputValue(),"report");
+ assert.equal(await reopenedExport.getByLabel("Cover subtitle").inputValue(),"Technical specification");
  await reopenedExport.getByRole("button",{name:"Remove logo",exact:true}).click();
  await reopenedExport.getByLabel("Reuse saved logo").selectOption("Fixture export profile");
  await reopenedExport.getByRole("img",{name:"Selected logo file"}).waitFor();
@@ -492,7 +498,7 @@ try {
  await printPane.getByRole('img',{name:/Print preview page 1 of/}).waitFor({timeout:60000});
  await printPane.getByRole('button',{name:'Next page'}).click();
  await printPane.getByRole('img',{name:/Print preview page 2 of/}).waitFor({timeout:60000});
- await printDialog.getByLabel('Separate cover page').uncheck();
+ await printDialog.getByLabel('Cover layout').selectOption('compact');
  await printPane.getByText('Settings changed. Generate a new preview.',{exact:true}).waitFor();
  assert.equal(await printPane.getByRole('img').count(),0);
  await printDialog.getByRole('button',{name:'Close',exact:true}).click();
