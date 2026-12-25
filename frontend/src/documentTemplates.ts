@@ -1,4 +1,5 @@
 /** Explicit, bounded Markdown templates; no executable interpolation or automatic note mutation. */
+import {templateExportReference} from "./templateExportProfile.ts";
 export type DocumentTemplate={name:string;source:string};
 export type DocumentTemplateLibrary={version:1;templates:DocumentTemplate[]};
 export const templateLimit=20, templateSourceBytes=40*1024, templateLibraryBytes=256*1024;
@@ -97,6 +98,8 @@ export function instantiateTemplate(source:string,values:Record<string,string>):
     if([...remaining.matchAll(token)].length)throw new Error('Front-matter placeholders must be the entire field value.');
     content=header+replace(source.slice(front[0].length));
   }else content=replace(source);
+  const reference=templateExportReference(source);
+  if(reference&&templateExportReference(content,false)!==reference)throw new Error("Generated front matter cannot preserve the associated export profile. Reduce field lengths or correct the metadata.");
   if(bytes(content)>templateSourceBytes*2)throw new Error('Generated document exceeds 80 KiB.');
   return {title:values.title.trim(),content};
 }

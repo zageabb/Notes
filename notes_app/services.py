@@ -195,6 +195,9 @@ def note_to_dict(note: Note, include_content: bool = True) -> dict:
     }
     if include_content:
         payload["content"] = note.content or ""
+        profile = split_front_matter(payload["content"])[0].get("exportprofile")
+        if profile:
+            payload["export_profile"] = profile
     else:
         payload["preview"] = re.sub(r"\s+", " ", note.content or "").strip()[:180]
     return payload
