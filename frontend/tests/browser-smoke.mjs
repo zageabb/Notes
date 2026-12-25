@@ -847,10 +847,16 @@ try {
  const templateContext=await browser.newContext({viewport:{width:1440,height:900}});
  const templatePage=await templateContext.newPage();
  await templatePage.goto(origin+'/v3');
+ const templateIdentity=await (await templatePage.request.get(origin+'/api/v3/identity')).json();
+ await templatePage.evaluate(({identity,library})=>{
+   const key='notes-v3-export-profiles:'+JSON.stringify([new URL('.',document.baseURI).pathname,JSON.stringify([identity.mode,identity.principal])]);
+   localStorage.setItem(key,JSON.stringify({...library,defaultName:null}));
+ },{identity:templateIdentity,library:profileJson});
  await templatePage.getByRole('button',{name:'New from template',exact:true}).click();
  let templateDialog=templatePage.getByRole('dialog',{name:'Document templates'});
  await templatePage.waitForFunction(()=>document.querySelector('[aria-label="Document template name"]')?.disabled===false);
  await templateDialog.getByLabel('Document template',{exact:true}).selectOption('builtin:2');
+ await templateDialog.getByLabel('Associated export profile',{exact:true}).selectOption('browser:Fixture export profile');
  await templateDialog.getByLabel('Document template name',{exact:true}).fill('Fixture minutes');
  templatePage.once('dialog',d=>d.accept());
  await templateDialog.getByRole('button',{name:'Save new template',exact:true}).click();
@@ -864,16 +870,29 @@ try {
  await templateDialog.getByLabel('Template field author',{exact:true}).fill('Fixture author');
  const generated=await templateDialog.getByLabel('Generated Markdown',{exact:true}).inputValue();
  assert.match(generated,/title: "Template fixture"/);
+ assert.match(generated,/exportprofile: "browser:Fixture export profile"/);
  const createdTemplateNote=templatePage.waitForResponse(r=>r.url()===origin+'/api/notes'&&r.request().method()==='POST');
  templatePage.once('dialog',d=>d.accept());
  await templateDialog.getByRole('button',{name:'Create from template',exact:true}).click();
  const created=await (await createdTemplateNote).json();
  assert.equal(created.content,generated);assert.equal(created.title,'Template fixture');assert.equal(created.notebook_id,inbox.id);
  await templatePage.waitForFunction(()=>document.querySelector('[aria-label="Document title"]')?.value==='Template fixture');
+ assert.equal(created.export_profile,'browser:Fixture export profile');
+ await templatePage.getByRole('button',{name:'Export',exact:true}).click();
+ await templatePage.getByRole('button',{name:'Formatted export…',exact:true}).click();
+ const linkedExport=templatePage.getByRole('dialog',{name:'Formatted export'});
+ assert.equal(await linkedExport.getByLabel('Export template').inputValue(),'standard');
+ templatePage.once('dialog',d=>d.accept());
+ await linkedExport.getByRole('button',{name:'Apply associated profile',exact:true}).click();
+ assert.equal(await linkedExport.getByLabel('Export template').inputValue(),'corporate');
+ assert.equal(await linkedExport.getByLabel('Organisation / branding').inputValue(),'Fixture Engineering');
+ await linkedExport.getByRole('button',{name:'Close',exact:true}).click();
+ assert.deepEqual(await (await templatePage.request.get(origin+'/api/notes/'+created.id)).json(),created);
  await templateContext.close();
  // Synthetic owner transport in the legacy smoke server; real persistence/ownership is tested through Flask.
  const docServerContext=await browser.newContext({viewport:{width:1440,height:900}});
  await docServerContext.route('**/api/v3/identity',route=>route.fulfill({json:{mode:'uda-owner',principal:'fixture@example.test',multiuser:false}}));
+ await docServerContext.route('**/api/v3/export-templates',route=>route.fulfill({json:{revision:'b'.repeat(32),library:profileJson}}));
  let docServerState={revision:null,library:{version:1,templates:[]}};
  await docServerContext.route('**/api/v3/document-templates',route=>{
    if(route.request().method()==='PUT'){
@@ -889,11 +908,14 @@ try {
  let docServerDialog=docServerPage.getByRole('dialog',{name:'Document templates'});
  await docServerDialog.getByRole('button',{name:'Load server document templates',exact:true}).click();
  await docServerDialog.getByText('Server document templates loaded.',{exact:true}).waitFor();
+ await docServerDialog.getByRole('button',{name:'Load server export profiles',exact:true}).click();
+ await docServerDialog.getByLabel('Associated export profile',{exact:true}).selectOption('server:Fixture export profile');
  await docServerDialog.getByLabel('Document template name',{exact:true}).fill('Owner report fixture');
  docServerPage.once('dialog',d=>d.accept());
  await docServerDialog.getByRole('button',{name:'Save new server template',exact:true}).click();
  await docServerDialog.getByText('Server document template saved.',{exact:true}).waitFor();
  assert.equal(docServerState.library.templates[0].name,'Owner report fixture');
+ assert.match(docServerState.library.templates[0].source,/exportprofile: "server:Fixture export profile"/);
  await docServerDialog.getByRole('button',{name:'Close document templates',exact:true}).click();
  await docServerPage.getByRole('button',{name:'New from template',exact:true}).click();
  docServerDialog=docServerPage.getByRole('dialog',{name:'Document templates'});

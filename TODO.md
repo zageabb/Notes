@@ -94,8 +94,9 @@
 - [x] Phase 4A.4.2G: running headers and footers — DEV-050, ForgeBridge passed and PR #63 merged; independent acceptance pending.
 - [ ] Phase 4A.4.2H: private server template library — DEV-051, ForgeBridge passed and merged; independent acceptance pending.
 - [ ] Phase 4A.4.2I: reusable Markdown document templates — DEV-052, ForgeBridge passed and merged; independent acceptance pending.
-- [ ] Phase 4A.4.2J: private server content templates — DEV-053, focused tests passed; CI/independent acceptance pending.
-- [ ] Optional export-profile association; AI-assisted template authoring and sharing.
+- [ ] Phase 4A.4.2J: private server content templates — DEV-053, ForgeBridge passed and merged; independent acceptance pending.
+- [ ] Phase 4A.4.2K: content template/export profile association — DEV-054, focused tests passed; CI/independent acceptance pending.
+- [ ] AI-assisted template authoring and sharing.
 - [ ] Phase 4A.4.2I onward: template authoring, future multiuser sharing and independent visual/deployment acceptance.
 - [ ] DEV-005: searchable built-in and custom Knowledge Library, scoped versioned articles, contextual help and citation-backed AI retrieval.
 - [ ] Phase 5A: library/document custom dictionary, abbreviations and approved AI terminology — DEV-019, CI/acceptance pending.

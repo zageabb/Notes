@@ -52,3 +52,15 @@ class DocumentMetadataTests(unittest.TestCase):
         self.assertEqual(fields["reference"], "ENG-001")
         self.assertEqual(body, "Body")
         self.assertIn("<th>Reference</th><td>ENG-001</td>", metadata_html(fields))
+
+    def test_export_profile_is_internal_source_reference_not_printed_property(self):
+        source = '---\ntitle: Report\nexportprofile: "server:Corporate profile"\n---\nBody'
+        fields, body = split_front_matter(source)
+        self.assertEqual(fields["exportprofile"], "server:Corporate profile")
+        self.assertEqual(body, "Body")
+        self.assertNotIn("Corporate profile", metadata_html(fields))
+        self.assertIn('exportprofile: "server:Corporate profile"', markdown_with_title("Report", source))
+        self.assertEqual(metadata_html({"exportprofile": "browser:Internal"}), "")
+        for value in ["other:Report", "server:", "server: leading", "browser:{{title}}", "browser:" + "x"*61]:
+            invalid = '---\nexportprofile: ' + __import__("json").dumps(value) + '\n---\nBody'
+            self.assertEqual(split_front_matter(invalid), ({}, invalid))

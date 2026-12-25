@@ -4,6 +4,7 @@ import {renderExportBlock,type ExportBlock} from './exportGraphics';
 import {printSnapshotKey,previewPageInfo,previewMaxBytes} from './printPreview';
 import {encodeLogo,maxLogoBytes} from './exportLogo';
 import {decodeServerTemplates,type ServerTemplates} from './serverTemplates';
+import {parseProfileReference,resolveProfileReference} from './templateExportProfile';
 import {decodeLibrary,emptyProfiles,standardExportSettings,profileStorageKey,saveProfile,deleteProfile,setDefaultProfile,importProfiles,writeProfiles,profileBytes,profileAppearance,previewFonts,validColour,type ExportSettings,type ExportProfileLibrary} from './exportProfiles';
 
 type Mermaid=typeof import('mermaid').default;
@@ -33,6 +34,9 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
   const logoRead=useRef(0);
   const storageKey=profileStorageKey(new URL('.',document.baseURI).pathname,identity);
   const canSave=!!storageKey&&loadedScope===storageKey&&!busy&&!logoBusy;
+  const linkedProfile=parseProfileReference(note.export_profile);
+  const linkedSettings=resolveProfileReference(note.export_profile,loadedScope===storageKey?library:emptyProfiles(),server?.library??null);
+
   const settings:ExportSettings={format,paper,orientation,margin,header,numbers,graphics,profile,cover,brand,footer,accent,tableTint,font,bodySize,coverAlignment,coverDetails,coverStyle,coverSubtitle,headerLogo,headerDetails,headerAlignment,footerAlignment,hideCoverChrome,logo:saveLogo&&logo?{base64:logo.base64,mime:logo.mime}:null};
   const printKey=printSnapshotKey(note.id,note.updated_at,{...settings,logo:null})+JSON.stringify([logoRevision,coverDetails]);
   const currentPrint=printPage?.key===printKey?printPage:null;
@@ -66,6 +70,15 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
       rawLibrary.current=writeProfiles(localStorage,storageKey,rawLibrary.current,next);
       setLibrary(next);setProfileStatus(message);return true;
     }catch(e){setProfileError(e instanceof Error?e.message:String(e));return false}
+  }
+  function applyLinkedProfile(){
+    if(!linkedProfile||!linkedSettings||busy||logoBusy||serverBusy)return;
+    if(!window.confirm('Apply the current settings of '+linkedProfile.scope+' export profile '+linkedProfile.name+' to this export?'))return;
+    applySettings(linkedSettings.settings);
+    // Show the actual selection without setting a default or writing either library.
+    if(linkedProfile.scope==='browser'){setSelected(linkedProfile.name);setProfileName(linkedProfile.name);setServerSelected('');setServerName('')}
+    else{setServerSelected(linkedProfile.name);setServerName(linkedProfile.name);setSelected('');setProfileName('')}
+    setStatus('Associated export profile applied.');
   }
   function selectProfile(name:string){
     setSelected(name);setProfileName(name);
@@ -184,6 +197,15 @@ export function ExportDialog({note,identity,onClose,loadMermaid,printLayout=fals
   return <dialog ref={ref} className={'import-dialog'+(showPrint?' print-layout-dialog':'')} aria-label="Formatted export" onCancel={e=>{e.preventDefault();if(!busy)onClose()}}>
     <div className={showPrint?'print-layout-grid':undefined}><form onSubmit={submit}>
       <h2>{printLayout?'Print layout':'Formatted export'}</h2><p>{note.title}</p>
+      {linkedProfile&&<section className="export-profile-library" aria-label="Associated document profile">
+        <strong>Document export profile: {linkedProfile.name} ({linkedProfile.scope})</strong>
+        <p className="import-hint">{linkedSettings?'Apply the current named settings to this export. This does not change the document or the saved profile.':linkedProfile.scope==='server'&&!server?'Load server templates to resolve this reference.':'The named profile is unavailable. Select another profile or use manual settings.'}</p>
+        <div className="actions">
+          {linkedProfile.scope==='server'&&!server&&<button type="button" disabled={!identity||serverBusy||busy||logoBusy} onClick={()=>void loadServerTemplates()}>Load associated server profile</button>}
+          <button type="button" disabled={!linkedSettings||busy||logoBusy||serverBusy} onClick={applyLinkedProfile}>Apply associated profile</button>
+        </div>
+        {linkedProfile.scope==='server'&&serverError&&<p role="alert" className="notice">{serverError}</p>}
+      </section>}
       <details className="export-profile-library" open={library.profiles.length>0||undefined}>
         <summary>Saved export profiles</summary>
         <p className="import-hint">Saved for this browser and Notes identity only. Profile files contain export settings, branding/footer text and any explicitly saved logo images, not documents.</p>

@@ -1175,12 +1175,24 @@ Evidence: documentTemplates.ts, DocumentTemplateDialog.tsx, main.tsx, style.css,
 
 
 ### DEV-053 — Phase 4A.4.2J — Private server Markdown content templates
-Status: ⏳ AWAITING CI / ACCEPTANCE
+Status: ⏳ AWAITING INDEPENDENT ACCEPTANCE
 Branch: notes-v3-dev053-server-document-templates
 Depends on: DEV-052 merged.
 
 Implementation: separate private content-template snapshot, verified provisioned owner, strict bounded Markdown validator (20 templates, 40 KiB source, 256 KiB canonical UTF-8 library), revision-bound owner-only GET/PUT with structure lock and explicit confirmation in React; save/update/rename/delete and copy by saving an unused name in other library. No automatic synchronization or overwrite. Content remains separate from export profiles; profile association and AI authoring deferred. Additive SQLite/PG schema, owner verification, offline migration validation, ZIP backup payload. No live migration, new dependency, CI container or deployment change.
 
 Evidence: notes_app/document_templates.py, models.py, routes.py, acl.py, workspaces.py, services.py, postgres_schema.py, migrate_postgres.py, knowledge.py (registry v1.28); frontend/src/DocumentTemplateDialog.tsx, serverDocumentTemplates.ts, serverDocumentTemplates.test.ts, workspace.test.ts, browser-smoke.mjs; tests/test_document_templates.py, test_server_document_templates.py, test_knowledge.py. 38 focused Node tests; validator unit tests with application package isolated; syntax checks. Flask/SQLAlchemy and frontend dependencies absent locally; integrated API, browser, build and PostgreSQL acceptance pending ForgeBridge/independent deployment.
-- [ ] ForgeBridge exact-head CI.
+- [x] ForgeBridge exact-head CI passed: b766a67a6cef714f2559c8114a59de2fdef3d1e9; PR #66 merged at f0080db6f8fe4aed17ae129697d68856aca59082.
 - [ ] Independent restore and cross-device UDA acceptance.
+
+
+### DEV-054 — Phase 4A.4.2K — Content template and export profile association
+Status: ⏳ AWAITING CI / ACCEPTANCE
+Branch: notes-v3-dev054-template-export-profile
+Depends on: DEV-053 merged.
+
+Implementation: bounded optional source-controlled exportprofile scalar stores exact browser/server named profile (not settings/logo), survives template copy, document creation, revisions and backups without a schema migration. Browser and owner-only server library selections remain separate. Strict front-matter editing rejects unsupported or duplicate fields; generated source rechecks reference preservation. Backend derives an optional reference only from valid saved Markdown and excludes it from the visual metadata property table. Formatted export and Print layout explicitly apply current settings after confirmation; no automatic profile replacement, default change, cross-scope fallback, library mutation or quick-export change. Missing/renamed profiles remain unresolved; user can choose another. AI authoring and sharing remain deferred.
+
+Evidence: frontend/src/templateExportProfile.ts, templateExportProfile.test.ts, documentTemplates.ts, DocumentTemplateDialog.tsx, ExportDialog.tsx, workspace.ts, workspace.test.ts; frontend/tests/browser-smoke.mjs, notes_app/document_metadata.py, services.py, knowledge.py (registry 1.29), tests/test_document_metadata.py, test_v3_workspace.py, test_knowledge.py. 41 focused Node tests, five Python metadata unit tests using isolated package, Python compilation and browser script syntax passed. Added API saved-source regression and browser browser/server association/explicit-apply fixture. Local environment lacks full backend/frontend dependencies; ForgeBridge integrated suite and independent UDA visual acceptance pending.
+- [ ] ForgeBridge exact-head CI.
+- [ ] Independent acceptance.

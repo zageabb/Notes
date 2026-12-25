@@ -1,5 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {api} from './workspace';
+import {decodeLibrary,emptyProfiles,profileStorageKey,type ExportProfileLibrary} from './exportProfiles';
+import {decodeServerTemplates} from './serverTemplates';
+import {parseProfileReference,setTemplateExportReference,templateExportReference} from './templateExportProfile';
 import {decodeServerDocumentTemplates,type ServerDocumentTemplates} from './serverDocumentTemplates';
 import {builtInTemplates,documentTemplateKey,emptyTemplateLibrary,readTemplateLibrary,saveDocumentTemplate,deleteDocumentTemplate,writeDocumentTemplates,templateFields,instantiateTemplate,type DocumentTemplateLibrary} from './documentTemplates';
 
@@ -13,9 +16,20 @@ export function DocumentTemplateDialog({identity,currentSource,destination,onClo
   const owner=identity?.startsWith('["uda-owner",')===true;
   const [server,setServer]=useState<ServerDocumentTemplates|null>(null);
   const canWriteServer=owner&&server!==null&&!busy;
+  const [browserProfiles,setBrowserProfiles]=useState<ExportProfileLibrary>(emptyProfiles);
+  const [serverProfiles,setServerProfiles]=useState<ExportProfileLibrary|null>(null);
+  const [layoutError,setLayoutError]=useState('');
+  const linkedProfile=templateExportReference(source);
+  const profileOptions=[...browserProfiles.profiles.map(p=>({value:'browser:'+p.name,label:'Browser: '+p.name})),
+    ...(serverProfiles?.profiles??[]).map(p=>({value:'server:'+p.name,label:'Server: '+p.name}))].filter(p=>parseProfileReference(p.value));
+
   const scopeRef=useRef(identity);scopeRef.current=identity;
   useEffect(()=>{ref.current?.showModal()},[]);
   useEffect(()=>{
+    setServerProfiles(null);setBrowserProfiles(emptyProfiles());setLayoutError('');
+    const profileKey=profileStorageKey(new URL('.',document.baseURI).pathname,identity);
+    if(profileKey)try{const data=localStorage.getItem(profileKey);if(data!==null)setBrowserProfiles(decodeLibrary(data))}
+    catch{setLayoutError('Browser export profiles are unavailable. Existing template source was not changed.')}
     setServer(null);setLibrary(emptyTemplateLibrary());setScope(null);raw.current=null;
     setSelected('builtin:0');setName('');setSource(builtInTemplates[0].source);setValues({});setMessage('');setError('');
     if(!key)return;
@@ -33,6 +47,17 @@ export function DocumentTemplateDialog({identity,currentSource,destination,onClo
     if(!canWrite||!key)return;
     try{const output=change();raw.current=writeDocumentTemplates(localStorage,key,raw.current,output);setLibrary(output);setSelected(next);setMessage(message);setError('')}
     catch(e){setError(e instanceof Error?e.message:String(e))}
+  }
+  async function loadLayoutProfiles(){
+    if(!owner||busy)return;
+    const started=identity;setBusy(true);setLayoutError('');
+    try{const result=decodeServerTemplates(await api<unknown>('api/v3/export-templates'));if(scopeRef.current===started)setServerProfiles(result.library)}
+    catch(e){if(scopeRef.current===started){setServerProfiles(null);setLayoutError(e instanceof Error?e.message:String(e))}}
+    finally{setBusy(false)}
+  }
+  function associateProfile(value:string){
+    try{setSource(setTemplateExportReference(source,value));setLayoutError('')}
+    catch(e){setLayoutError(e instanceof Error?e.message:String(e))}
   }
   async function loadServer(){
     if(!owner||busy)return;
@@ -82,6 +107,16 @@ export function DocumentTemplateDialog({identity,currentSource,destination,onClo
         {currentSource!==null&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm('Copy current editor text into this temporary template? Attachments will not be copied. Review links and confidential information before saving.')){setSelected('');setName('');setSource(currentSource);setValues({})}}}>Copy current editor text</button>}</div>
         <label>Markdown template<textarea aria-label="Template Markdown" rows={14} spellCheck={false} disabled={busy} value={source} onChange={e=>setSource(e.target.value)}/></label>
         <p className="import-hint">Use {'{{field_name}}'} for a required text field. In YAML front matter, place a placeholder as the entire value. No scripts or automatic substitutions run.</p>
+        <div className="export-profile-library">
+          <label>Associated export profile<select aria-label="Associated export profile" value={linkedProfile} disabled={busy} onChange={e=>associateProfile(e.target.value)}>
+            <option value="">No associated profile</option>
+            {linkedProfile&&!profileOptions.some(p=>p.value===linkedProfile)&&<option value={linkedProfile}>{linkedProfile} (not loaded or unavailable)</option>}
+            {profileOptions.map(p=><option key={p.value} value={p.value}>{p.label}</option>)}
+          </select></label>
+          {owner&&<button type="button" disabled={busy} onClick={()=>void loadLayoutProfiles()}>{serverProfiles?'Reload server export profiles':'Load server export profiles'}</button>}
+          <p className="import-hint">Saves a named reference in Markdown, not a copy of the formatting. Apply it in Formatted export or Print layout. Server references can be reused across devices; browser references need the same saved profile on that device.</p>
+          {layoutError&&<p role="alert" className="notice">{layoutError}</p>}
+        </div>
         <label>Template name<input aria-label="Document template name" disabled={busy||(!canWrite&&!canWriteServer)} maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></label>
         <div className="actions"><button type="button" disabled={!canWrite||!name.trim()} onClick={()=>{if(window.confirm('Save this Markdown structure in browser storage?'))persist(()=>saveDocumentTemplate(library,name,source),'custom:'+name.trim(),'Document template saved.')}}>Save new template</button>
         <button type="button" disabled={!canWrite||!selected.startsWith('custom:')||!name.trim()} onClick={()=>{if(window.confirm('Update the selected browser template?'))persist(()=>saveDocumentTemplate(library,name,source,selected.slice(7)),'custom:'+name.trim(),'Document template updated.')}}>Update template</button>

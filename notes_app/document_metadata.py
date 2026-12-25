@@ -13,6 +13,7 @@ FIELDS = {
     "title": "Title", "author": "Author", "subject": "Subject",
     "description": "Description", "keywords": "Keywords", "date": "Date",
     "version": "Version", "status": "Status", "reference": "Reference",
+    "exportprofile": "Export profile",
 }
 MAX_HEADER = 4096
 MAX_VALUE = 255
@@ -39,6 +40,15 @@ def scalar(raw):
     if any(unicodedata.category(c) in {"Cc", "Cs", "Zl", "Zp"} for c in value):
         return None
     return value
+
+
+def valid_export_profile(value):
+    """Named reference only: never a path, executable setting, or library write."""
+    if not isinstance(value, str):
+        return False
+    scope, sep, name = value.partition(":")
+    return (sep == ":" and scope in {"browser", "server"} and 1 <= len(name) <= 60
+            and name.strip() == name and all(32 <= ord(c) <= 126 and c not in "{}" for c in name))
 
 
 def split_front_matter(source):
@@ -69,6 +79,8 @@ def split_front_matter(source):
         value = scalar(raw.strip())
         if value is None:
             break
+        if key == "exportprofile" and not valid_export_profile(value):
+            break
         if key == "date":
             try:
                 if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
@@ -81,6 +93,7 @@ def split_front_matter(source):
 
 
 def metadata_html(fields):
+    fields = {key: value for key, value in fields.items() if key != "exportprofile"}
     if not fields:
         return ""
     rows = "".join(f"<tr><th>{FIELDS[key]}</th><td>{escape(value)}</td></tr>" for key, value in fields.items())

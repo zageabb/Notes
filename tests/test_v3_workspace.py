@@ -353,3 +353,17 @@ def test_compare_documents_candidate_pagination_and_size_guard(tmp_path):
     assert client.get(root+'/compare-candidates',query_string={**q,'after':'-1'}).status_code==400
     large=client.post('/api/notes',json={'title':'Large','content':'x'*200001}).json
     assert client.get(root+'/compare-documents/'+str(large['id']),query_string={**q,'expected_source_updated_at':large['updated_at']}).status_code==413
+
+
+def test_saved_note_export_profile_reference_is_derived_and_not_a_write(tmp_path):
+    app=create_app({"TESTING":True,"SQLALCHEMY_DATABASE_URI":f"sqlite:///{tmp_path/'notes.db'}","UPLOAD_FOLDER":str(tmp_path/'uploads')})
+    c=app.test_client()
+    source='---\ntitle: Fixture\nexportprofile: "server:Corporate"\n---\nBody'
+    created=c.post('/api/notes',json={'title':'Fixture','content':source}).json
+    assert created['export_profile']=='server:Corporate'
+    assert created['content']==source
+    path=f"/api/notes/{created['id']}"
+    assert c.get(path).json==created
+    updated=c.patch(path,json={'content':'Body','expected_updated_at':created['updated_at']}).json
+    assert 'export_profile' not in updated
+    assert updated['content']=='Body'

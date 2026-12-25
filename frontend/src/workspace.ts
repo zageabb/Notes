@@ -1,5 +1,5 @@
 export type Note = {
-  id: number; title: string; content: string; updated_at: string;
+  id: number; title: string; content: string; updated_at: string; export_profile?:string;
   notebook_id: number | null; section_id?: number | null; notebook: string | null; tags: string[];
   deleted: boolean; archived: boolean; pinned: boolean; favourite: boolean;
   attachments: { id: number; name: string }[];

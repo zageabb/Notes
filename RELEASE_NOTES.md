@@ -4,6 +4,8 @@
 
 ### Added
 
+- Source-controlled named export-profile association in Markdown document templates, explicit scope-aware application in Formatted export and Print layout, no silent fallback or default changes.
+
 - Private server Markdown content templates: explicit load/save/rename/delete and copy between browser and provisioned owner workspace, revision checks, backup and additive schema.
 
 - Four built-in document structures and browser-local custom Markdown templates.
