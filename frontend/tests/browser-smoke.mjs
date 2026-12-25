@@ -871,6 +871,41 @@ try {
  assert.equal(created.content,generated);assert.equal(created.title,'Template fixture');assert.equal(created.notebook_id,inbox.id);
  await templatePage.waitForFunction(()=>document.querySelector('[aria-label="Document title"]')?.value==='Template fixture');
  await templateContext.close();
+ // Synthetic owner transport in the legacy smoke server; real persistence/ownership is tested through Flask.
+ const docServerContext=await browser.newContext({viewport:{width:1440,height:900}});
+ await docServerContext.route('**/api/v3/identity',route=>route.fulfill({json:{mode:'uda-owner',principal:'fixture@example.test',multiuser:false}}));
+ let docServerState={revision:null,library:{version:1,templates:[]}};
+ await docServerContext.route('**/api/v3/document-templates',route=>{
+   if(route.request().method()==='PUT'){
+     const data=route.request().postDataJSON();
+     if(data.expected_revision!==docServerState.revision)return route.fulfill({status:409,json:{error:'Server templates changed.'}});
+     docServerState={revision:'a'.repeat(32),library:data.library};
+   }
+   return route.fulfill({json:docServerState});
+ });
+ const docServerPage=await docServerContext.newPage();
+ await docServerPage.goto(origin+'/v3');
+ await docServerPage.getByRole('button',{name:'New from template',exact:true}).click();
+ let docServerDialog=docServerPage.getByRole('dialog',{name:'Document templates'});
+ await docServerDialog.getByRole('button',{name:'Load server document templates',exact:true}).click();
+ await docServerDialog.getByText('Server document templates loaded.',{exact:true}).waitFor();
+ await docServerDialog.getByLabel('Document template name',{exact:true}).fill('Owner report fixture');
+ docServerPage.once('dialog',d=>d.accept());
+ await docServerDialog.getByRole('button',{name:'Save new server template',exact:true}).click();
+ await docServerDialog.getByText('Server document template saved.',{exact:true}).waitFor();
+ assert.equal(docServerState.library.templates[0].name,'Owner report fixture');
+ await docServerDialog.getByRole('button',{name:'Close document templates',exact:true}).click();
+ await docServerPage.getByRole('button',{name:'New from template',exact:true}).click();
+ docServerDialog=docServerPage.getByRole('dialog',{name:'Document templates'});
+ await docServerDialog.getByRole('button',{name:'Load server document templates',exact:true}).click();
+ await docServerDialog.getByLabel('Document template',{exact:true}).selectOption('server:Owner report fixture');
+ assert.equal(await docServerDialog.getByLabel('Template Markdown',{exact:true}).inputValue(),docServerState.library.templates[0].source);
+ docServerPage.once('dialog',d=>d.accept());
+ await docServerDialog.getByRole('button',{name:'Save new template',exact:true}).click();
+ await docServerDialog.getByText('Document template saved.',{exact:true}).waitFor();
+ assert.equal(docServerState.library.templates.length,1);
+ await docServerContext.close();
+
 
 
  console.log('PASS browser reusable document templates, comparison change selection and heading alignment, reload recovery, save as new, generated file review/download and mocked approval/undo/cleanup; Python Script Studio, atomic AI operation plan, STE vocabulary and writing-rule review, approved rewrite proposal, dictionary management, Knowledge, technical blocks, formatted exports, notebook tree, viewport scrolling, sync scroll, sizing, preferences, search, mobile navigation, synthetic assistant, atomic Markdown import and unsaved draft preservation, create/save/reopen, Markdown render, v2 fallback');

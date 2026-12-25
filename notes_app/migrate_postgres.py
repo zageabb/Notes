@@ -112,6 +112,15 @@ def validate_snapshot(rows, uploads: Path):
             validate_library(json.loads(row["payload_json"]))
         except (ValueError, TypeError, RecursionError):
             raise MigrationError("Invalid export template library or owner scope.") from None
+    from .document_templates import validate_library as validate_document_templates
+    for row in rows["notes_document_template_library"]:
+        try:
+            if (not workspaces or row["workspace_id"] != workspaces[0]["id"] or row["owner_id"] != workspaces[0]["owner_id"]
+                    or not row["revision"] or not valid_revision(row["revision"])):
+                raise ValueError()
+            validate_document_templates(json.loads(row["payload_json"]))
+        except (ValueError, TypeError, RecursionError):
+            raise MigrationError("Invalid document template library or owner scope.") from None
     for event in sorted(rows["notes_workspace_access_plan_event"], key=lambda row: row["id"]):
         try:
             principal = normalize_owner(event["principal"])

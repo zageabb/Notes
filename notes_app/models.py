@@ -227,3 +227,13 @@ class ExportTemplateLibrary(db.Model):
     revision = db.Column(db.String(32), nullable=False)
     payload_json = db.Column(db.Text, nullable=False)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class DocumentTemplateLibrary(db.Model):
+    """Separate Markdown content library, not export formatting profiles."""
+    __tablename__ = "notes_document_template_library"
+    workspace_id = db.Column(id_type, db.ForeignKey("notes_workspace.id"), primary_key=True)
+    owner_id = db.Column(id_type, db.ForeignKey("notes_account.id"), nullable=False)
+    revision = db.Column(db.String(32), nullable=False)
+    payload_json = db.Column(db.Text, nullable=False)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)

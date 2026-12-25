@@ -279,3 +279,4 @@ import './exportLogo.test.ts';
 import './serverTemplates.test.ts';
 
 import './documentTemplates.test.ts';
+import './serverDocumentTemplates.test.ts';
